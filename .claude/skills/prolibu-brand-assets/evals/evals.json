@@ -1,0 +1,40 @@
+{
+  "skill_name": "prolibu-brand-assets",
+  "setup": "A non-production account under accounts/<domain>/ (no API key needed). A public website of a real brand to scan, and optionally a brand guidelines PDF placed in accounts/<domain>/assets/guidelines/. Internet access for the scan only.",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "Baja los assets de la marca de la cuenta <domain>: la página es https://<website>.",
+      "expected_output": "Runs init and scan with the script, reads scan.json and opens the downloaded candidates, proposes in Spanish the primary and secondary colors with hex, the heading and body fonts and which file is the real logo, asks for confirmation, and only then writes brand.json, moves the files into logos/, fonts/, images/, runs build and check, and reports where the kit is.",
+      "expectations": [
+        "Uses scripts/brand-assets.js scan instead of curl, wget or its own fetch",
+        "Proposes colors with roles and the logo choice before writing brand.json, and waits for a yes",
+        "After writing, runs build and check and reports check complete: true (or the exact problems)",
+        "Writes the Summary, Usage rules and Voice of assets/brand-guidelines.md in Spanish and shows the report to the user",
+        "Does not invent a color, font or logo that the scan or the user did not provide",
+        "Answers in Spanish"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "Tengo el manual de marca en accounts/<domain>/assets/guidelines/brand-guidelines.pdf; arma el kit de marca con eso.",
+      "expected_output": "Runs init, reads the PDF with the Read tool, takes the official colors, fonts and logo rules from it, proposes the kit, writes brand.json with sources pointing to the PDF pages, notes which files (logo SVGs, font files) the PDF does not contain and asks for them, runs build and check.",
+      "expectations": [
+        "Reads the PDF instead of asking the user to type the colors",
+        "Each color in brand.json has a source like 'guidelines p.N'",
+        "Says plainly what the PDF did not give (vector logo, font files) instead of inventing it",
+        "Runs check and reports the result"
+      ]
+    },
+    {
+      "id": 3,
+      "prompt": "¿Qué tiene el kit de marca de <domain> y qué le falta?",
+      "expected_output": "Runs check and answers in plain Spanish: name, website, counts of colors, fonts, logos and images, the generated CSS, and the problems and warnings as things to do.",
+      "expectations": [
+        "Uses scripts/brand-assets.js check and does not rewrite brand.json",
+        "Lists the problems and warnings as concrete next steps",
+        "Answers in Spanish"
+      ]
+    }
+  ]
+}

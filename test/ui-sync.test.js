@@ -1,0 +1,301 @@
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const http = require('http');
+const archiver = require('archiver');
+/* global describe, beforeAll, afterAll, it, expect */
+
+const scripts = require('../cli/core/sync/scripts');
+const sites = require('../cli/core/sync/sites');
+const objects = require('../cli/core/sync/objects');
+const sync = require('../cli/core/sync');
+const { readZipEntries, extractZip } = require('../cli/core/sync/zip');
+const jobs = require('../cli/commands/ui/jobs');
+const { createServer } = require('../cli/commands/ui/server');
+
+const CODE_FIELD = { script: 'scriptCode', site: 'siteCode', cob: 'modelName', customfield: 'objectAssigned', plugin: 'pluginCode', virtualtour: 'virtualTourCode' };
+
+// A tiny stand-in for the platform: /v2/<model> list, get, create, patch; /v2/file and a zip.
+function mockPlatform() {
+  const db = {};
+  const calls = [];
+  let seq = 0;
+  const zips = {};
+  const server = http.createServer((req, res) => {
+    const url = new URL(req.url, 'http://x');
+    const chunks = [];
+    req.on('data', (c) => chunks.push(c));
+    req.on('end', () => {
+      const raw = Buffer.concat(chunks);
+      const ct = req.headers['content-type'] || '';
+      const body = ct.includes('json') && raw.length ? JSON.parse(raw.toString()) : null;
+      calls.push({ method: req.method, path: url.pathname, body, multipart: ct.includes('multipart') });
+      const json = (status, data) => { res.writeHead(status, { 'content-type': 'application/json' }); res.end(JSON.stringify(data)); };
+      let m;
+      if ((m = /^\/files\/(.+)\.zip$/.exec(url.pathname))) { res.writeHead(200, { 'content-type': 'application/zip' }); return res.end(zips[m[1]]); }
+      if ((m = /^\/v2\/file\/([^/]+)$/.exec(url.pathname))) return json(200, { _id: m[1], fileName: 'dist.zip', url: `${server.base}/files/${m[1]}.zip` });
+      if ((m = /^\/v2\/([a-z]+)(?:\/([^/]+))?$/.exec(url.pathname))) {
+        const model = m[1];
+        const id = m[2] ? decodeURIComponent(m[2]) : null;
+        const key = CODE_FIELD[model];
+        if (!key) return json(404, { error: 'no model' });
+        db[model] = db[model] || new Map();
+        const col = db[model];
+        const find = (x) => [...col.values()].find((d) => d._id === x || d[key] === x) || null;
+        if (req.method === 'GET' && !id) return json(200, { data: [...col.values()], pagination: { count: col.size } });
+        if (req.method === 'GET') { const d = find(id); return d ? json(200, d) : json(404, { error: 'not found' }); }
+        if (req.method === 'POST') { seq += 1; const d = { _id: `id${seq}`, ...body }; col.set(d[key], d); return json(201, d); }
+        if (req.method === 'PATCH') {
+          const d = find(id);
+          if (!d) return json(404, { error: 'not found' });
+          Object.assign(d, ct.includes('multipart') ? { package: 'pkg-up' } : body);
+          return json(200, d);
+        }
+      }
+      json(404, { error: 'not found' });
+    });
+  });
+  return {
+    db, calls, zips, server,
+    start: () => new Promise((resolve) => server.listen(0, '127.0.0.1', () => { server.base = `http://127.0.0.1:${server.address().port}`; resolve(server.base); })),
+    stop: () => new Promise((resolve) => server.close(resolve)),
+    seed: (model, doc) => { seq += 1; db[model] = db[model] || new Map(); const d = { _id: `id${seq}`, ...doc }; db[model].set(d[CODE_FIELD[model]], d); return d; },
+  };
+}
+
+function zipFolder(dir) {
+  return new Promise((resolve, reject) => {
+    const chunks = [];
+    const archive = archiver('zip');
+    archive.on('data', (c) => chunks.push(c));
+    archive.on('end', () => resolve(Buffer.concat(chunks)));
+    archive.on('error', reject);
+    archive.directory(dir, false);
+    archive.finalize();
+  });
+}
+
+const write = (file, text) => { fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, text); };
+const DOMAIN = 'dev9.prolibu.com';
+
+describe('sync modules', () => {
+  let root;
+  let mock;
+  let ctx;
+  let lines;
+  const log = (l) => lines.push(l);
+
+  beforeAll(async () => {
+    root = fs.mkdtempSync(path.join(os.tmpdir(), 'prolibu-sync-'));
+    mock = mockPlatform();
+    const base = await mock.start();
+    ctx = { rootDir: root, domain: DOMAIN, apiKey: 'k', baseUrl: base, restartWait: { initial: 10, interval: 20, max: 300 } };
+    const acc = path.join(root, 'accounts', DOMAIN);
+    write(path.join(acc, 'scripts', 'hook-a', 'index.js'), 'const x = require("./lib/x"); output = x();\n');
+    write(path.join(acc, 'scripts', 'hook-a', 'lib', 'x.js'), 'module.exports = () => 42;\n');
+    write(path.join(acc, 'scripts', 'hook-a', 'config.json'), JSON.stringify({ variables: [{ key: 'A', value: '1' }], lifecycleHooks: ['Contact'] }));
+    write(path.join(acc, 'scripts', 'hook-a', 'README.md'), '# hook a\n');
+    mock.seed('script', { scriptCode: 'hook-a', scriptName: 'hook-a', active: true, lifecycleHooks: ['Contact'], code: '//prod' });
+    mock.seed('script', { scriptCode: 'hook-b-dev', scriptName: 'hook-b', active: false, lifecycleHooks: ['Deal'], variables: [{ key: 'B' }], readme: '# b', code: '// bundled b', git: { repositoryUrl: 'https://x/y.git' } });
+    write(path.join(acc, 'sites', 'portal', 'public', 'index.html'), '<h1>portal</h1>');
+    write(path.join(acc, 'sites', 'portal', 'config.json'), JSON.stringify({ siteType: 'SPA' }));
+    const pkgDir = path.join(root, 'pkg');
+    write(path.join(pkgDir, 'index.html'), '<h1>landing</h1>');
+    write(path.join(pkgDir, 'css', 'style.css'), 'body{}');
+    mock.zips.file1 = await zipFolder(pkgDir);
+    mock.seed('site', { siteCode: 'landing', siteName: 'Landing', siteType: 'Static', active: true, package: 'file1' });
+    mock.seed('site', { siteCode: 'portal-dev', siteName: 'portal - Dev', siteType: 'SPA', active: true });
+    write(path.join(acc, 'objects', 'Cob', 'Vehicle.json'), JSON.stringify({ _id: 'old', modelName: 'Vehicle', active: true, plate: { type: 'String' }, createdAt: 'x' }));
+    write(path.join(acc, 'objects', 'Cob', 'Pet.json'), JSON.stringify({ modelName: 'Pet', active: true, name: { type: 'String' } }));
+    mock.seed('cob', { modelName: 'Vehicle', active: true, plate: { type: 'String' }, color: { type: 'String' } });
+    mock.seed('cob', { modelName: 'Invoice', active: false, total: { type: 'Number' } });
+    mock.seed('customfield', { objectAssigned: 'Deal', active: true, customFields: { a: {}, b: {} } });
+    lines = [];
+  });
+
+  afterAll(async () => {
+    await mock.stop();
+    fs.rmSync(root, { recursive: true, force: true });
+  });
+
+  it('reads and extracts a zip', () => {
+    const entries = readZipEntries(mock.zips.file1);
+    expect(entries.map((e) => e.rel)).toEqual(['css/style.css', 'index.html']);
+    const out = path.join(root, 'unz');
+    expect(extractZip(mock.zips.file1, out)).toBe(2);
+    expect(fs.readFileSync(path.join(out, 'css', 'style.css'), 'utf8')).toBe('body{}');
+  });
+
+  it('compares scripts by prefix with production and development copies', async () => {
+    const r = await scripts.compare(ctx);
+    const by = Object.fromEntries(r.rows.map((x) => [x.name, x]));
+    expect(Object.keys(by)).toEqual(['hook-a', 'hook-b']);
+    expect(by['hook-a'].local.detail).toContain('hooks: Contact');
+    expect(by['hook-a'].prod.code).toBe('hook-a');
+    expect(by['hook-a'].dev).toBeNull();
+    expect(by['hook-b'].local).toBeNull();
+    expect(by['hook-b'].dev.detail).toContain('inactive');
+  });
+
+  it('pushes a script: bundles, creates the dev copy and patches its fields', async () => {
+    mock.calls.length = 0;
+    const r = await scripts.push(ctx, { names: ['hook-a'], env: 'dev', log });
+    expect(r).toEqual({ ok: 1, failed: 0 });
+    const bundle = fs.readFileSync(path.join(root, 'accounts', DOMAIN, 'scripts', 'hook-a', 'dist', 'bundle.js'), 'utf8');
+    expect(bundle).toContain('42');
+    expect(mock.calls.some((c) => c.method === 'POST' && c.path === '/v2/script' && c.body.scriptCode === 'hook-a-dev')).toBe(true);
+    const patched = mock.calls.filter((c) => c.method === 'PATCH' && c.path === '/v2/script/hook-a-dev').map((c) => Object.keys(c.body)[0]);
+    expect(patched).toEqual(['variables', 'lifecycleHooks', 'readme', 'code']);
+    expect(mock.db.script.get('hook-a-dev').readme).toBe('# hook a\n');
+    expect(mock.db.script.get('hook-a-dev').code).toBe(bundle);
+    expect(lines.join('\n')).toContain('✓ hook-a pushed (hook-a-dev)');
+  });
+
+  it('pulls a script into a new folder from the bundled code', async () => {
+    const r = await scripts.pull(ctx, { names: ['hook-b'], env: 'dev', log });
+    expect(r).toEqual({ ok: 1, failed: 0 });
+    const dir = path.join(root, 'accounts', DOMAIN, 'scripts', 'hook-b');
+    expect(fs.readFileSync(path.join(dir, 'index.js'), 'utf8')).toBe('// bundled b');
+    expect(fs.readFileSync(path.join(dir, 'dist', 'bundle.js'), 'utf8')).toBe('// bundled b');
+    expect(JSON.parse(fs.readFileSync(path.join(dir, 'config.json'), 'utf8'))).toEqual({ variables: [{ key: 'B' }], lifecycleHooks: ['Deal'], readme: '# b', git: { repositoryUrl: 'https://x/y.git' } });
+    expect(fs.readFileSync(path.join(dir, 'README.md'), 'utf8')).toBe('# b');
+    // Pulling again keeps the existing index.js.
+    fs.writeFileSync(path.join(dir, 'index.js'), '// mine');
+    await scripts.pull(ctx, { names: ['hook-b'], env: 'dev', log });
+    expect(fs.readFileSync(path.join(dir, 'index.js'), 'utf8')).toBe('// mine');
+    expect((await scripts.pull(ctx, { names: ['nope'], env: 'prod', log })).failed).toBe(1);
+  });
+
+  it('pulls every production script when no names are given', async () => {
+    const r = await scripts.pull(ctx, { env: 'prod', log });
+    expect(r.ok).toBe(1);
+    expect(fs.existsSync(path.join(root, 'accounts', DOMAIN, 'scripts', 'hook-a', 'dist', 'bundle.js'))).toBe(true);
+  });
+
+  it('compares and pulls sites, writing the published package into public/', async () => {
+    const r = await sites.compare(ctx);
+    const by = Object.fromEntries(r.rows.map((x) => [x.name, x]));
+    expect(Object.keys(by)).toEqual(['landing', 'portal']);
+    expect(by.landing.prod.published).toBe(true);
+    expect(by.portal.dev.detail).toContain('no package');
+    const p = await sites.pull(ctx, { names: ['landing'], env: 'prod', log });
+    expect(p).toEqual({ ok: 1, failed: 0 });
+    const dir = path.join(root, 'accounts', DOMAIN, 'sites', 'landing');
+    expect(fs.readFileSync(path.join(dir, 'public', 'css', 'style.css'), 'utf8')).toBe('body{}');
+    expect(JSON.parse(fs.readFileSync(path.join(dir, 'config.json'), 'utf8')).siteType).toBe('Static');
+    expect((await sites.pull(ctx, { names: ['portal'], env: 'dev', log })).failed).toBe(1);
+    expect(lines.join('\n')).toContain('has no published package');
+  });
+
+  it('pushes a site: metadata then the zipped package', async () => {
+    mock.calls.length = 0;
+    const r = await sites.push(ctx, { names: ['portal'], env: 'dev', log });
+    expect(r).toEqual({ ok: 1, failed: 0 });
+    const pkg = mock.calls.find((c) => c.method === 'PATCH' && c.path === '/v2/site/portal-dev' && c.multipart);
+    expect(pkg).toBeTruthy();
+    expect(mock.db.site.get('portal-dev').package).toBe('pkg-up');
+    expect(fs.existsSync(path.join(root, 'accounts', DOMAIN, 'sites', 'portal', 'dist.zip'))).toBe(true);
+    const created = await sites.push(ctx, { names: ['portal'], env: 'prod', log });
+    expect(created.ok).toBe(1);
+    expect(mock.db.site.get('portal').siteType).toBe('SPA');
+  });
+
+  it('refuses package downloads from unexpected hosts', () => {
+    expect(sites.storageUrlAllowed('https://dev9.prolibu.com/x.zip', { domain: DOMAIN })).toBe(true);
+    expect(sites.storageUrlAllowed('https://bucket.s3.amazonaws.com/x.zip', { domain: DOMAIN })).toBe(true);
+    expect(sites.storageUrlAllowed('https://evil.example/x.zip', { domain: DOMAIN })).toBe(false);
+    expect(sites.storageUrlAllowed('http://dev9.prolibu.com/x.zip', { domain: DOMAIN })).toBe(false);
+  });
+
+  it('compares custom objects by model name', async () => {
+    const r = await objects.forKind('cobs').compare(ctx);
+    const by = Object.fromEntries(r.rows.map((x) => [x.name, x]));
+    expect(Object.keys(by)).toEqual(['Invoice', 'Pet', 'Vehicle']);
+    expect(by.Vehicle.local.fields).toBe(1);
+    expect(by.Vehicle.remote.detail).toBe('active · 2 field(s)');
+    expect(by.Pet.remote).toBeNull();
+    expect(by.Invoice.local).toBeNull();
+  });
+
+  it('pushes custom objects (update then create) and waits for the restart', async () => {
+    mock.calls.length = 0;
+    lines = [];
+    const r = await objects.forKind('cobs').push(ctx, { names: [], log });
+    expect(r).toEqual({ ok: 2, failed: 0 });
+    const patch = mock.calls.find((c) => c.method === 'PATCH' && c.path.startsWith('/v2/cob/'));
+    expect(patch.body._id).toBeUndefined();
+    expect(patch.body.createdAt).toBeUndefined();
+    expect(patch.body.plate).toEqual({ type: 'String' });
+    expect(mock.calls.some((c) => c.method === 'POST' && c.path === '/v2/cob' && c.body.modelName === 'Pet')).toBe(true);
+    expect(lines.filter((l) => l.includes('account ready')).length).toBe(2);
+    expect(lines.join('\n')).toContain('✓ Vehicle updated');
+    expect(lines.join('\n')).toContain('✓ Pet created');
+  });
+
+  it('pulls custom fields as JSON files', async () => {
+    const r = await objects.forKind('customFields').pull(ctx, { names: [], log });
+    expect(r).toEqual({ ok: 1, failed: 0 });
+    const doc = JSON.parse(fs.readFileSync(path.join(root, 'accounts', DOMAIN, 'objects', 'CustomField', 'Deal.json'), 'utf8'));
+    expect(doc.objectAssigned).toBe('Deal');
+    expect(Object.keys(doc.customFields)).toEqual(['a', 'b']);
+  });
+
+  it('exposes the types with their notes and refuses compare-only pushes', async () => {
+    const types = sync.describeTypes();
+    expect(types.map((t) => t.key)).toEqual(['scripts', 'sites', 'cobs', 'customFields', 'plugins', 'virtualTours']);
+    expect(types.find((t) => t.key === 'plugins').canPush).toBe(false);
+    await expect(sync.push('plugins', ctx, { log })).rejects.toThrow(/cannot be pushed/);
+    const cmp = await sync.compare('plugins', ctx);
+    expect(cmp.rows).toEqual([]);
+    const vt = await sync.compare('virtualTours', { ...ctx, apiKey: null });
+    expect(vt.notes[0]).toMatch(/No API key/);
+  });
+
+  it('runs jobs one at a time and records their log', async () => {
+    const job = jobs.start('slow', async (log2) => { log2('a'); await new Promise((r) => setTimeout(r, 30)); log2('b'); return { ok: 1, failed: 0 }; });
+    expect(job.status).toBe('running');
+    expect(() => jobs.start('other', async () => {})).toThrow(/still running/);
+    await new Promise((r) => setTimeout(r, 80));
+    expect(jobs.view(jobs.get(job.id))).toMatchObject({ status: 'done', lines: ['a', 'b'], result: { ok: 1, failed: 0 } });
+    const bad = jobs.start('bad', async () => { throw new Error('boom'); });
+    await new Promise((r) => setTimeout(r, 20));
+    expect(jobs.get(bad.id).status).toBe('error');
+    expect(jobs.get(bad.id).error).toBe('boom');
+  });
+
+  it('serves compare and starts pull jobs through the web API', async () => {
+    fs.writeFileSync(path.join(root, 'accounts', DOMAIN, 'profile.json'), JSON.stringify({ apiKey: 'k' }));
+    const server = createServer({ rootDir: root, token: 't', baseUrlFor: () => mock.server.base });
+    await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+    const base = `http://127.0.0.1:${server.address().port}`;
+    const call = async (p, opts = {}) => {
+      const res = await fetch(base + p, { method: opts.method || 'GET', headers: { 'x-ui-token': 't', ...(opts.body ? { 'content-type': 'application/json' } : {}) }, body: opts.body ? JSON.stringify(opts.body) : undefined });
+      return { status: res.status, data: await res.json() };
+    };
+    try {
+      const cmp = await call(`/api/accounts/${DOMAIN}/sync/scripts`);
+      expect(cmp.status).toBe(200);
+      expect(cmp.data.envs).toBe(true);
+      expect(cmp.data.rows.map((r) => r.name)).toEqual(['hook-a', 'hook-b']);
+      expect((await call(`/api/accounts/${DOMAIN}/sync/nope`)).status).toBe(404);
+      expect((await call(`/api/accounts/${DOMAIN}/sync/plugins/push`, { method: 'POST', body: {} })).status).toBe(400);
+      const meta = await call('/api/accounts');
+      expect(meta.data.meta.syncTypes.length).toBe(6);
+      const started = await call(`/api/accounts/${DOMAIN}/sync/cobs/pull`, { method: 'POST', body: { names: ['Invoice'] } });
+      expect(started.status).toBe(202);
+      expect(started.data.job.title).toBe(`Pull 1 custom objects from ${DOMAIN}`);
+      let job;
+      for (let i = 0; i < 50; i += 1) {
+        await new Promise((r) => setTimeout(r, 40));
+        job = (await call(`/api/jobs/${started.data.job.id}`)).data;
+        if (job.status !== 'running') break;
+      }
+      expect(job.status).toBe('done');
+      expect(job.result).toEqual({ ok: 1, failed: 0 });
+      expect(fs.existsSync(path.join(root, 'accounts', DOMAIN, 'objects', 'Cob', 'Invoice.json'))).toBe(true);
+      expect((await call('/api/jobs/999')).status).toBe(404);
+    } finally {
+      await new Promise((resolve) => server.close(resolve));
+    }
+  });
+});

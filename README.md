@@ -95,6 +95,8 @@ chmod +x prolibu script site  # Make executables
 
 **Objects:**
 
+- `ui` - Interactive interface: browse accounts and their resources, add accounts
+- `account` - Manage accounts (import, pull, push, list)
 - `script` - Manage Prolibu scripts
 - `site` - Manage static sites and SPAs
 - `vt` - Manage virtual tours (bulk upload)
@@ -109,6 +111,92 @@ chmod +x prolibu script site  # Make executables
 - `test` - Run tests (scripts only)
 - `bulk` - Upload virtual tours in bulk (vt only)
 
+---
+
+## Interactive interface
+
+```bash
+npm run ui                                # local web page, opens your browser
+npm run ui:terminal                       # the same as a menu in the terminal
+./prolibu ui --web --port 5050 --no-open  # choose the port, do not open the browser
+./prolibu ui --domain dev10.prolibu.com   # terminal menu, straight into one account
+```
+
+Both are a view over the accounts under `accounts/`. The page keeps the account, tab, AI panel
+and topic in the URL hash (`#<domain>/<tab>/ai/<topic>`), so refresh, back and forward restore
+where you were. The web page runs on
+`http://127.0.0.1:4848` (or a free port), answers only this computer, and its API needs the
+one-time token in the link the terminal prints. It is built with Cobalt, Prolibu's design
+system, served from `node_modules` (`@prolibu-suite/cobalt-core`, `cobalt-tokens`, the Phosphor
+icons and the Geist font come with `npm install`), so it works without an account and offline;
+it follows the system's light or dark theme. The terminal menu needs a terminal (it refuses
+to run from a pipe or a script; agents use the flag commands below).
+
+- **Accounts list**: every folder with its kind (test or production, from the domain), whether
+  `profile.json` holds a key, whether it is a git repository, and what it holds.
+- **Add a new account**: asks the domain, the git repository URL (clone; or an empty folder
+  with `git init`) and the API key. The key is typed masked, stored in
+  `accounts/<domain>/profile.json` with mode 0600, added to the repository's `.gitignore`
+  and checked against the account (`GET /v2/user/me`): it shows who the key acts as and
+  whether it is admin. The key is never printed or sent back to the page.
+- **Inside an account**: one tab per object type. Scripts, Sites, Custom Objects and Custom
+  Fields compare the local folder with the platform row by row (for scripts and sites, the
+  production copy `<prefix>` and the development copy `<prefix>-dev`) and offer **Pull all**
+  (platform → `accounts/<domain>/…`) and **Push all** (local → platform), or the arrows on one
+  row, each after a confirmation that says what is overwritten. A log shows every step while the
+  job runs; custom objects wait for the account's restart after each write. Plugins and virtual
+  tours are compared only (their deploys stay with `plugin prod` and `vt pull`); "Other" lists
+  the endpoints, webhooks and forms on the platform. The header checks or replaces the key and
+  runs `git pull` and `git push` (refused when `profile.json` is not git-ignored).
+
+  | Tab | Pull writes | Push sends |
+  |---|---|---|
+  | Scripts | `config.json`, `README.md`, `dist/bundle.js`; `index.js` only when missing | bundled `index.js`, variables, lifecycle hooks, readme, git |
+  | Sites | the published package into `public/` | `public/` zipped as the package, after `config.json` metadata |
+  | Custom Objects | `objects/Cob/<Model>.json` | create or update, then wait for the restart |
+  | Custom Fields | `objects/CustomField/<Object>.json` | create or update, then wait for the restart |
+
+- **AI panel** (the "AI" button in the top bar): chat with Claude about the selected account,
+  with the same engine, tools, skills and permission prompts as Claude Code in a terminal or
+  VS Code. It runs on this machine's Claude Code login (`claude` → `/login`, a Pro/Max/Team
+  subscription): no API key, and the browser never holds credentials. Conversations are
+  organised by **topic** and saved in the account folder, so they travel with git and anyone
+  with their own Claude login can pick them up. A new topic can start from a template
+  (brand assets, account check, new site, automation, duplicate contacts, promotion): it names
+  the skill to follow and puts the first message in the composer for you to send.
+
+  ```
+  accounts/<domain>/ai/
+    index.json                 topics: slug, title, status, participants, resources
+    <slug>/subject.md          goal and decisions (ask "Update summary" to refresh it)
+    <slug>/summary.md          context used to resume the topic on another machine
+    <slug>/sessions/*.json     one file per session and person (no git conflicts)
+    <slug>/transcript.md       generated from the sessions, readable in pull requests
+  ```
+
+  Each topic keeps one live session while the page is open; reopening a topic (or opening it
+  on another machine) seeds a new session with `subject.md`, `summary.md` and the last turns.
+  The agent is told which account it is on, follows `AGENTS.md` and the `prolibu-*` skills, and
+  by default may only edit files under `accounts/<domain>/` (a switch in the panel lifts that).
+  Permission mode per topic, saved with the topic: **auto** (Claude Code's classifier decides and
+  asks only when unsure; the default on test accounts), "edit files freely, ask for commands",
+  "ask before every tool" (the default on production), "plan only", or "never ask". Tool calls
+  that Claude Code auto-approves (read-only commands such as `ls`) run without a prompt, as in
+  the terminal. Per topic you also pick the **model** (the catalog the runtime reports) and the
+  **effort** level; a model change applies to the live session, an effort change restarts it with
+  the topic context. The panel footer shows the Claude login of this machine (e-mail, plan,
+  organisation), the usage of the subscription windows (5-hour, 7-day) as reported during the
+  turns, and the token totals of the topic and of the account (with a cost estimate at API
+  prices, informative only on a subscription). The account's API key is redacted from everything
+  that is saved.
+- **Brand kit**: the `prolibu-brand-assets` skill builds `accounts/<domain>/assets/` (brand.json,
+  logos/, colors/, fonts/, images/, guidelines/) from the client's website and brand manual, and
+  generates what other skills load: `colors/cobalt.css` for Cobalt sites, `fonts/fonts.css`, and
+  `brand.tokens.json` in the W3C Design Tokens format. Workspaces with their own identity get
+  `assets/workspaces/<workspaceCode>/`, which overrides sections (logos, colors, fonts…) of the
+  account brand and inherits the rest. The scan has a static pass and a rendered pass in headless
+  Chrome (for sites that paint with JavaScript); it reads only public websites and writes raw
+  candidates to `_scan/`; the agent curates them with you.
 ---
 
 ## Working with Scripts

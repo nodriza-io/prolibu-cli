@@ -1,0 +1,197 @@
+// The Claude runtime: one live Agent SDK session per topic, on the Claude Code login of this
+// machine (no API key). It translates the SDK stream into the neutral events the page shows,
+// routes permission prompts and AskUserQuestion to the page, and limits edits to the account.
+//
+// Verified 2026-11-26: with a clean env and no ANTHROPIC_API_KEY the session reports
+// apiKeySource "none" (the subscription login); settingSources ['project'] loads AGENTS.md
+// and the skills; AskUserQuestion arrives through canUseTool.
+const path = require('path');
+const crypto = require('crypto');
+
+const ENV_KEEP = ['PATH', 'HOME', 'USER', 'LOGNAME', 'SHELL', 'TMPDIR', 'LANG', 'LC_ALL', 'CLAUDE_CONFIG_DIR', 'SSH_AUTH_SOCK'];
+const EDIT_TOOLS = ['Write', 'Edit', 'MultiEdit', 'NotebookEdit'];
+const TOOL_TEXT_MAX = 4000;
+
+function cleanEnv() {
+  const env = {};
+  for (const k of ENV_KEEP) if (process.env[k]) env[k] = process.env[k];
+  return env;
+}
+
+function blockText(content) {
+  if (typeof content === 'string') return content;
+  if (Array.isArray(content)) return content.map((c) => (c && c.type === 'text' ? c.text : '')).join('\n');
+  return content == null ? '' : JSON.stringify(content);
+}
+
+const clip = (s, max = TOOL_TEXT_MAX) => (s.length > max ? `${s.slice(0, max)}… [${s.length - max} more chars]` : s);
+
+function systemAppend({ domain, production, topic, seed }) {
+  const lines = [
+    'You are the AI panel inside the Prolibu CLI local web page (a browser, not a terminal).',
+    `The person is working on the Prolibu account ${domain} (${production ? 'a PRODUCTION account: every write needs a clear warning and an explicit yes' : 'a test account'}).`,
+    `Its folder is accounts/${domain}/ and its API key is in accounts/${domain}/profile.json: use it through the skills' scripts, never print it.`,
+    'Follow AGENTS.md: pick the prolibu-* skill for the task and follow .claude/skills/_shared/WRITE-FLOW.md before writing to the account.',
+    'Keep replies short and concrete. Use AskUserQuestion when you need a decision from the person.',
+    '',
+    `Topic: "${topic.title}" (files in accounts/${domain}/ai/${topic.slug}/: subject.md, summary.md).`,
+  ];
+  if (topic.subject && topic.subject.trim()) lines.push('', 'subject.md:', topic.subject.trim());
+  if (topic.summary && topic.summary.trim()) lines.push('', 'Context from earlier sessions (summary.md):', topic.summary.trim());
+  if (seed && seed.length) {
+    lines.push('', 'The last exchanges of this topic (other sessions, maybe other people):');
+    for (const m of seed) lines.push(`${m.role === 'user' ? `User (${m.who || '?'})` : 'Assistant'}: ${clip(String(m.text || ''), 1200)}`);
+  }
+  return lines.join('\n');
+}
+
+function insideAccount(rootDir, domain, file) {
+  if (typeof file !== 'string' || !file) return true;
+  const root = path.resolve(rootDir, 'accounts', domain);
+  const full = path.resolve(rootDir, file);
+  return full === root || full.startsWith(root + path.sep);
+}
+
+// opts: { rootDir, domain, production, topic: {slug, title, subject, summary}, seed, permissionMode, scopeEdits, model, onEvent }
+function createSession(opts) {
+  const { rootDir, domain, onEvent } = opts;
+  const pending = new Map();
+  const queue = [];
+  let wake = null;
+  let closed = false;
+  let started = false;
+  let q = null;
+  let running = false;
+  const abort = new AbortController();
+  const state = { sessionId: null, model: null, apiKeySource: null, permissionMode: opts.permissionMode || 'default', scopeEdits: opts.scopeEdits !== false };
+
+  const emit = (event) => { try { onEvent({ ...event, at: Date.now() }); } catch { /* the page is gone */ } };
+  const push = (text) => { queue.push(text); if (wake) { const w = wake; wake = null; w(); } };
+  async function* input() {
+    while (!closed) {
+      if (!queue.length) { await new Promise((r) => { wake = r; }); continue; }
+      const text = queue.shift();
+      yield { type: 'user', message: { role: 'user', content: text }, parent_tool_use_id: null, session_id: '' };
+    }
+  }
+
+  const canUseTool = (toolName, toolInput, options) => new Promise((resolve) => {
+    const id = crypto.randomBytes(6).toString('hex');
+    const kind = toolName === 'AskUserQuestion' ? 'question' : 'permission';
+    pending.set(id, { resolve, toolName, toolInput });
+    emit({ type: `${kind}.request`, id, tool: toolName, input: toolInput, reason: options && options.decisionReason ? String(options.decisionReason) : undefined, toolUseId: options && options.toolUseID });
+    if (options && options.signal) options.signal.addEventListener('abort', () => { if (pending.delete(id)) resolve({ behavior: 'deny', message: 'Cancelled.' }); });
+  });
+
+  const hooks = {
+    PreToolUse: [{
+      matcher: EDIT_TOOLS.join('|'),
+      hooks: [async (hookInput) => {
+        if (!state.scopeEdits) return {};
+        const ti = hookInput.tool_input || {};
+        const file = ti.file_path || ti.notebook_path;
+        if (insideAccount(rootDir, domain, file)) return {};
+        return { hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'deny', permissionDecisionReason: `Edits are limited to accounts/${domain}/ in this topic (turn the scope switch off in the panel to allow ${file}).` } };
+      }],
+    }],
+  };
+
+  async function run() {
+    const { query } = await import('@anthropic-ai/claude-agent-sdk');
+    q = query({
+      prompt: input(),
+      options: {
+        cwd: rootDir,
+        env: cleanEnv(),
+        settingSources: ['project'],
+        systemPrompt: { type: 'preset', preset: 'claude_code', append: systemAppend(opts) },
+        permissionMode: state.permissionMode,
+        includePartialMessages: true,
+        abortController: abort,
+        canUseTool,
+        hooks,
+        ...(opts.model ? { model: opts.model } : {}),
+        ...(opts.effort ? { effort: opts.effort } : {}),
+      },
+    });
+    try {
+      for await (const msg of q) {
+        if (msg.type === 'system' && msg.subtype === 'init') {
+          state.sessionId = msg.session_id;
+          state.model = msg.model;
+          state.apiKeySource = msg.apiKeySource;
+          emit({ type: 'session.init', sessionId: msg.session_id, model: msg.model, apiKeySource: msg.apiKeySource, tools: (msg.tools || []).length, skills: (msg.skills || []).length, version: msg.claude_code_version });
+          // Catalog and account, asked once per session without blocking the stream.
+          Promise.resolve().then(async () => {
+            try { const models = await q.supportedModels(); emit({ type: 'models', models: (models || []).map((m) => ({ value: m.value, label: m.displayName || m.value, resolvedModel: m.resolvedModel || null, description: m.description || null })) }); } catch { /* older runtime */ }
+            try { const a = await q.accountInfo(); emit({ type: 'account', email: a.email || null, organization: a.organization || null, subscriptionType: a.subscriptionType || null, apiProvider: a.apiProvider || null }); } catch { /* older runtime */ }
+          });
+        } else if (msg.type === 'system' && msg.subtype === 'rate_limit_event') {
+          emit({ type: 'rate_limit', info: msg.rate_limit_info || msg });
+        } else if (msg.type === 'stream_event') {
+          const ev = msg.event || {};
+          if (ev.type === 'content_block_delta' && ev.delta && ev.delta.type === 'text_delta' && !msg.parent_tool_use_id) emit({ type: 'assistant.delta', text: ev.delta.text });
+        } else if (msg.type === 'assistant') {
+          for (const b of (msg.message && msg.message.content) || []) {
+            if (b.type === 'tool_use') emit({ type: 'tool.use', id: b.id, name: b.name, input: b.input, parent: msg.parent_tool_use_id || null });
+          }
+        } else if (msg.type === 'user') {
+          for (const b of (msg.message && Array.isArray(msg.message.content) ? msg.message.content : [])) {
+            if (b.type === 'tool_result') emit({ type: 'tool.result', id: b.tool_use_id, text: clip(blockText(b.content)), isError: Boolean(b.is_error) });
+          }
+        } else if (msg.type === 'result') {
+          running = false;
+          emit({
+            type: 'turn.done', subtype: msg.subtype, numTurns: msg.num_turns, durationMs: msg.duration_ms, costUsd: msg.total_cost_usd,
+            usage: msg.usage ? { input: msg.usage.input_tokens, output: msg.usage.output_tokens, cacheRead: msg.usage.cache_read_input_tokens, cacheWrite: msg.usage.cache_creation_input_tokens } : null,
+            error: msg.subtype && msg.subtype !== 'success' ? (msg.result || msg.subtype) : null,
+          });
+        }
+      }
+      emit({ type: 'session.closed' });
+    } catch (err) {
+      running = false;
+      emit({ type: 'error', message: err && err.message ? err.message : String(err) });
+      emit({ type: 'session.closed' });
+    } finally {
+      closed = true;
+      for (const [, p] of pending) p.resolve({ behavior: 'deny', message: 'Session ended.' });
+      pending.clear();
+    }
+  }
+
+  return {
+    get state() { return { ...state, running, started, closed }; },
+    send(text) {
+      if (closed) throw new Error('This session has ended. Open the topic again to start a new one.');
+      if (!started) { started = true; run(); }
+      running = true;
+      push(text);
+    },
+    answer(id, decision) {
+      const p = pending.get(id);
+      if (!p) return false;
+      pending.delete(id);
+      if (decision.behavior === 'allow') {
+        if (p.toolName === 'AskUserQuestion') p.resolve({ behavior: 'allow', updatedInput: { questions: p.toolInput.questions, answers: decision.answers || {} } });
+        else p.resolve({ behavior: 'allow', updatedInput: p.toolInput });
+      } else {
+        p.resolve({ behavior: 'deny', message: decision.message || 'Denied from the Prolibu CLI page.' });
+      }
+      return true;
+    },
+    async setPermissionMode(mode) {
+      state.permissionMode = mode;
+      if (q && q.setPermissionMode) { try { await q.setPermissionMode(mode); } catch { /* not live yet */ } }
+    },
+    setScopeEdits(on) { state.scopeEdits = Boolean(on); },
+    async setModel(model) {
+      opts.model = model || undefined;
+      if (q && q.setModel) { try { await q.setModel(model || undefined); } catch { /* not live yet */ } }
+    },
+    async interrupt() { if (q && q.interrupt) { try { await q.interrupt(); } catch { /* ignore */ } } },
+    stop() { closed = true; if (wake) { const w = wake; wake = null; w(); } abort.abort(); },
+  };
+}
+
+module.exports = { createSession, systemAppend, insideAccount, cleanEnv };

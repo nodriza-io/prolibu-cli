@@ -16,6 +16,7 @@ const command = args[1]; // create, dev, prod, import, test
     console.log('Usage: ./prolibu <object> <command> [options]');
     console.log('');
     console.log('Objects:');
+    console.log('  ui         Interactive interface: browse accounts and their resources, add accounts');
     console.log('  account    Manage accounts (import/pull from git repositories)');
     console.log('  script     Manage Prolibu scripts (lifecycle hooks, integrations)');
     console.log('  site       Manage static sites and SPAs');
@@ -32,6 +33,7 @@ const command = args[1]; // create, dev, prod, import, test
     console.log('  bulk     Upload virtual tours in bulk (vt only)');
     console.log('');
     console.log('Examples:');
+    console.log('  ./prolibu ui');
     console.log('  ./prolibu account import --domain accountname.prolibu.com --repo git@github.com:org/account-repo.git');
     console.log('  ./prolibu account pull --domain accountname.prolibu.com');
     console.log('  ./prolibu account list');
@@ -47,7 +49,10 @@ const command = args[1]; // create, dev, prod, import, test
   }
 
   // Route to object-specific handlers
-  if (objectType === 'account') {
+  if (objectType === 'ui' || objectType === 'menu') {
+    const uiHandler = require('./cli/commands/ui/index');
+    await uiHandler(flags);
+  } else if (objectType === 'account') {
     const accountHandler = require('./cli/commands/account/index');
     await accountHandler(command, flags, args);
   } else if (objectType === 'script') {
@@ -67,7 +72,7 @@ const command = args[1]; // create, dev, prod, import, test
     await objectHandler(command, flags, args);
   } else {
     console.error(`❌ Unknown object type: ${objectType}`);
-    console.log('Available types: account, script, site, object, vt, plugin');
+    console.log('Available types: ui, account, script, site, object, vt, plugin');
     console.log('Run ./prolibu for help');
     process.exit(1);
   }

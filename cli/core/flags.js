@@ -25,7 +25,8 @@ function parseFlags(argv) {
     boolean: [
       'watch',
       'run',
-      'no-git'
+      'no-git',
+      'web'
     ],
     alias: {
       domain: 'd',

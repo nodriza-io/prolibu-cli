@@ -43,6 +43,7 @@ working from memory or from the guide.
 | Duplicate contacts and companies: find, merge, archive stale contacts | [`prolibu-data-cleanup`](.claude/skills/prolibu-data-cleanup/SKILL.md) |
 | Read-only access review: roles, record rules, workspaces, who can see a record | [`prolibu-access-review`](.claude/skills/prolibu-access-review/SKILL.md) |
 | Proposal and document designs, fonts, custom views, presentation views | [`prolibu-document-design`](.claude/skills/prolibu-document-design/SKILL.md) |
+| Brand kit of an account (`assets/`): logo, colors, fonts, images from the website or the brand manual | [`prolibu-brand-assets`](.claude/skills/prolibu-brand-assets/SKILL.md) |
 | Academy: courses and programs, enrollment, progress, certificates | [`prolibu-academy`](.claude/skills/prolibu-academy/SKILL.md) |
 | Saved filters, default columns, menu links, row actions and widgets | [`prolibu-ui-customization`](.claude/skills/prolibu-ui-customization/SKILL.md) |
 | Promote or compare configuration between accounts (dev to prod) without pushing profiles | [`prolibu-config-promotion`](.claude/skills/prolibu-config-promotion/SKILL.md) |

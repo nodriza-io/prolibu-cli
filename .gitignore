@@ -3,6 +3,7 @@ test/config.json
 
 node_modules/
 accounts/
+tmp/
 .env
 .DS_Store
 

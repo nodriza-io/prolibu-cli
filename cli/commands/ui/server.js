@@ -1,0 +1,323 @@
+// Local web page for the accounts: an HTTP server bound to 127.0.0.1 that serves web/index.html
+// and a small JSON API over cli/core/accountInfo, accountActions, sync and api/accountClient.
+//
+// Safety: the server only answers requests whose Host is this computer, and every /api call
+// must carry the random token printed in the page URL (so another site open in the browser
+// cannot call it). No response ever contains an API key.
+const http = require('http');
+const fs = require('fs');
+const path = require('path');
+const crypto = require('crypto');
+const { spawn } = require('child_process');
+const info = require('../../core/accountInfo');
+const actions = require('../../core/accountActions');
+const sync = require('../../core/sync');
+const accountApi = require('../../../api/accountClient');
+const jobs = require('./jobs');
+const topics = require('./ai/topics');
+const { createManager } = require('./ai/manager');
+
+const PAGE = path.join(__dirname, 'web', 'index.html');
+const MAX_BODY = 64 * 1024;
+
+// Cobalt (Prolibu's design system), its tokens, the Phosphor icons and the Geist font are
+// served from node_modules so the page works without an account and without internet.
+const NODE_MODULES = path.join(__dirname, '..', '..', '..', 'node_modules');
+const VENDOR = {
+  cobalt: path.join(NODE_MODULES, '@prolibu-suite', 'cobalt-core', 'dist', 'cobalt'),
+  tokens: path.join(NODE_MODULES, '@prolibu-suite', 'cobalt-tokens', 'build', 'css'),
+  phosphor: path.join(NODE_MODULES, '@phosphor-icons', 'core', 'assets'),
+  fonts: path.join(NODE_MODULES, 'geist', 'dist', 'fonts'),
+  marked: path.join(NODE_MODULES, 'marked', 'lib'),
+  dompurify: path.join(NODE_MODULES, 'dompurify', 'dist'),
+};
+const MIME = {
+  '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml',
+  '.json': 'application/json', '.map': 'application/json', '.woff2': 'font/woff2', '.woff': 'font/woff', '.ttf': 'font/ttf', '.png': 'image/png',
+};
+
+function serveVendor(res, pathname) {
+  const m = /^\/vendor\/([a-z]+)\/(.+)$/.exec(pathname);
+  if (!m || !VENDOR[m[1]]) return false;
+  const root = VENDOR[m[1]];
+  const rel = decodeURIComponent(m[2]);
+  if (rel.split('/').some((p) => p === '..' || p === '')) return false;
+  const file = path.resolve(root, rel);
+  if (!file.startsWith(root + path.sep)) return false;
+  let stat;
+  try {
+    stat = fs.statSync(file);
+  } catch {
+    return false;
+  }
+  if (!stat.isFile()) return false;
+  const type = MIME[path.extname(file).toLowerCase()] || 'application/octet-stream';
+  res.writeHead(200, { 'Content-Type': type, 'Content-Length': stat.size, 'Cache-Control': 'public, max-age=86400' });
+  fs.createReadStream(file).pipe(res);
+  return true;
+}
+const DEFAULT_PORT = 4848;
+
+function send(res, status, body) {
+  const text = JSON.stringify(body);
+  res.writeHead(status, {
+    'Content-Type': 'application/json; charset=utf-8',
+    'Content-Length': Buffer.byteLength(text),
+    'Cache-Control': 'no-store',
+  });
+  res.end(text);
+}
+
+function readBody(req) {
+  return new Promise((resolve, reject) => {
+    let size = 0;
+    const chunks = [];
+    req.on('data', (chunk) => {
+      size += chunk.length;
+      if (size > MAX_BODY) {
+        reject(new actions.ActionError('Request too large.'));
+        req.destroy();
+        return;
+      }
+      chunks.push(chunk);
+    });
+    req.on('end', () => {
+      const text = Buffer.concat(chunks).toString('utf8');
+      if (!text.trim()) return resolve({});
+      try {
+        const parsed = JSON.parse(text);
+        resolve(parsed && typeof parsed === 'object' ? parsed : {});
+      } catch {
+        reject(new actions.ActionError('The request body is not valid JSON.'));
+      }
+    });
+    req.on('error', reject);
+  });
+}
+
+function isLocalHost(host) {
+  return /^(127\.0\.0\.1|localhost|\[::1\])(:\d+)?$/i.test(host || '');
+}
+
+function meta() {
+  return {
+    localTypes: info.LOCAL_RESOURCE_TYPES.map((t) => ({ key: t.key, label: t.label })),
+    remoteTypes: accountApi.REMOTE_RESOURCES.map((r) => ({ key: r.key, label: r.label })),
+    syncTypes: sync.describeTypes(),
+  };
+}
+
+const names = (v) => (Array.isArray(v) ? v.map(String).filter(Boolean) : []);
+const envOf = (v) => (v === 'dev' ? 'dev' : 'prod');
+
+function makeRoutes(rootDir, baseUrlFor, ai) {
+  const account = (domain) => {
+    if (!info.listAccountNames(rootDir).includes(domain)) {
+      const err = new actions.ActionError(`No account '${domain}' under accounts/.`);
+      err.status = 404;
+      throw err;
+    }
+    return info.describeAccount(rootDir, domain);
+  };
+  const keyed = (domain) => {
+    if (!info.isValidDomain(domain)) throw new actions.ActionError('The folder name is not a domain: the CLI cannot call it.');
+    const apiKey = info.readApiKey(rootDir, domain);
+    if (!apiKey) throw new actions.ActionError('No API key in profile.json. Set one first.');
+    return apiKey;
+  };
+  const ctxFor = (domain, needKey) => {
+    const apiKey = needKey ? keyed(domain) : (info.isValidDomain(domain) ? info.readApiKey(rootDir, domain) : null);
+    return { rootDir, domain, apiKey, baseUrl: baseUrlFor ? baseUrlFor(domain) : undefined };
+  };
+
+  return [
+    ['GET', /^\/api\/accounts$/, async () => ({ accountsDir: info.accountsRoot(rootDir), accounts: info.listAccounts(rootDir), meta: meta() })],
+    ['POST', /^\/api\/accounts$/, async (m, body) => {
+      const result = await actions.createAccount({ rootDir, domain: body.domain, repo: body.repo, apiKey: body.apiKey, initGit: body.initGit !== false, stdio: 'pipe' });
+      return [201, { ...result, account: info.describeAccount(rootDir, result.domain) }];
+    }],
+    ['GET', /^\/api\/accounts\/([^/]+)$/, async (m) => account(m[1])],
+    ['GET', /^\/api\/accounts\/([^/]+)\/check$/, async (m) => { account(m[1]); return accountApi.checkKey(m[1], keyed(m[1])); }],
+    ['GET', /^\/api\/accounts\/([^/]+)\/remote$/, async (m, body, url) => {
+      account(m[1]);
+      const only = (url.searchParams.get('types') || '').split(',').filter(Boolean);
+      const apiKey = keyed(m[1]);
+      const list = only.length ? accountApi.REMOTE_RESOURCES.filter((r) => only.includes(r.key)) : accountApi.REMOTE_RESOURCES;
+      const rows = await Promise.all(list.map((r) => accountApi.listRemoteResource(m[1], apiKey, r)));
+      return { domain: m[1], resources: Object.fromEntries(rows.map((r) => [r.key, r])) };
+    }],
+    ['POST', /^\/api\/accounts\/([^/]+)\/key$/, async (m, body) => { account(m[1]); return actions.saveKey({ rootDir, domain: m[1], apiKey: body.apiKey }); }],
+    ['GET', /^\/api\/accounts\/([^/]+)\/status$/, async (m) => { account(m[1]); return { domain: m[1], status: actions.gitStatus({ rootDir, domain: m[1] }) }; }],
+    ['POST', /^\/api\/accounts\/([^/]+)\/pull$/, async (m) => { account(m[1]); return actions.gitPull({ rootDir, domain: m[1] }); }],
+    ['POST', /^\/api\/accounts\/([^/]+)\/push$/, async (m, body) => { account(m[1]); return actions.gitPush({ rootDir, domain: m[1], message: body.message }); }],
+    ['GET', /^\/api\/accounts\/([^/]+)\/sync\/([a-zA-Z]+)$/, async (m) => {
+      account(m[1]);
+      if (!sync.byKey[m[2]]) throw Object.assign(new actions.ActionError(`Unknown type '${m[2]}'.`), { status: 404 });
+      return sync.compare(m[2], ctxFor(m[1], false));
+    }],
+    ['POST', /^\/api\/accounts\/([^/]+)\/sync\/([a-zA-Z]+)\/(pull|push)$/, async (m, body) => {
+      const acc = account(m[1]);
+      const type = sync.byKey[m[2]];
+      if (!type) throw Object.assign(new actions.ActionError(`Unknown type '${m[2]}'.`), { status: 404 });
+      if (!(m[3] === 'pull' ? type.canPull : type.canPush)) throw new actions.ActionError(`${type.label} cannot be ${m[3] === 'pull' ? 'pulled' : 'pushed'} from here.${type.hint ? ` ${type.hint}` : ''}`);
+      const ctx = ctxFor(m[1], true);
+      const opts = { names: names(body.names), env: envOf(body.env), log: null };
+      const verb = m[3];
+      const what = opts.names.length ? `${opts.names.length} ${type.label.toLowerCase()}` : `all ${type.label.toLowerCase()}`;
+      const title = `${verb === 'pull' ? 'Pull' : 'Push'} ${what} ${verb === 'pull' ? 'from' : 'to'} ${acc.domain}${type.envs ? ` (${opts.env === 'dev' ? 'development' : 'production'})` : ''}`;
+      const job = jobs.start(title, (log) => sync[verb](m[2], ctx, { ...opts, log }));
+      return [202, { job: jobs.view(job) }];
+    }],
+    // ─── AI conversations (topics per account, stored in the account folder) ───
+    ['GET', /^\/api\/accounts\/([^/]+)\/ai\/topics$/, async (m) => { account(m[1]); return { who: ai.who, topics: topics.listTopics(rootDir, m[1]) }; }],
+    ['POST', /^\/api\/accounts\/([^/]+)\/ai\/topics$/, async (m, body) => {
+      account(m[1]);
+      try {
+        return [201, topics.createTopic({ rootDir, domain: m[1], title: body.title, resources: body.resources, who: ai.who })];
+      } catch (err) { throw new actions.ActionError(err.message); }
+    }],
+    ['GET', /^\/api\/accounts\/([^/]+)\/ai\/topics\/([a-z0-9-]+)$/, async (m) => {
+      account(m[1]);
+      const topic = topics.getTopic(rootDir, m[1], m[2]);
+      if (!topic) throw Object.assign(new actions.ActionError('No such topic.'), { status: 404 });
+      return { ...topic, who: ai.who, live: ai.status(m[1], m[2]) };
+    }],
+    ['POST', /^\/api\/accounts\/([^/]+)\/ai\/topics\/([a-z0-9-]+)$/, async (m, body) => {
+      account(m[1]);
+      try {
+        const entry = topics.updateTopic(rootDir, m[1], m[2], { ...body, touch: body.status !== undefined || body.title !== undefined || body.resources !== undefined });
+        if (body.status === 'closed') ai.close(m[1], m[2]);
+        return entry;
+      } catch (err) { throw new actions.ActionError(err.message); }
+    }],
+    ['POST', /^\/api\/accounts\/([^/]+)\/ai\/topics\/([a-z0-9-]+)\/messages$/, async (m, body) => {
+      account(m[1]);
+      if (!info.isValidDomain(m[1])) throw new actions.ActionError('The folder name is not a domain: the agent needs a real account.');
+      try {
+        return [202, await ai.send({ domain: m[1], slug: m[2], text: body.text, permissionMode: body.permissionMode, scopeEdits: typeof body.scopeEdits === 'boolean' ? body.scopeEdits : undefined, model: body.model === undefined ? undefined : (body.model || null), effort: body.effort === undefined ? undefined : (body.effort || null) })];
+      } catch (err) { throw Object.assign(new actions.ActionError(err.message), { status: err.status || 400 }); }
+    }],
+    ['GET', /^\/api\/accounts\/([^/]+)\/ai\/topics\/([a-z0-9-]+)\/events$/, async (m, body, url) => {
+      account(m[1]);
+      const after = Number.parseInt(url.searchParams.get('after') || '0', 10) || 0;
+      const wait = url.searchParams.has('wait') ? Number.parseInt(url.searchParams.get('wait'), 10) || 0 : undefined;
+      return ai.events(m[1], m[2], after, wait);
+    }],
+    ['POST', /^\/api\/accounts\/([^/]+)\/ai\/topics\/([a-z0-9-]+)\/answer$/, async (m, body) => {
+      account(m[1]);
+      if (!body.requestId || !['allow', 'deny'].includes(body.behavior)) throw new actions.ActionError('requestId and behavior (allow | deny) are needed.');
+      try { return ai.answer(m[1], m[2], String(body.requestId), { behavior: body.behavior, answers: body.answers, message: body.message }); } catch (err) { throw new actions.ActionError(err.message); }
+    }],
+    ['POST', /^\/api\/accounts\/([^/]+)\/ai\/topics\/([a-z0-9-]+)\/stop$/, async (m) => { account(m[1]); return ai.stop(m[1], m[2]); }],
+    ['POST', /^\/api\/accounts\/([^/]+)\/ai\/topics\/([a-z0-9-]+)\/end$/, async (m) => { account(m[1]); return ai.close(m[1], m[2]); }],
+    ['GET', /^\/api\/ai\/account$/, async () => ai.account()],
+    ['GET', /^\/api\/ai\/templates$/, async () => ({ templates: require('./ai/templates') })],
+    ['GET', /^\/api\/accounts\/([^/]+)\/ai\/usage$/, async (m) => { account(m[1]); return topics.usage(rootDir, m[1]); }],
+    ['GET', /^\/api\/jobs\/([0-9]+)$/, async (m) => {
+      const job = jobs.get(m[1]);
+      if (!job) throw Object.assign(new actions.ActionError('No such job.'), { status: 404 });
+      return jobs.view(job);
+    }],
+  ];
+}
+
+function createServer({ rootDir, token, baseUrlFor, runtimeFactory, authStatus }) {
+  const ai = createManager({ rootDir, runtimeFactory: runtimeFactory || require('./ai/claudeRuntime').createSession, authStatus });
+  const routes = makeRoutes(rootDir, baseUrlFor, ai);
+  const server = http.createServer(async (req, res) => {
+    try {
+      if (!isLocalHost(req.headers.host)) return send(res, 403, { error: 'Only reachable from this computer.' });
+      const url = new URL(req.url, 'http://127.0.0.1');
+      if (url.pathname === '/' || url.pathname === '/index.html') {
+        if (req.method !== 'GET') return send(res, 405, { error: 'Method not allowed.' });
+        const page = fs.readFileSync(PAGE);
+        res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Content-Length': page.length, 'Cache-Control': 'no-store' });
+        return res.end(page);
+      }
+      if (url.pathname.startsWith('/vendor/')) {
+        if (req.method !== 'GET' && req.method !== 'HEAD') return send(res, 405, { error: 'Method not allowed.' });
+        if (serveVendor(res, url.pathname)) return undefined;
+        return send(res, 404, { error: 'Not found. Run npm install to get the design system packages.' });
+      }
+      if (!url.pathname.startsWith('/api/')) return send(res, 404, { error: 'Not found.' });
+      if (!token || req.headers['x-ui-token'] !== token) return send(res, 401, { error: 'Open the page from the link the terminal printed.' });
+      let pathMatched = false;
+      for (const [method, re, handler] of routes) {
+        const m = re.exec(url.pathname);
+        if (!m) continue;
+        pathMatched = true;
+        if (req.method !== method) continue;
+        const body = method === 'POST' ? await readBody(req) : {};
+        const out = await handler(m, body, url);
+        if (Array.isArray(out)) return send(res, out[0], out[1]);
+        return send(res, 200, out);
+      }
+      return send(res, pathMatched ? 405 : 404, { error: pathMatched ? 'Method not allowed.' : 'Not found.' });
+    } catch (err) {
+      if (res.headersSent) return res.end();
+      const known = err instanceof actions.ActionError || (err && err.status === 409);
+      if (!known) console.error(`[ui] ${err && err.stack ? err.stack : err}`);
+      const status = err && Number.isInteger(err.status) && err.status >= 400 ? err.status : (known ? 400 : 500);
+      send(res, status, { error: known || status < 500 ? err.message : 'Unexpected error; see the terminal.' });
+    }
+  });
+  server.ai = ai;
+  return server;
+}
+
+// Listens on the wanted port, or on a free one when it is taken.
+function listen(server, port) {
+  return new Promise((resolve, reject) => {
+    const onError = (err) => {
+      server.removeListener('error', onError);
+      if (err.code === 'EADDRINUSE' && port !== 0) return resolve(listen(server, 0));
+      reject(err);
+    };
+    server.once('error', onError);
+    server.listen(port, '127.0.0.1', () => {
+      server.removeListener('error', onError);
+      resolve(server.address().port);
+    });
+  });
+}
+
+function openBrowser(url) {
+  const [cmd, args] = process.platform === 'darwin' ? ['open', [url]]
+    : process.platform === 'win32' ? ['cmd', ['/c', 'start', '', url]]
+      : ['xdg-open', [url]];
+  try {
+    const child = spawn(cmd, args, { stdio: 'ignore', detached: true });
+    child.on('error', () => {});
+    child.unref();
+  } catch {
+    // The URL is printed anyway.
+  }
+}
+
+async function start(flags = {}) {
+  const chalk = (await import('chalk')).default;
+  const rootDir = process.cwd();
+  const token = crypto.randomBytes(16).toString('hex');
+  const server = createServer({ rootDir, token });
+  const wanted = Number.parseInt(flags.port, 10);
+  const port = await listen(server, Number.isInteger(wanted) && wanted > 0 ? wanted : DEFAULT_PORT);
+  const url = `http://127.0.0.1:${port}/?t=${token}`;
+  console.log('');
+  console.log(chalk.cyan.bold('🌐 Prolibu CLI web page') + chalk.gray(`   accounts in ${info.accountsRoot(rootDir)}`));
+  console.log(`   ${chalk.white.underline(url)}`);
+  console.log(chalk.gray('   Only this computer can reach it. Press Ctrl+C to stop.'));
+  if (flags.open !== false) openBrowser(url);
+  else console.log(chalk.gray('   Open the link above in your browser.'));
+  await new Promise((resolve) => {
+    const stop = () => {
+      server.ai.closeAll();
+      server.close();
+      resolve();
+    };
+    process.once('SIGINT', stop);
+    process.once('SIGTERM', stop);
+  });
+  console.log(chalk.gray('\nStopped.'));
+}
+
+module.exports = { createServer, listen, start, openBrowser, DEFAULT_PORT };

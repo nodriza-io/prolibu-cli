@@ -150,6 +150,8 @@ outside the steps.
 - Create, list, change or delete keys, users or roles through the API, or change any account
   switch or preference. The user or an admin does it in the app.
 - Run `./prolibu account` commands without their flags: they wait for answers and hang.
+  `./prolibu ui` (terminal menu) and `npm run ui` (local web page) are for a person, never
+  for you: the first refuses to run without a terminal, the second blocks serving a page.
 - Push an account without the user asking, or while `list` shows a warning.
 
 ## Writing to an account
