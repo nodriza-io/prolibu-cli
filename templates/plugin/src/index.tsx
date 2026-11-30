@@ -1,3 +1,6 @@
+// Set by vite.config.js from package.json "name" (the pluginCode).
+declare const __PLUGIN_CODE__: string;
+
 import { ExamplePlugin } from "./plugins/Example/ExamplePlugin";
 
 // Helper function to create a render function for plugins
@@ -34,7 +37,7 @@ export default {
     {
       active: true,
       label: "Example Plugin",
-      containerId: "example-plugin",
+      containerId: `${__PLUGIN_CODE__}-plugin`, // doc-render looks for "<pluginCode>-plugin"
       description: "A sample plugin to get you started",
       render: createRenderFn(ExamplePlugin),
       icon: "",
