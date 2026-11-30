@@ -104,7 +104,7 @@ async function proposalVersions(client, proposalId) {
   return rowsOf(await call(client, 'GET', `/v2/proposalversion?${qs({
     xquery: JSON.stringify({ proposal: proposalId }),
     select: 'proposal proposalVersionCode sha256 createdAt creator proposalData.title proposalData.expirationDate proposalData.quote.total proposalData.quote.quoteCurrency',
-    sort: 'createdAt',
+    sort: '_id',
     limit: '100',
   })}`));
 }
@@ -163,11 +163,12 @@ async function cmdDeals(client, [name]) {
   const body = await call(client, 'GET', `/v2/deal?${qs({
     xquery: JSON.stringify({ dealName: { $regex: regex(name) } }),
     select: 'dealName contact proposals principalProposal updatedAt',
-    sort: '-updatedAt',
+    // Sorted by _id (indexed): updatedAt has no index. Most recently changed first is applied in memory.
+    sort: '-_id',
     limit: '10',
   })}`);
   return {
-    deals: rowsOf(body).map((d) => ({
+    deals: rowsOf(body).sort((a, b) => String(b.updatedAt || '').localeCompare(String(a.updatedAt || ''))).map((d) => ({
       _id: d._id, dealName: d.dealName, hasContact: Boolean(d.contact), proposals: (d.proposals || []).length,
     })),
   };

@@ -115,7 +115,8 @@ Explain each finding in plain words:
   an existing contact kept its owner. `readable: false` means a user this profile cannot see.
 - Wrong prices: `priceChanged` (the list changed since), lines without an entry (preset lines,
   or a charge the account adds), the time-sensitive discount override, an advisor price list.
-  Price fixes belong to **prolibu-catalog**.
+  Price fixes belong to **prolibu-catalog**. To put, change or remove a discount that expires
+  on a proposal that already exists, use **prolibu-quotes**.
 - `twins`: the same visitor twice within a minute (double submit).
 
 **Public page check.** `public-check <wizard>` reads the page as an anonymous visitor, without
@@ -172,4 +173,4 @@ only, plain summary, explicit yes, write, read back. Each `preview-*` is the sum
 `403` means the profile's user may not see or change wizards (sales roles usually cannot): stop
 and say so, never retry it another way or with another profile. Products and prices:
 **prolibu-catalog**. The deal's quote: **prolibu-quotes**. The linked form: **prolibu-forms**.
-Moving the deal: **prolibu-stages**. For objects and how they relate, see `prolibu-platform-map`.
+Moving the deal: **prolibu-stages**. For objects and how they relate, see `prolibu-platform-map`. The quote links it makes are short links without an owner; to inspect or repoint a short link, see `prolibu-files` (admin key for the app's own links).

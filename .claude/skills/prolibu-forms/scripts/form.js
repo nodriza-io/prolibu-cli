@@ -513,6 +513,7 @@ async function cmdList(client, [name]) {
   const query = new URLSearchParams({
     xquery: JSON.stringify(xquery),
     select: 'formName formCode active access.mode access.enableCaptcha mappings.modelName submissions.persist updatedAt',
+    // heavy-read-ok: forms are a short configuration list (tens per account), not records that grow with sales.
     sort: '-updatedAt',
     limit: '20',
   });
@@ -731,7 +732,7 @@ async function cmdSubmissions(client, [id], flags = {}) {
   const query = new URLSearchParams({
     xquery: JSON.stringify({ form: id }),
     select: 'status mappingResults source submittedBy data createdAt',
-    sort: '-createdAt',
+    sort: '-_id',
     limit: String(flags.limit || 10),
   });
   const body = await call(client, 'GET', `/v2/formsubmission?${query}`);

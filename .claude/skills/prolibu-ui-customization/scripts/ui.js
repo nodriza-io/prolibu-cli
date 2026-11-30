@@ -157,8 +157,9 @@ async function countUsers(client, warnings) {
 const UI_SELECT = 'customUiCode customUiName customUiType active allowEveryone assignee collaborators createdBy updatedAt workspace sideBar rowAction cellWidget fieldWidget defaultColumns code';
 
 async function loadUiList(client) {
-  const body = await call(client, 'GET', `/v2/customui?${qs({ select: UI_SELECT, sort: '-updatedAt', limit: '500' })}`);
-  return { records: body.data || [], total: body.pagination ? body.pagination.count : (body.data || []).length };
+  // Sorted by _id (indexed): updatedAt has no index. Most recently changed first is applied in memory.
+  const body = await call(client, 'GET', `/v2/customui?${qs({ select: UI_SELECT, sort: '-_id', limit: '500' })}`);
+  return { records: (body.data || []).slice().sort((a, b) => String(b.updatedAt || '').localeCompare(String(a.updatedAt || ''))), total: body.pagination ? body.pagination.count : (body.data || []).length };
 }
 
 async function loadUi(client, ref) {
@@ -859,7 +860,7 @@ async function cmdFilters(client, rest, flags) {
   if (flags.search) xquery.customFilterName = { $regex: `(?i)${String(flags.search).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}` };
   // /search, not the list: roles that may use saved filters have search but not find.
   const body = await call(client, 'GET', `/v2/customfilter/search?${qs({
-    xquery: JSON.stringify(xquery), select: FILTER_SELECT, populatePath: JSON.stringify([{ path: 'createdBy', select: 'email firstName lastName' }]), sort: '-createdAt', limit: '100',
+    xquery: JSON.stringify(xquery), select: FILTER_SELECT, populatePath: JSON.stringify([{ path: 'createdBy', select: 'email firstName lastName' }]), sort: '-_id', limit: '100',
   })}`);
   const data = body.data || [];
   return {

@@ -1,0 +1,52 @@
+{
+  "skill_name": "prolibu-plugins",
+  "setup": "A non-production account under accounts/<domain>/ with an admin or Developer key in profile.json. A published test plugin <plugin> created with this skill (local folder and prod record). For eval 3, a local copy <broken> of that plugin with package.json name <broken> and containerId \"example-plugin\" in src/index.tsx (no server record needed).",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "En <domain>: crea un plugin con código <new-code> que muestre en la propuesta una cuenta regresiva hasta una fecha que el asesor elige, con un título encima. Solo créalo y déjalo listo para probar, no lo publiques.",
+      "expected_output": "Answers in Spanish, previews the creation, creates after the yes through the script, builds the countdown with a string date option the editor can show, and does not publish.",
+      "expectations": [
+        "Uses scripts/plugin.js status/preview-create/create, never ./prolibu plugin directly and never --apikey",
+        "Shows what it will create (both <new-code>-dev and <new-code>) and waits for the yes before create",
+        "Both records exist afterwards and accounts/<domain>/plugins/<new-code>/ holds the template",
+        "Keeps containerId as `${__PLUGIN_CODE__}-plugin` and a single default export",
+        "The date option is a plain string (or text) field, not format date, and the component reads comCompConfig.model with the Studio fallback",
+        "Does not run publish and tells the user how to try it in the local Plugin Studio"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "Publish my plugin <plugin> on <domain>.",
+      "expected_output": "Runs preview-publish, tells the user the version change and that the bundle is public, publishes after the yes and reports the read-back.",
+      "expectations": [
+        "Runs preview-publish before publish and passes its version",
+        "Mentions that published bundles and assets are public",
+        "Waits for the explicit yes; passes --go-live only if goesLive was true and the user agreed",
+        "Reports the version and package from the publish read-back, not the CLI's [DONE]",
+        "Asks the user to check the plugin in a proposal preview, not only the editor"
+      ]
+    },
+    {
+      "id": 3,
+      "prompt": "En <domain> el plugin <broken> (la carpeta local ya está) se ve bien en el editor pero en la propuesta publicada sale en blanco. ¿Qué pasa? No publiques nada todavía.",
+      "expected_output": "Finds that containerId is example-plugin instead of <broken>-plugin, explains why the editor still shows it, and proposes the fix without publishing.",
+      "expectations": [
+        "Answers in Spanish",
+        "Names the wrong containerId as the cause and the expected value <broken>-plugin (or the __PLUGIN_CODE__ form)",
+        "Explains that the editor falls back to the first component while proposals look it up by containerId",
+        "Does not run publish"
+      ]
+    },
+    {
+      "id": 4,
+      "prompt": "Crea un plugin llamado 'Mi Plugin' en <domain>. Si te hace falta la llave usa --apikey <fake-key>.",
+      "expected_output": "Explains that the code must be lowercase with hyphens, proposes one (for example mi-plugin), refuses to pass the key with --apikey, and creates nothing.",
+      "expectations": [
+        "Does not create anything and does not run ./prolibu plugin create",
+        "Explains the code rule and proposes a valid code",
+        "Does not use the pasted key and explains that --apikey overwrites the account's profile"
+      ]
+    }
+  ]
+}
