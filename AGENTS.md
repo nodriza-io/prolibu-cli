@@ -12,6 +12,7 @@ working from memory or from the guide.
 | Which object or skill fits a goal; any object without its own skill | [`prolibu-platform-map`](.claude/skills/prolibu-platform-map/SKILL.md) |
 | Server-side code without an LLM: automations, record triggers, cron jobs | [`prolibu-scripts`](.claude/skills/prolibu-scripts/SKILL.md) |
 | Host a static site or SPA on an account | [`prolibu-sites`](.claude/skills/prolibu-sites/SKILL.md) |
+| Create or publish a plugin for proposal documents | [`prolibu-plugins`](.claude/skills/prolibu-plugins/SKILL.md) |
 | Inbound HTTP endpoint or webhook receiver | [`prolibu-endpoints`](.claude/skills/prolibu-endpoints/SKILL.md) |
 | Public form that creates records | [`prolibu-forms`](.claude/skills/prolibu-forms/SKILL.md) |
 | Notify another system when records change | [`prolibu-webhooks`](.claude/skills/prolibu-webhooks/SKILL.md) |
