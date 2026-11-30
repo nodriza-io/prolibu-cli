@@ -90,7 +90,8 @@ export default defineConfig({
     exclude: ['fsevents']
   },
   define: {
-    'process.env.NODE_ENV': JSON.stringify('production')
+    'process.env.NODE_ENV': JSON.stringify('production'),
+    __PLUGIN_CODE__: JSON.stringify(pluginCode),
   },
   resolve: {
     alias: {
