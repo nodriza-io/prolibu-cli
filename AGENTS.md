@@ -13,6 +13,8 @@ working from memory or from the guide.
 | Server-side code without an LLM: automations, record triggers, cron jobs | [`prolibu-scripts`](.claude/skills/prolibu-scripts/SKILL.md) |
 | Host a static site or SPA on an account | [`prolibu-sites`](.claude/skills/prolibu-sites/SKILL.md) |
 | Create or publish a plugin for proposal documents | [`prolibu-plugins`](.claude/skills/prolibu-plugins/SKILL.md) |
+| Connect an external system to an account (no CLI needed): choose the mechanism, least-privilege API key or OAuth app, retries, two-way sync, recipes | [`prolibu-integrations`](.claude/skills/prolibu-integrations/SKILL.md) |
+| Write a vendor API adapter in `lib/vendors/` and wire it as an outbound integration | [`prolibu-adapters`](.claude/skills/prolibu-adapters/SKILL.md) |
 | Inbound HTTP endpoint or webhook receiver | [`prolibu-endpoints`](.claude/skills/prolibu-endpoints/SKILL.md) |
 | Public form that creates records | [`prolibu-forms`](.claude/skills/prolibu-forms/SKILL.md) |
 | Notify another system when records change | [`prolibu-webhooks`](.claude/skills/prolibu-webhooks/SKILL.md) |
@@ -70,8 +72,6 @@ system ([`_shared/COBALT.md`](.claude/skills/_shared/COBALT.md)), to the design 
 
 | Need | Read |
 |---|---|
-| The platform explained for an outside integrator (no CLI) | [`docs/integrations-for-ai-agents/`](docs/integrations-for-ai-agents/README.md) |
-| End-to-end, copy-pasteable integrations | [`12-integration-recipes.md`](docs/integrations-for-ai-agents/12-integration-recipes.md) |
 | Virtual tours with this CLI | [`prolibu-virtual-tours`](.claude/skills/prolibu-virtual-tours/SKILL.md) (the section below is a command reference) |
 | Everything else this CLI does | [`README.md`](README.md) |
 

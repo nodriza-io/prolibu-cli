@@ -32,8 +32,7 @@ Key features:
 
 ## Building against the platform
 
-This README covers the **CLI**. For how the platform itself behaves — the REST API, objects, authentication, scripts, endpoints, forms and hosted sites — read the
-[Integration Guide for AI agents](docs/integrations-for-ai-agents/README.md). It is written for a third-party integrator or an AI agent parametrizing an account, and every claim in it is verified against a live account.
+This README covers the **CLI**. How the platform itself behaves — the REST API, objects, authentication, scripts, endpoints, forms and hosted sites — is in the skills under [`.claude/skills/`](.claude/skills), each verified against the platform's code and a live account. They are plain Markdown and read fine without Claude Code: start at [`prolibu-platform-map`](.claude/skills/prolibu-platform-map/SKILL.md). A third-party integrator without the CLI starts at [`prolibu-integrations`](.claude/skills/prolibu-integrations/SKILL.md).
 
 ### Working with Claude Code skills
 
@@ -794,7 +793,7 @@ type requires re-uploading the package.
 
 For SPA bundles, build with `base: './'` and read the router basename from `document.baseURI`
 (the platform injects `<base href="/site/<siteCode>/">` into the shell). See
-[docs/integrations-for-ai-agents/07-sites-forms-and-endpoints.md](docs/integrations-for-ai-agents/07-sites-forms-and-endpoints.md#35-building-an-spa-that-survives-the-mount-path).
+[`prolibu-sites`](.claude/skills/prolibu-sites/references/serving-and-session.md).
 
 **`settings.json` - Build Settings (local only)**
 

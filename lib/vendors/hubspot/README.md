@@ -504,4 +504,4 @@ When developing with watch mode, Node.js caches `require()` imports. If you edit
 - [HubSpot API Documentation](https://developers.hubspot.com/docs/api/overview)
 - [HubSpot CRM Objects](https://developers.hubspot.com/docs/api/crm/understanding-the-crm)
 - [HubSpot Search API](https://developers.hubspot.com/docs/api/crm/search)
-- [Outbound API Adapter Guide](../../../accounts/dev10.prolibu.com/hook-integrations/OUTBOUND_API_ADAPTER_GUIDE.md)
+- [Writing and wiring an adapter (`prolibu-adapters` skill)](../../../.claude/skills/prolibu-adapters/SKILL.md)

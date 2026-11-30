@@ -52,9 +52,9 @@ Traps, reproduced on throwaway local repositories:
 - The form: **App name** (required for API keys), **Description**, **Roles** or **Scopes**
   (not both: the server refuses), **Expires at** (empty = never expires).
 - The key belongs to the user who creates it. A non-admin may only give it roles and scopes
-  they have. With neither, the key gets that user's permissions **as they are at that moment**,
-  plus the routes every signed-in user may call. Later role changes update sign-in sessions
-  but not API keys.
+  they have. With neither, the key gets that user's permissions, plus the routes every
+  signed-in user may call. For a non-admin, permissions the user later loses are lost by the
+  key too; permissions the user gains are not added to it (issue a new key).
 - An admin's key with no scopes may do everything. An admin's key with scopes is **locked to
   them**: admin-only routes answer `403`, and so does `GET /v2/user/me` unless the scopes
   include `Resource@User.me`.

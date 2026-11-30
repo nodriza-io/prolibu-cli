@@ -174,7 +174,7 @@ the URL while the site is active. **Never ship secrets or API keys in a bundle**
 privileged data, put it behind a custom Endpoint whose script holds the credential.
 
 Expect up to ~60s for a change to the flag to take effect. Full walkthrough:
-[Recipe 6](https://github.com/nodriza-io/prolibu-cli/blob/main/docs/integrations-for-ai-agents/12-integration-recipes.md#recipe-6--internal-site-behind-the-platforms-login).
+[`prolibu-integrations` recipes](https://github.com/nodriza-io/prolibu-cli/blob/main/.claude/skills/prolibu-integrations/references/recipes.md) and the [`prolibu-sites`](https://github.com/nodriza-io/prolibu-cli/blob/main/.claude/skills/prolibu-sites/SKILL.md) skill.
 
 ## Deploy notes
 
