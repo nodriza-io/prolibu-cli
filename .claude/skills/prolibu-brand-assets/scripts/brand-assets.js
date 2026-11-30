@@ -941,6 +941,7 @@ function serveDir(root) {
   });
 }
 
+// heavy-read-ok: runs in the report page and waits for its own <img> elements to load; no API call
 const REPORT_READY = `(async () => { const t = new Promise((r) => setTimeout(r, 15000)); await Promise.race([document.fonts.ready, t]); await Promise.race([Promise.all([...document.images].map((i) => (i.complete ? null : new Promise((r) => { i.addEventListener('load', r, { once: true }); i.addEventListener('error', r, { once: true }); })))), t]); if (window.__brandReportReady) window.__brandReportReady(); return true; })()`;
 
 // Prints <root>/<relHtml> to an A4 PDF with headless Chrome. Fonts and images load over a local
