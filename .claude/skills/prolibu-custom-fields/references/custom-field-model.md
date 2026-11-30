@@ -128,6 +128,13 @@ blocks. The app's admin does it by itself only for `Error:` states, not for inde
 - Fields: the app creates the object empty and adds its fields as `overrides` on a Custom
   Field record with `objectAssigned` = the stored name. That record can only be created after
   the object's own restart.
+- Address records by a field of your own: mark one text field of the object
+  `"primaryKey": true` (with `"unique": true`). Records can then be read, changed and deleted
+  at `/v2/<object>/<value>` as well as by `_id`, and links to them may be sent as that value.
+  The server trims the value and strips line breaks before saving it. Only on a custom
+  object's own fields: built-in objects already have theirs (a contact's email). Checked in
+  code only (testing it needs a new object, which restarts the account).
+- A value that repeats a `unique` field is rejected with `400` "Duplicated value".
 - An active custom object cannot be edited: every `PATCH /v2/cob/<id>` is rejected with "The
   model name '…' is already used by an existing model". Change its fields through its Custom
   Field record.
