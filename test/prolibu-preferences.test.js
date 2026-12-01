@@ -7,6 +7,7 @@ const prefs = require('../.claude/skills/_shared/preferences');
 const D = 'dev99.example.com';
 const KEY = 'k'.repeat(64);
 const STRIPE_OLD = `sk_old_${'x'.repeat(20)}`;
+const ACCESS_OLD = `ac_old_${'q'.repeat(20)}`;
 const STRIPE_NEW = `sk_new_${'y'.repeat(20)}`;
 
 // Shaped after the live schema (GET /v2/user/me → modelSchemas.Preference).
@@ -29,7 +30,7 @@ const SCHEMA = {
     httpAccess: { allowedIps: { type: ['string'] } },
   },
   modules: { sales: { deals: { quote: { extendedQuote: { enabled: { type: 'boolean', required: true }, url: { type: 'string' } } } } } },
-  integrations: { paymentProviders: { stripe: { enabled: { type: 'boolean' }, secretKey: { type: 'string' } } } },
+  integrations: { paymentProviders: { stripe: { enabled: { type: 'boolean' }, secretKey: { type: 'string' }, accessCode: { type: 'string', uiCom: 'PasswordInput' } } } },
 };
 
 let rootDir;
@@ -83,7 +84,7 @@ beforeEach(() => {
       billing: { subscription: { licensedUsers: 5, additionalStorageGb: 0 } },
       security: { mfa: { requiredForAll: false }, httpAccess: { allowedIps: [] } },
       modules: { sales: { deals: { quote: { extendedQuote: { enabled: false } } } } },
-      integrations: { paymentProviders: { stripe: { enabled: false, secretKey: STRIPE_OLD } } },
+      integrations: { paymentProviders: { stripe: { enabled: false, secretKey: STRIPE_OLD, accessCode: ACCESS_OLD } } },
     },
   };
 });
@@ -160,6 +161,19 @@ describe('shared preferences writer', () => {
     expect(json().saved).toBe(true);
     expect(state.pref.integrations.paymentProviders.stripe.secretKey).toBe(STRIPE_NEW);
     expect(out + err).not.toContain(STRIPE_NEW);
+  });
+
+  test('a read-back mismatch on a password-type secret does not print the stored value', async () => {
+    const dir = path.join(rootDir, 'accounts', D, '.prolibu-secrets');
+    fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(path.join(dir, 'access.json'), JSON.stringify({ 'integrations.paymentProviders.stripe.accessCode': 'n'.repeat(24) }));
+    expect(await run(['preview', '--domain', D, '--secrets-file', `accounts/${D}/.prolibu-secrets/access.json`])).toBe(0);
+    const { version } = json();
+    state.ignore = ['integrations.paymentProviders.stripe.accessCode'];
+    fresh();
+    expect(await run(['apply', '--domain', D, '--version', version, '--confirmed'])).toBe(1);
+    expect(json().problems.join(' ')).toMatch(/accessCode reads back with another value/);
+    expect(out + err).not.toContain(ACCESS_OLD);
   });
 
   test('a secrets file outside .prolibu-secrets is refused', async () => {

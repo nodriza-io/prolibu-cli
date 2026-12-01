@@ -232,14 +232,14 @@ function checkChanges(leaves, current, set, secretSet = {}) {
 }
 
 // One PATCH with dotted keys (the shape the platform and its favicon hook expect), then a read
-// of every key. Nothing else is sent.
-async function writeAndVerify(client, values) {
+// of every key. Nothing else is sent. `leaves` (the schema) lets password-type fields be masked too.
+async function writeAndVerify(client, values, leaves = {}) {
   await call(client, 'PATCH', '/v2/preference/write', { data: values, confirmed: true });
   const after = await readCurrent(client);
   const problems = [];
   for (const [p, v] of Object.entries(values)) {
     const got = normalize(getPath(after, p));
-    if (!same(got, v)) problems.push(`${p} reads back ${SECRET_NAME.test(p) ? 'with another value' : `as ${JSON.stringify(got)}`}, not as sent.`);
+    if (!same(got, v)) problems.push(`${p} reads back ${isSecret(p, leaves[p] || { type: 'string' }) ? 'with another value' : `as ${JSON.stringify(got)}`}, not as sent.`);
   }
   return { after, problems };
 }
@@ -326,7 +326,7 @@ async function compute(client, { set = {}, secretsFile } = {}, ctx) {
   const paths = checked.changes.map((c) => c.path);
   const before = Object.fromEntries(paths.map((p) => [p, normalize(getPath(current, p))]));
   const version = stableHash({ before: Object.fromEntries(paths.map((p) => [p, sha256(JSON.stringify(before[p]))])), changes: checked.changes, secrets: secrets.fingerprint });
-  return { checked, secrets, before, paths, version };
+  return { checked, secrets, before, paths, version, leaves };
 }
 
 async function preview(client, { set = {}, secretsFile } = {}, ctx) {
@@ -381,7 +381,7 @@ async function apply(client, flags, ctx) {
   if (again.checked.blockers.length) throw new Blocked(again.checked.blockers.join(' '));
   if (again.version !== plan.version) throw new Blocked('The preferences or the secrets file changed since the preview. Preview again and show the user.');
   const values = Object.fromEntries(again.paths.map((p) => [p, p in plan.set ? plan.set[p] : again.secrets.values[p]]));
-  const { problems } = await writeAndVerify(client, values);
+  const { problems } = await writeAndVerify(client, values, again.leaves);
   fs.rmSync(file, { force: true });
   return {
     saved: problems.length === 0,
@@ -442,7 +442,7 @@ async function restore(client, flags, ctx) {
   if (flags.version !== version) throw new Blocked('The preferences changed since the restore preview. Preview again.');
   if (!checked.changes.length) return { saved: true, unchanged: true, problems: [] };
   const values = Object.fromEntries(checked.changes.map((c) => [c.path, backup.values[c.path]]));
-  const { problems } = await writeAndVerify(client, values);
+  const { problems } = await writeAndVerify(client, values, leaves);
   return { saved: problems.length === 0, restored: Object.keys(values), problems };
 }
 
