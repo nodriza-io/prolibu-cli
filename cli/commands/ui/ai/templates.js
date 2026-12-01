@@ -37,4 +37,9 @@ module.exports = [
     description: 'Compare configuration with another account and promote it without secrets.',
     firstMessage: 'I want to promote configuration from this account to another one. Ask me the target account, then compare with the prolibu-config-promotion skill and show me the differences before applying anything.',
   },
+  {
+    id: 'sync-connections', icon: 'arrows-clockwise', title: 'Conexiones de sync',
+    description: 'Review a HubSpot, Shopify, WooCommerce or VTEX connection: setup, fields, prices, errors and imports. Read only.',
+    firstMessage: 'Review a sync connection on this account with the prolibu-sync-connections skill. Work read only: do not change, test or import anything. First show me which connectors this account offers and which connections it has. Then ask me which one to review (HubSpot, Shopify, WooCommerce or VTEX) and what I need to find out. Tell me before you read anything live from the external system. Report the problems in plain words, what an administrator must change in the Prolibu app, and what you could not check. Never ask me for keys, tokens or passwords, and remind me not to paste them in this chat because it is saved. Answer in my language; if you do not know it yet, use Spanish.',
+  },
 ];

@@ -14,6 +14,7 @@ working from memory or from the guide.
 | Host a static site or SPA on an account | [`prolibu-sites`](.claude/skills/prolibu-sites/SKILL.md) |
 | Create or publish a plugin for proposal documents | [`prolibu-plugins`](.claude/skills/prolibu-plugins/SKILL.md) |
 | Connect an external system to an account (no CLI needed): choose the mechanism, least-privilege API key or OAuth app, retries, two-way sync, recipes | [`prolibu-integrations`](.claude/skills/prolibu-integrations/SKILL.md) |
+| Built-in sync with HubSpot, Shopify, WooCommerce or VTEX: review the setup, fields, prices, errors and imports (read only) | [`prolibu-sync-connections`](.claude/skills/prolibu-sync-connections/SKILL.md) |
 | Write a vendor API adapter in `lib/vendors/` and wire it as an outbound integration | [`prolibu-adapters`](.claude/skills/prolibu-adapters/SKILL.md) |
 | Inbound HTTP endpoint or webhook receiver | [`prolibu-endpoints`](.claude/skills/prolibu-endpoints/SKILL.md) |
 | Public form that creates records | [`prolibu-forms`](.claude/skills/prolibu-forms/SKILL.md) |
