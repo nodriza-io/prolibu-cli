@@ -72,6 +72,8 @@ function createManager({ rootDir, runtimeFactory, authStatus = claudeAuthStatus 
       models = event.models;
     } else if (event.type === 'account') {
       claudeAccount = event;
+    } else if (event.type === 'agent.error' && t) {
+      t.error = { kind: event.kind || 'error', message: event.message || '' };
     } else if (event.type === 'assistant.delta' && t) {
       t.text += event.text;
     } else if (event.type === 'tool.use' && t) {
@@ -83,10 +85,13 @@ function createManager({ rootDir, runtimeFactory, authStatus = claudeAuthStatus 
       t.requests.push({ id: event.id, tool: event.tool, decision: null });
     } else if (event.type === 'turn.done' || event.type === 'error') {
       if (t) {
+        if (!t.error && event.type === 'error') t.error = { kind: 'session', message: event.message || '' };
+        if (!t.error && event.error) t.error = { kind: event.subtype && event.subtype !== 'success' ? event.subtype : 'error', message: String(event.error) };
+        if (t.error && !event.kind) event.kind = t.error.kind;
         const tools = t.tools.map((x) => ({ ...x, decision: (t.requests.find((r) => r.tool === x.name && r.decision) || {}).decision }));
         const stored = topics.appendMessage({
           rootDir, domain: entry.domain, slug: entry.slug, session: entry.session, secret: entry.secret,
-          message: { role: 'assistant', text: t.text || (event.type === 'error' ? `[error] ${event.message}` : ''), tools, usage: event.usage ? { ...event.usage, costUsd: event.costUsd, durationMs: event.durationMs } : undefined },
+          message: { role: 'assistant', text: t.text, error: t.error || undefined, tools, usage: event.usage ? { ...event.usage, costUsd: event.costUsd, durationMs: event.durationMs } : undefined },
         });
         event.messageId = stored.id;
         entry.turn = null;
@@ -106,7 +111,9 @@ function createManager({ rootDir, runtimeFactory, authStatus = claudeAuthStatus 
     const secret = info.readApiKey(rootDir, domain);
     const entry = {
       domain, slug, events: carry ? carry.events : (existing ? existing.events : []), seq: carry ? carry.seq : (existing ? existing.seq : 0), waiters: [], turn: null, secret, init: null,
-      model: prefs.model || topic.model || null, effort: prefs.effort || topic.effort || null,
+      // What the page sends wins, including an explicit "Default" (null); the topic's saved choice is the fallback.
+      model: prefs.model !== undefined ? prefs.model || null : topic.model || null,
+      effort: prefs.effort !== undefined ? prefs.effort || null : topic.effort || null,
       permissionMode: prefs.permissionMode || topic.permissionMode || (acc.production ? 'default' : 'auto'),
       scopeEdits: typeof prefs.scopeEdits === 'boolean' ? prefs.scopeEdits : (typeof topic.scopeEdits === 'boolean' ? topic.scopeEdits : true),
     };

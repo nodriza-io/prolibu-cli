@@ -294,10 +294,20 @@ function openBrowser(url) {
   }
 }
 
+// The page token survives restarts (tmp/ is git-ignored, the file is readable only by this user),
+// so a tab left open reconnects by itself when npm run ui starts again on the same port.
+function pageToken(rootDir) {
+  const file = path.join(rootDir, 'tmp', 'ui-token');
+  try { const t = fs.readFileSync(file, 'utf8').trim(); if (/^[0-9a-f]{32}$/.test(t)) return t; } catch { /* first run */ }
+  const t = crypto.randomBytes(16).toString('hex');
+  try { fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, t, { mode: 0o600 }); } catch { /* use it for this run only */ }
+  return t;
+}
+
 async function start(flags = {}) {
   const chalk = (await import('chalk')).default;
   const rootDir = process.cwd();
-  const token = crypto.randomBytes(16).toString('hex');
+  const token = pageToken(rootDir);
   const server = createServer({ rootDir, token });
   const wanted = Number.parseInt(flags.port, 10);
   const port = await listen(server, Number.isInteger(wanted) && wanted > 0 ? wanted : DEFAULT_PORT);
@@ -306,6 +316,11 @@ async function start(flags = {}) {
   console.log(chalk.cyan.bold('🌐 Prolibu CLI web page') + chalk.gray(`   accounts in ${info.accountsRoot(rootDir)}`));
   console.log(`   ${chalk.white.underline(url)}`);
   console.log(chalk.gray('   Only this computer can reach it. Press Ctrl+C to stop.'));
+  // A failure inside one request or agent session is printed and the server keeps serving the
+  // page; before, it ended the process and the page only saw "Failed to fetch".
+  const report = (kind) => (err) => console.error(chalk.red(`\n⚠ ${kind}: ${err && err.stack ? err.stack.split('\n').slice(0, 4).join('\n') : err}`) + chalk.gray('\n   The server keeps running.'));
+  process.on('uncaughtException', report('Unexpected error'));
+  process.on('unhandledRejection', report('Unhandled promise rejection'));
   if (flags.open !== false) openBrowser(url);
   else console.log(chalk.gray('   Open the link above in your browser.'));
   await new Promise((resolve) => {
@@ -320,4 +335,4 @@ async function start(flags = {}) {
   console.log(chalk.gray('\nStopped.'));
 }
 
-module.exports = { createServer, listen, start, openBrowser, DEFAULT_PORT };
+module.exports = { createServer, listen, start, openBrowser, pageToken, DEFAULT_PORT };

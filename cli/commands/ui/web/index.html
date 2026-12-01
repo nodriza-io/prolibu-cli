@@ -158,6 +158,13 @@
   .ask .h { font-weight: var(--co-font-weight-medium); font-size: var(--co-font-size-13); display: flex; gap: var(--co-spacing-sm2); align-items: center; }
   .ask pre { margin: 0; max-height: 180px; }
   .ask .opts { display: flex; gap: var(--co-spacing-sm2); flex-wrap: wrap; }
+  .turn-error { display: flex; gap: var(--co-spacing-sm2); align-items: flex-start; margin-top: var(--co-spacing-sm2); padding: var(--co-spacing-sm2) var(--co-spacing-md); border: 1px solid var(--co-semantic-border-error); background: var(--co-semantic-surface-error); border-radius: var(--co-border-radius-xs); font-size: var(--co-font-size-12); line-height: 1.45; }
+  .turn-error.warn { border-color: var(--co-semantic-border-warning); background: var(--co-semantic-surface-warning); }
+  .turn-error co-icon { color: var(--co-semantic-text-error); flex: none; margin-top: 1px; }
+  .turn-error.warn co-icon { color: var(--co-semantic-text-warning); }
+  .turn-error .t { font-weight: 600; color: var(--co-semantic-text-primary); }
+  .turn-error .d { color: var(--co-semantic-text-secondary); overflow-wrap: anywhere; }
+  .turn-error .h { color: var(--co-semantic-text-muted); margin-top: 2px; }
   .ai .status { display: flex; align-items: center; gap: var(--co-spacing-sm2); color: var(--co-semantic-text-muted); font-size: var(--co-font-size-12); margin-top: var(--co-spacing-sm2); }
   @media (max-width: 1199px) {
     .layout.ai-open { grid-template-columns: 300px minmax(0, 1fr); }
@@ -173,6 +180,7 @@
   <co-button id="aiBtn" variant="stroke" size="sm" icon-left="sparkle" label="AI"></co-button>
   <co-button id="addBtn" variant="primary" size="sm" icon-left="plus" label="Add account"></co-button>
 </header>
+<div id="connBanner" class="stale" hidden><co-helper-text id="connText" status="error" message=""></co-helper-text></div>
 <div id="staleBanner" class="stale" hidden><co-helper-text status="warning" message="The server you are running is older than this page: stop npm run ui and start it again."></co-helper-text></div>
 <main class="layout">
   <aside class="panel sidebar" id="accounts"></aside>
@@ -303,10 +311,38 @@
 
   const TAB_ICON = { scripts: 'code', sites: 'globe', cobs: 'cube', customFields: 'rows', plugins: 'puzzle-piece', virtualTours: 'panorama', other: 'dots-three-outline' };
 
+  // Connection to the local server: 'ok', 'down' (npm run ui is not running) or 'token' (a server
+  // runs, but it is another run and this tab's link is not valid for it).
+  const conn = { state: 'ok', timer: null };
+  const CONN_TEXT = {
+    down: 'The local server stopped. Start it again with npm run ui in the terminal: this tab reconnects by itself.',
+    token: 'The server running now does not accept this tab. Use the tab that npm run ui opened, or the link it printed.',
+  };
+  function setConn(next) {
+    if (conn.state === next) return;
+    const was = conn.state; conn.state = next;
+    $('connBanner').hidden = next === 'ok';
+    if (next !== 'ok') $('connText').setAttribute('message', CONN_TEXT[next]);
+    if (next === 'ok' && was !== 'ok') { toast('Reconnected to the local server'); if (ai.open && ai.topic) { loadTopic().then(renderAi); startPolling(); } }
+    if (typeof renderAi === 'function' && ai.open) renderAi();
+    scheduleConnCheck();
+  }
+  function scheduleConnCheck() {
+    clearTimeout(conn.timer);
+    conn.timer = setTimeout(checkConn, conn.state === 'ok' ? 15000 : 3000);
+  }
+  async function checkConn() {
+    try { const res = await fetch('/api/ai/templates', { headers: { 'x-ui-token': token } }); setConn(res.status === 401 ? 'token' : 'ok'); } catch { setConn('down'); }
+    scheduleConnCheck();
+  }
+  const connError = () => new Error(CONN_TEXT[conn.state] || CONN_TEXT.down);
   async function api(path, opts = {}) {
     const headers = { 'x-ui-token': token };
     if (opts.body !== undefined) headers['content-type'] = 'application/json';
-    const res = await fetch(path, { method: opts.method || 'GET', headers, body: opts.body === undefined ? undefined : JSON.stringify(opts.body) });
+    let res;
+    try { res = await fetch(path, { method: opts.method || 'GET', headers, body: opts.body === undefined ? undefined : JSON.stringify(opts.body) }); } catch { setConn('down'); throw connError(); }
+    if (res.status === 401) { setConn('token'); throw connError(); }
+    setConn('ok');
     const data = await res.json().catch(() => ({}));
     if (!res.ok) throw new Error(data.error || `${res.status} ${res.statusText}`);
     return data;
@@ -834,14 +870,31 @@
   const MODES = [{ value: 'auto', label: 'Auto', help: 'Claude decides; asks only when unsure.' }, { value: 'acceptEdits', label: 'Accept edits', help: 'Edits files freely; asks before commands.' }, { value: 'default', label: 'Ask every tool', help: 'Asks before every tool that changes something.' }, { value: 'plan', label: 'Plan only', help: 'Reads and plans; changes nothing.' }, { value: 'bypassPermissions', label: 'Never ask', help: 'Runs everything without asking, including on the platform.' }];
   const MODE_OPTIONS = JSON.stringify(MODES.map(({ value, label }) => ({ value, label })));
   const defaultMode = (acc) => (acc.production ? 'default' : 'auto');
-  const STATIC_MODELS = [{ value: 'default', label: 'Default' }, { value: 'claude-opus-5-5', label: 'Opus 5.5' }, { value: 'claude-sonnet-5-5', label: 'Sonnet 5.5' }, { value: 'claude-haiku-5-5', label: 'Haiku 5.5' }];
+  const STATIC_MODELS = [{ value: 'default', label: 'Default' }, { value: 'claude-fable-5-1', label: 'Fable 5.1' }, { value: 'claude-opus-5-5', label: 'Opus 5.5' }, { value: 'claude-sonnet-5-5', label: 'Sonnet 5.5' }, { value: 'claude-haiku-5-5', label: 'Haiku 5.5' }];
   const EFFORT_OPTIONS = JSON.stringify([{ value: 'default', label: 'Default' }, { value: 'low', label: 'Low' }, { value: 'medium', label: 'Medium' }, { value: 'high', label: 'High' }, { value: 'xhigh', label: 'Very high' }, { value: 'max', label: 'Max' }]);
   // "claude-opus-5-5" → "Opus 5.5"; aliases keep their name.
   const shortModel = (id) => { if (!id) return ''; const m = /^claude-(opus|sonnet|haiku|fable)-(\d+)(?:-(\d+))?/.exec(id); if (m) return `${m[1][0].toUpperCase()}${m[1].slice(1)} ${m[2]}${m[3] ? `.${m[3]}` : ''}`; return id.length <= 12 ? id[0].toUpperCase() + id.slice(1) : id; };
   const modelOptions = () => {
     const cat = ai.account && ai.account.models && ai.account.models.length ? ai.account.models.map((m) => ({ value: m.value, label: m.value === 'default' ? `Default · ${shortModel(m.resolvedModel) || 'Claude'}` : (/^claude-/.test(m.value) ? shortModel(m.value) : `${shortModel(m.value)}${m.resolvedModel && m.resolvedModel !== m.value ? ` · ${shortModel(m.resolvedModel)}` : ''}`) })) : STATIC_MODELS.slice(1);
-    return JSON.stringify(cat.some((m) => m.value === 'default') ? cat : [{ value: 'default', label: 'Default' }].concat(cat));
+    const all = cat.some((m) => m.value === 'default') ? cat : [{ value: 'default', label: 'Default' }].concat(cat);
+    // The topic's saved model stays visible even when the catalog does not list it (server down, older catalog).
+    if (ai.model && !all.some((m) => m.value === ai.model)) all.push({ value: ai.model, label: shortModel(ai.model) || ai.model });
+    return JSON.stringify(all);
   };
+  // Why a turn failed, in words; the kind comes from the runtime (Claude's own error kinds).
+  const ERRORS = {
+    rate_limit: { title: 'Usage limit reached', hint: 'Pick another model below and send again, or wait until the limit resets.', warn: true },
+    authentication_failed: { title: 'Claude login is not valid', hint: 'Run claude, then /login, in a terminal on this computer and send again.' },
+    billing_error: { title: 'Billing problem on the Claude account', hint: 'Check the plan or the usage credits on claude.ai, then send again.' },
+    invalid_request: { title: 'Claude refused the request', hint: 'Try another model, or start a new topic if the conversation is very long.' },
+    server_error: { title: 'Claude is not responding', hint: 'Send the message again in a moment.' },
+    session: { title: 'The agent session stopped', hint: 'Send the message again: a new session starts with the topic context.' },
+    error_max_turns: { title: 'Stopped after too many steps', hint: 'Send a message to let it continue.', warn: true },
+    error_during_execution: { title: 'The turn failed while running', hint: 'Send the message again.' },
+    empty: { title: 'No answer came back', hint: 'The reason was not recorded for this turn. Send the message again.', warn: true },
+  };
+  const errorInfo = (kind) => ERRORS[kind] || { title: 'The turn failed', hint: 'Send the message again.' };
+  const errorHtml = (err) => { if (!err) return ''; const i = errorInfo(err.kind); return `<div class="turn-error${i.warn ? ' warn' : ''}" role="alert"><co-icon name="${i.warn ? 'warning' : 'warning-circle'}" size="16"></co-icon><div><div class="t">${esc(i.title)}</div>${err.message ? `<div class="d">${esc(err.message)}</div>` : ''}<div class="h">${esc(i.hint)}</div></div></div>`; };
   const fmtTokens = (n) => (n >= 1000000 ? `${(n / 1000000).toFixed(1)}M` : n >= 1000 ? `${Math.round(n / 1000)}k` : String(n || 0));
   const fmtTime = (ms) => { if (!ms) return ''; const d = new Date(ms < 1e12 ? ms * 1000 : ms); return d.toLocaleString(undefined, { weekday: 'short', hour: '2-digit', minute: '2-digit' }); };
   const LIMIT_LABEL = { five_hour: '5-hour window', seven_day: '7-day window', seven_day_opus: '7-day Opus', seven_day_sonnet: '7-day Sonnet', seven_day_overage_included: '7-day incl. extra', overage: 'Extra usage' };
@@ -922,6 +975,7 @@
     try {
       ai.data = await api(`/api/accounts/${enc(ai.domain)}/ai/topics/${ai.topic}`);
       ai.missing = false;
+      if (ai.live && !ai.live.running) ai.live = null; // the finished turn is now in ai.data
       ai.mode = ai.data.permissionMode || ai.mode;
       if (typeof ai.data.scopeEdits === 'boolean') ai.scope = ai.data.scopeEdits;
       ai.model = ai.data.model || null;
@@ -949,7 +1003,10 @@
     (async () => {
       while (!ctrl.signal.aborted && ai.open && ai.topic === slug && ai.domain === domain) {
         try {
-          const res = await fetch(`/api/accounts/${enc(domain)}/ai/topics/${slug}/events?after=${ai.seq}`, { headers: { 'x-ui-token': token }, signal: ctrl.signal });
+          let res;
+          try { res = await fetch(`/api/accounts/${enc(domain)}/ai/topics/${slug}/events?after=${ai.seq}`, { headers: { 'x-ui-token': token }, signal: ctrl.signal }); } catch (e) { if (!ctrl.signal.aborted) setConn('down'); throw e; }
+          if (res.status === 401) { setConn('token'); throw new Error('token'); }
+          setConn('ok');
           const r = await res.json();
           if (!res.ok) throw new Error(r.error || res.statusText);
           if (r.events.length) { for (const e of r.events) applyEvent(e); ai.seq = r.next; renderAi(); }
@@ -964,20 +1021,21 @@
   function stopPolling() { if (ai.pollAbort) ai.pollAbort.abort(); ai.pollAbort = null; }
 
   function applyEvent(e) {
-    if (e.type === 'turn.start') ai.live = { text: '', tools: [], requests: [], running: true };
+    if (e.type === 'turn.start') ai.live = { user: { text: e.text, who: e.who, at: e.at }, text: '', tools: [], requests: [], running: true };
     const L = ai.live;
     if (e.type === 'session.init') ai.init = e;
     else if (e.type === 'assistant.delta' && L) L.text += e.text;
     else if (e.type === 'tool.use' && L) L.tools.push({ id: e.id, name: e.name, input: e.input });
     else if (e.type === 'tool.result' && L) { const t = L.tools.find((x) => x.id === e.id); if (t) { t.result = e.text; t.isError = e.isError; } }
+    else if (e.type === 'agent.error' && L) L.error = { kind: e.kind, message: e.message };
     else if ((e.type === 'permission.request' || e.type === 'question.request') && L) L.requests.push({ id: e.id, kind: e.type === 'question.request' ? 'question' : 'permission', tool: e.tool, input: e.input, reason: e.reason, answered: false });
     else if (e.type === 'request.answered' && L) { const r = L.requests.find((x) => x.id === e.id); if (r) r.answered = e.behavior; }
     else if (e.type === 'rate_limit') { ai.rateLimit = e.info; loadAccount().then(renderAi); }
     else if (e.type === 'models' || e.type === 'account') loadAccount().then(renderAi);
     else if (e.type === 'turn.done' || e.type === 'error') {
-      if (e.type === 'error') toast('The agent session failed', 'error', e.message);
-      else if (e.error) toast('The turn ended with an error', 'warning', String(e.error).slice(0, 200));
-      ai.live = null;
+      const failed = e.type === 'error' || e.error || (L && L.error);
+      if (failed && !ai.open) { const info = errorInfo((L && L.error && L.error.kind) || e.kind || (e.type === 'error' ? 'session' : 'error')); toast(info.title, 'error', String((L && L.error && L.error.message) || e.message || e.error || '').slice(0, 200)); }
+      if (ai.live) ai.live.running = false;
       loadTopic().then(() => { loadTopics(ai.domain).then(renderAi); loadAccount().then(renderAi); loadUsage(ai.domain).then(renderAi); if (current()) refreshAccount(current().domain); });
     } else if (e.type === 'session.closed') { if (ai.live) ai.live.running = false; }
   }
@@ -986,12 +1044,17 @@
     const text = (ai.draft || '').trim();
     if (!text || ai.busy) return;
     ai.busy = true;
+    const before = ai.live;
+    ai.live = { user: { text, who: ai.who, at: Date.now() }, text: '', tools: [], requests: [], running: true, optimistic: true };
+    ai.stick = true;
+    renderAi();
     try {
       await api(`/api/accounts/${enc(ai.domain)}/ai/topics/${ai.topic}/messages`, { method: 'POST', body: { text, permissionMode: ai.mode || defaultMode(current()), scopeEdits: ai.scope !== false, model: ai.model || '', effort: ai.effort || '' } });
       ai.draft = '';
       $('aiDraft').value = '';
     } catch (err) {
-      toast(err.message, 'error');
+      if (ai.live && ai.live.optimistic) ai.live = before;
+      toast(conn.state === 'ok' ? 'The message was not sent' : 'The message was not sent: the local server is not reachable', 'error', err.message);
     }
     ai.busy = false;
     renderAi();
@@ -1026,12 +1089,17 @@
     const closed = Boolean(d && d.status === 'closed');
     const msgs = d ? d.messages.map((m) => m.role === 'user'
       ? `<div class="msg user"><co-avatar class="who" size="xs" text="${esc(initials(m.who))}" name="${esc(m.who || '')}"></co-avatar><div class="bubble">${esc(m.text)}<div class="meta"><span>${esc(m.who || '')}</span><span>${esc(when(m.at))}</span></div></div></div>`
-      : `<div class="msg"><co-avatar class="who" size="xs" type="icon" icon="sparkle"></co-avatar><div class="bubble"><div class="md">${renderMd(m.text)}</div>${toolsHtml(m.tools || [], m.id)}<div class="meta">${m.model ? `<span>${esc(shortModel(m.model))}</span>` : ''}${m.usage ? `<span>${esc(`${fmtTokens(m.usage.input || 0)} in · ${fmtTokens(m.usage.output || 0)} out${m.usage.cacheRead ? ` · ${fmtTokens(m.usage.cacheRead)} cached` : ''}`)}</span>` : ''}</div></div></div>`).join('') : '';
-    const liveHtml = L ? `<div class="msg"><co-avatar class="who" size="xs" type="icon" icon="sparkle"></co-avatar><div class="bubble">${L.text ? `<div class="md">${renderMd(L.text)}</div>` : ''}${toolsHtml(L.tools, 'live')}${L.requests.filter((r) => !r.answered).map(askHtml).join('')}${running ? '<div class="status"><co-progress-bar indeterminate thickness="2" style="width:72px"></co-progress-bar>Thinking…</div>' : ''}</div></div>` : '';
+      : `<div class="msg"><co-avatar class="who" size="xs" type="icon" icon="sparkle"></co-avatar><div class="bubble">${m.text ? `<div class="md">${renderMd(m.text)}</div>` : ''}${toolsHtml(m.tools || [], m.id)}${errorHtml(m.error || (!m.text && !(m.tools || []).length && m.usage && !m.usage.output ? { kind: 'empty', message: '' } : null))}<div class="meta">${m.model ? `<span>${esc(shortModel(m.model))}</span>` : ''}${m.usage ? `<span>${esc(`${fmtTokens(m.usage.input || 0)} in · ${fmtTokens(m.usage.output || 0)} out${m.usage.cacheRead ? ` · ${fmtTokens(m.usage.cacheRead)} cached` : ''}`)}</span>` : ''}</div></div></div>`).join('') : '';
+    const liveUser = L && L.user ? `<div class="msg user"><co-avatar class="who" size="xs" text="${esc(initials(L.user.who))}" name="${esc(L.user.who || '')}"></co-avatar><div class="bubble">${esc(L.user.text)}<div class="meta"><span>${esc(L.user.who || '')}</span><span>${esc(L.optimistic ? 'Sending…' : when(new Date(L.user.at || Date.now()).toISOString()))}</span></div></div></div>` : '';
+    const liveHtml = L ? liveUser + `<div class="msg"><co-avatar class="who" size="xs" type="icon" icon="sparkle"></co-avatar><div class="bubble">${L.text ? `<div class="md">${renderMd(L.text)}</div>` : ''}${toolsHtml(L.tools, 'live')}${errorHtml(L.error)}${L.requests.filter((r) => !r.answered).map(askHtml).join('')}${running ? '<div class="status"><co-progress-bar indeterminate thickness="2" style="width:72px"></co-progress-bar>Thinking…</div>' : ''}</div></div>` : '';
     const actions = d ? `<co-tooltip content="Update summary.md and subject.md with the agent" placement="bottom"><co-icon-button id="aiSummarize" icon="note-pencil" label="Update summary" variant="ghost" size="xs"${running || closed ? ' disabled' : ''}></co-icon-button></co-tooltip><co-tooltip content="${closed ? 'Reopen the topic' : 'Close the topic'}" placement="bottom"><co-icon-button id="aiClose" icon="${closed ? 'arrow-counter-clockwise' : 'archive'}" label="${closed ? 'Reopen the topic' : 'Close the topic'}" variant="ghost" size="xs"></co-icon-button></co-tooltip>` : '';
     const context = d ? `<co-chip size="small"${closed ? ' label="closed"' : ' color="success" label="open"'}></co-chip><span class="txt" title="${esc(d.participants.join(', '))}">${esc(d.participants.join(', ') || 'no one yet')}</span>` : '';
     const sessionText = ai.init ? `${shortModel(ai.init.model) || 'Claude'}${ai.init.skills ? ` · ${ai.init.skills} skills` : ''}` : (closed ? 'Topic closed' : 'New session on your first message');
     const mode = ai.mode || defaultMode(acc);
+    const oldBody = $('aiBody');
+    const wasAtBottom = !oldBody || oldBody.scrollHeight - oldBody.scrollTop - oldBody.clientHeight < 80;
+    const prevTop = oldBody ? oldBody.scrollTop : 0;
+    const stick = ai.stick || wasAtBottom || ai.scrolledTopic !== ai.topic;
     panel.innerHTML = aiHead({ title: d ? esc(d.title) : esc(ai.topic), back: true, actions, context }) + `
       <div class="ai-body" id="aiBody">
         ${d ? '' : skeletons()}
@@ -1057,7 +1125,12 @@
       </div>`;
     bindAiHead();
     const body = $('aiBody');
-    body.scrollTop = body.scrollHeight;
+    if (stick) {
+      // Cobalt components and images finish rendering after this, growing the list: scroll again then.
+      const down = () => { body.scrollTop = body.scrollHeight; };
+      down(); requestAnimationFrame(down); setTimeout(down, 120); setTimeout(down, 400);
+      if (d) { ai.scrolledTopic = ai.topic; ai.stick = false; }
+    } else body.scrollTop = prevTop;
     if ($('aiSummarize')) $('aiSummarize').addEventListener('click', () => { if ($('aiSummarize').disabled) return; ai.draft = `Update the topic files now: write accounts/${ai.domain}/ai/${ai.topic}/summary.md (what we are doing, current state, open questions; under 300 words) and accounts/${ai.domain}/ai/${ai.topic}/subject.md (title, goal, decisions as a dated list). Then reply with one line.`; sendAi(); });
     if ($('aiClose')) $('aiClose').addEventListener('click', async () => {
       if (!closed && !(await askConfirm({ heading: 'Close this topic?', text: 'The live session ends and the topic is marked closed. Everything stays in the account folder; you can reopen it later.', label: 'Close topic' }))) return;
@@ -1191,6 +1264,7 @@
     $('detail').innerHTML = '<div class="panel empty"><co-empty-state icon="link" heading="Open the page from the terminal link" description="The link the terminal printed carries a one-time token this page needs."></co-empty-state></div>';
   } else {
     checkServer();
+    scheduleConnCheck();
     loadAccounts().catch((err) => { $('detail').innerHTML = `<div class="panel section"><co-helper-text status="error" message="${esc(err.message)}"></co-helper-text></div>`; });
   }
 })();

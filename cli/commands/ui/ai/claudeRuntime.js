@@ -114,6 +114,11 @@ function createSession(opts) {
         ...(opts.effort ? { effort: opts.effort } : {}),
       },
     });
+    // Text of a model reply arrives as deltas; a reply the runtime writes itself (a usage limit, a
+    // login problem, an API error) arrives only as a whole assistant message. Track which replies
+    // streamed so the others are not lost.
+    const streamed = new Set();
+    let streaming = null;
     try {
       for await (const msg of q) {
         if (msg.type === 'system' && msg.subtype === 'init') {
@@ -130,9 +135,14 @@ function createSession(opts) {
           emit({ type: 'rate_limit', info: msg.rate_limit_info || msg });
         } else if (msg.type === 'stream_event') {
           const ev = msg.event || {};
-          if (ev.type === 'content_block_delta' && ev.delta && ev.delta.type === 'text_delta' && !msg.parent_tool_use_id) emit({ type: 'assistant.delta', text: ev.delta.text });
+          if (ev.type === 'message_start' && ev.message) streaming = ev.message.id || null;
+          if (ev.type === 'content_block_delta' && ev.delta && ev.delta.type === 'text_delta' && !msg.parent_tool_use_id) { if (streaming) streamed.add(streaming); emit({ type: 'assistant.delta', text: ev.delta.text }); }
         } else if (msg.type === 'assistant') {
-          for (const b of (msg.message && msg.message.content) || []) {
+          const content = (msg.message && Array.isArray(msg.message.content)) ? msg.message.content : [];
+          const text = content.filter((b) => b.type === 'text').map((b) => b.text || '').join('');
+          if (msg.error) emit({ type: 'agent.error', kind: String(msg.error), message: text || String(msg.error) });
+          else if (text && !msg.parent_tool_use_id && !streamed.has(msg.message && msg.message.id)) emit({ type: 'assistant.delta', text });
+          for (const b of content) {
             if (b.type === 'tool_use') emit({ type: 'tool.use', id: b.id, name: b.name, input: b.input, parent: msg.parent_tool_use_id || null });
           }
         } else if (msg.type === 'user') {
@@ -144,7 +154,7 @@ function createSession(opts) {
           emit({
             type: 'turn.done', subtype: msg.subtype, numTurns: msg.num_turns, durationMs: msg.duration_ms, costUsd: msg.total_cost_usd,
             usage: msg.usage ? { input: msg.usage.input_tokens, output: msg.usage.output_tokens, cacheRead: msg.usage.cache_read_input_tokens, cacheWrite: msg.usage.cache_creation_input_tokens } : null,
-            error: msg.subtype && msg.subtype !== 'success' ? (msg.result || msg.subtype) : null,
+            error: msg.is_error || (msg.subtype && msg.subtype !== 'success') ? (msg.result || (Array.isArray(msg.errors) && msg.errors.join('; ')) || msg.subtype || 'error') : null,
           });
         }
       }

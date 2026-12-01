@@ -26,6 +26,12 @@ function fakeRuntime(opts) {
         emit({ type: 'session.init', sessionId: 'fake-1', model: opts.model || 'fake-model', apiKeySource: 'none', tools: 3, skills: 2, version: '0' });
         emit({ type: 'models', models: [{ value: 'fake-model', label: 'Fake' }, { value: 'fake-fast', label: 'Fast' }] });
         emit({ type: 'account', email: 'me@claude.test', organization: 'Org', subscriptionType: 'max' });
+        if (/limit/i.test(text)) {
+          emit({ type: 'agent.error', kind: 'rate_limit', message: "You've hit your Fable limit · resets 11pm." });
+          running = false;
+          emit({ type: 'turn.done', subtype: 'success', numTurns: 1, durationMs: 5, costUsd: 0, usage: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 }, error: "You've hit your Fable limit · resets 11pm." });
+          return;
+        }
         emit({ type: 'rate_limit', info: { status: 'allowed', rateLimitType: 'five_hour', utilization: 0.42, resetsAt: 1800000000 } });
         emit({ type: 'assistant.delta', text: 'Hello. ' });
         emit({ type: 'tool.use', id: 't1', name: 'Read', input: { file_path: `accounts/${DOMAIN}/profile.json` } });
@@ -282,6 +288,30 @@ describe('AI routes with a scripted runtime', () => {
     ({ hit } = await waitFor(slug, 'permission.request', seq2));
     await call(`/api/accounts/${DOMAIN}/ai/topics/${slug}/answer`, { method: 'POST', body: { requestId: hit.id, behavior: 'deny' } });
     await waitFor(slug, 'turn.done', seq2);
+    server.ai.close(DOMAIN, slug);
+  });
+
+  it('keeps the reason of a turn that failed (usage limit) on the stored reply and in the transcript', async () => {
+    const slug = (await call(`/api/accounts/${DOMAIN}/ai/topics`, { method: 'POST', body: { title: 'Limits' } })).data.slug;
+    await call(`/api/accounts/${DOMAIN}/ai/topics/${slug}/messages`, { method: 'POST', body: { text: 'hit the limit' } });
+    const done = await waitFor(slug, 'turn.done');
+    expect(done.events.some((e) => e.type === 'agent.error' && e.kind === 'rate_limit')).toBe(true);
+    expect(done.hit.kind).toBe('rate_limit');
+    const topic = await call(`/api/accounts/${DOMAIN}/ai/topics/${slug}`);
+    const reply = topic.data.messages[1];
+    expect(reply.text).toBe('');
+    expect(reply.error).toEqual({ kind: 'rate_limit', message: "You've hit your Fable limit · resets 11pm." });
+    expect(fs.readFileSync(path.join(root, 'accounts', DOMAIN, 'ai', slug, 'transcript.md'), 'utf8')).toContain('Error (rate_limit): You');
+    server.ai.close(DOMAIN, slug);
+  });
+
+  it('an explicit Default from the page wins over the model saved on the topic', async () => {
+    const slug = (await call(`/api/accounts/${DOMAIN}/ai/topics`, { method: 'POST', body: { title: 'Default model' } })).data.slug;
+    await call(`/api/accounts/${DOMAIN}/ai/topics/${slug}`, { method: 'POST', body: { model: 'fake-fast' } });
+    const n = created.length;
+    await call(`/api/accounts/${DOMAIN}/ai/topics/${slug}/messages`, { method: 'POST', body: { text: 'hit the limit', model: '' } });
+    await waitFor(slug, 'turn.done');
+    expect(created[n].opts.model).toBeUndefined();
     server.ai.close(DOMAIN, slug);
   });
 });

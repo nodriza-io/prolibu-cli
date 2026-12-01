@@ -232,6 +232,7 @@ function appendMessage({ rootDir, domain, slug, session, message, secret }) {
     }));
   }
   if (message.usage) m.usage = message.usage;
+  if (message.error && message.error.kind) m.error = { kind: String(message.error.kind).slice(0, 40), message: clip(redact(String(message.error.message || ''), secret), MAX_TOOL_TEXT) };
   session.messages.push(m);
   saveSession(session);
   const index = readIndex(rootDir, domain);
@@ -263,6 +264,7 @@ function regenerateTranscript(rootDir, domain, slug) {
       if (m.role === 'user') lines.push(`**${m.who || s.who} ${stamp}:** ${m.text}`, '');
       else {
         lines.push(`**Assistant ${stamp}:** ${m.text}`, '');
+        if (m.error) lines.push(`> ⚠ Error (${m.error.kind}): ${firstLine(m.error.message)}`, '');
         if (m.tools && m.tools.length) {
           for (const t of m.tools) lines.push(`> ${t.decision === 'deny' ? '✗' : '•'} ${t.name}: ${firstLine(t.input)}${t.isError ? ' (error)' : ''}`);
           lines.push('');
