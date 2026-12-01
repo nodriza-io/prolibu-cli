@@ -48,6 +48,7 @@ working from memory or from the guide.
 | Read-only access review: roles, record rules, workspaces, who can see a record | [`prolibu-access-review`](.claude/skills/prolibu-access-review/SKILL.md) |
 | Proposal and document designs, fonts, custom views, presentation views | [`prolibu-document-design`](.claude/skills/prolibu-document-design/SKILL.md) |
 | Brand kit of an account (`assets/`): logo, colors, fonts, images from the website or the brand manual | [`prolibu-brand-assets`](.claude/skills/prolibu-brand-assets/SKILL.md) |
+| Configure the account to match the brand: primary color, logo sized for retina, favicon, sign-in background, font; a workspace's logo and color (from the brand kit, with backup and restore) | [`prolibu-account-branding`](.claude/skills/prolibu-account-branding/SKILL.md) |
 | Academy: courses and programs, enrollment, progress, certificates | [`prolibu-academy`](.claude/skills/prolibu-academy/SKILL.md) |
 | Saved filters, default columns, menu links, row actions and widgets | [`prolibu-ui-customization`](.claude/skills/prolibu-ui-customization/SKILL.md) |
 | Promote or compare configuration between accounts (dev to prod) without pushing profiles | [`prolibu-config-promotion`](.claude/skills/prolibu-config-promotion/SKILL.md) |
@@ -60,7 +61,8 @@ working from memory or from the guide.
 
 Every skill that writes to an account follows
 [`_shared/WRITE-FLOW.md`](.claude/skills/_shared/WRITE-FLOW.md): read first, show a plain
-summary, write only after an explicit yes, read back. A piece of a larger setup is built to fit the pieces already on the account (same keys, same fields). Anything visual (a site, a picker, a form page) is built with Cobalt, the app's design
+summary, write only after an explicit yes, read back. Account preferences change only with an admin key through
+[`_shared/preferences.js`](.claude/skills/_shared/PREFERENCES.md) (preview, backup, yes, read-back). A piece of a larger setup is built to fit the pieces already on the account (same keys, same fields). Anything visual (a site, a picker, a form page) is built with Cobalt, the app's design
 system ([`_shared/COBALT.md`](.claude/skills/_shared/COBALT.md)), to the design bar in
 [`_shared/UI-QUALITY.md`](.claude/skills/_shared/UI-QUALITY.md), and checked with
 `_shared/ui-review.js` and its screenshots before it is published. The API's own rules (filters with

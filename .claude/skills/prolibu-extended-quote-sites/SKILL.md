@@ -19,7 +19,8 @@ session. That session exists only when the page is on the app's own domain, so t
 
 `scripts/extended-quote.js` does the fragile checks in code: which URL each user really gets
 (the account and workspace settings resolve differently for V2 admins), whether a URL can work
-in the iframe, a static check of the site's code, and attaching a site to one workspace.
+in the iframe, a static check of the site's code, and attaching a site to one workspace or to the
+whole account.
 
 ```
 node .claude/skills/prolibu-extended-quote-sites/scripts/extended-quote.js <command> …
@@ -30,6 +31,7 @@ node .claude/skills/prolibu-extended-quote-sites/scripts/extended-quote.js <comm
   apply     <domain> '<plan>' --version <v> --confirmed
   plan: {"workspace":"<id>","action":"attach","url":"https://<domain>/site/<siteCode>/"}
      or {"workspace":"<id>","action":"inherit"}          (clear the workspace override)
+     or {"scope":"account","action":"attach","url":"…"}  (the account preference; or "action":"off")
   every command: [--profile <name>]; exit 0 ok, 1 request failed, 2 usage, 3 blocked
 ```
 
@@ -42,8 +44,8 @@ into the site and adapt the page, not the helper.
 1. The account (`accounts/<domain>/`), and that it is not production for the first test.
 2. What the seller picks: which price list(s) (fixed per site, never a free input), quantity,
    dates (Events quotes), discounts.
-3. Where it goes live: the whole account or one workspace. The account setting is an admin
-   preference this skill never writes; one workspace can be attached by the script.
+3. Where it goes live: the whole account (an admin preference) or one workspace. Both are
+   written by the script, with an admin key only.
 
 ## Build a new site
 
@@ -73,9 +75,12 @@ into the site and adapt the page, not the helper.
 ## Connect it to the quote editor
 
 - Run `config <domain>` first and show the user what each workspace gets today.
-- **Whole account:** tell the admin to set the account preference
-  `modules.sales.deals.quote.extendedQuote` to `{enabled: true, url: "<url>"}` in the app.
-  Never write preferences; `preview` refuses a tenant plan (exit 3).
+- **Whole account:** `preview` with `{"scope":"account","action":"attach","url":"<url>"}` (or
+  `"action":"off"`). It checks the URL, lists the workspaces that keep their own site, and hands
+  only `modules.sales.deals.quote.extendedQuote.enabled` and `.url` to the shared preferences
+  writer ([`../_shared/PREFERENCES.md`](../_shared/PREFERENCES.md)): admin key, a git-ignored
+  backup, the version. Show it, **end your turn**, and after a yes run `apply` with that version;
+  it reads both keys back. Undo with the writer's `restore --backup <file>`.
 - **One workspace:** `preview` with `action: "attach"`. It checks the URL, shows before/after
   for V1 + V2 sellers and for V2 admins, and how many users stand in that workspace. Show it,
   **end your turn**, and only after an explicit yes run `apply` with the preview's `--version`.
@@ -158,7 +163,8 @@ Do not `curl` URLs on other domains yourself: `check-url` reports them without l
 - Deploying, sign-in and Site behavior in general: `prolibu-sites`.
 - Changing a saved quote from the CLI, engine rules, discounts: `prolibu-quotes`
   (`references/quote-model.md`).
-- Never write account preferences, roles or users; never put a key in the site or the URL.
+- Write any account preference other than the two extendedQuote keys, or roles or users; never
+  put a key in the site or the URL.
 - To look at the catalog or a price list, read through
   `node .claude/skills/_shared/prolibu-api.js <domain> GET '/v2/...'`; never open `profile*.json`
   or copy the key into a shell variable, a curl or a script.

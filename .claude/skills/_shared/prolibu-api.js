@@ -16,7 +16,9 @@ const METHODS = ['GET', 'POST', 'PATCH', 'PUT', 'DELETE'];
 const WRITE_METHODS = ['POST', 'PATCH', 'PUT', 'DELETE'];
 const DOMAIN_RE = /^[a-z0-9-]+(\.[a-z0-9-]+)+$/i;
 const NON_PROD_RE = /^(dev\d*|stg|staging|qa|test)$/;
-const SECRET_KEYS = new Set(['apikey', 'token', 'accesstoken', 'refreshtoken', 'password', 'secret', 'clientsecret', 'authorizationheader']);
+const SECRET_KEYS = new Set(['apikey', 'token', 'accesstoken', 'refreshtoken', 'password', 'secret', 'clientsecret', 'authorizationheader',
+  // Preference secrets: payment and e-mail provider keys (a preference read is printed whole).
+  'secretkey', 'privatekey', 'webhookverificationkey']);
 
 class UsageError extends Error {
   constructor(message) {
@@ -290,6 +292,12 @@ function blockedRoute(method, reqPath) {
 const BLOCKED_MESSAGE = 'This route is blocked for skills: it deletes in bulk, changes data when read, exports without '
   + 'redaction, skips record access checks or belongs to another service. Do it in the app if it is really needed.';
 
+// Account preferences are written only through _shared/preferences.js (schema check, backup,
+// secrets from a file, read-back), never with a hand-made call from the command line.
+const PREFERENCE_WRITE = /^\/v2\/preference\/write(\/|\?|$)/i;
+const PREFERENCE_MESSAGE = 'Account preferences are changed only with .claude/skills/_shared/preferences.js (preview, backup, '
+  + 'explicit yes, read-back). See _shared/PREFERENCES.md.';
+
 const REACHES_PEOPLE_MESSAGE = 'This request e-mails, messages or notifies people and cannot be undone. It needs '
   + '--reaches-people on top of --confirmed, given only after the user said yes to exactly that send.';
 
@@ -353,6 +361,7 @@ async function run(argv, opts = {}) {
     const args = parseArgs(argv, rootDir);
     validateTarget(args.domain, args.path);
     if (blockedRoute(args.method, args.path)) throw new UsageError(BLOCKED_MESSAGE);
+    if (args.method !== 'GET' && PREFERENCE_WRITE.test(args.path)) throw new UsageError(PREFERENCE_MESSAGE);
     const isWrite = WRITE_METHODS.includes(args.method) && !isNonMutating(args.method, args.path);
     if (isWrite && !args.confirmed) {
       throw new UsageError('Refusing to write without --confirmed. Show the user what will change and ask first.');

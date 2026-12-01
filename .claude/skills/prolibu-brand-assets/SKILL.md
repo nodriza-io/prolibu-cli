@@ -1,6 +1,6 @@
 ---
 name: prolibu-brand-assets
-description: Build and keep the brand kit of a Prolibu account in accounts/<domain>/assets/ (logos, colors, fonts, images, the brand guidelines) the standard way every other skill expects — scan the client's website for candidates with a script, read the brand manual PDF when there is one, decide with the user which logo and colors are the real ones, write brand.json, generate the CSS (brand variables and the Cobalt override) and check that nothing is missing. Use it whenever someone wants the brand, identity, logo, colors or fonts of an account set up, downloaded from a website or taken from a PDF, or asks where a site or template should take the brand from. Spanish triggers: "bajar los assets de la marca", "identidad de la cuenta", "sacar el logo y los colores de la página", "manual de marca", "brand guidelines", "colores corporativos", "fuentes de la marca", "configura la apariencia", "los assets de la cuenta".
+description: Build and keep the brand kit of a Prolibu account in accounts/<domain>/assets/ (logos, colors, fonts, images, the brand guidelines) the standard way every other skill expects — scan the client's website for candidates with a script, read the brand manual PDF when there is one, decide with the user which logo and colors are the real ones, write brand.json, generate the CSS (brand variables and the Cobalt override) and check that nothing is missing. Use it whenever someone wants the brand, identity, logo, colors or fonts of an account set up, downloaded from a website or taken from a PDF, or asks where a site or template should take the brand from. Spanish triggers: "bajar los assets de la marca", "identidad de la cuenta", "sacar el logo y los colores de la página", "manual de marca", "brand guidelines", "colores corporativos", "fuentes de la marca", "los assets de la cuenta". To apply the kit to the account's own appearance (color, logo, favicon, sign-in background), use prolibu-account-branding.
 ---
 
 # Prolibu Brand Assets
@@ -124,7 +124,9 @@ Chrome was not found or the pass failed.
    the kit has and what is missing) and say where the kit is and how it is used: a site loads
    `assets/colors/cobalt.css` after the Cobalt tokens (the brand color goes once, as a token
    override), `fonts/fonts.css` serves the font files, templates and campaigns take
-   `logos/logo.svg`. Offer to apply it to an existing site or template with its own skill.
+   `logos/logo.svg`. Then offer to **configure the account to match** (primary color, logo,
+   favicon, sign-in background, font, and per-workspace logo and color) with
+   `prolibu-account-branding`, and to apply it to a site or template with its own skill.
 
 ## How it behaves and its traps
 
@@ -168,11 +170,13 @@ Chrome was not found or the pass failed.
   Say it is missing.
 - Put the Prolibu account's API key or anything from `profile.json` in the kit: the brand is
   the client's, the key is not.
-- Upload fonts or logos to the account from here: `prolibu-document-design` uploads fonts,
-  `prolibu-sites` publishes pages; this skill only prepares the folder they read.
+- Upload fonts or logos to the account from here: `prolibu-account-branding` sets the account's
+  appearance from this kit, `prolibu-document-design` uploads fonts, `prolibu-sites` publishes
+  pages; this skill only prepares the folder they read.
 
 ## Writing to an account
 
 This skill writes **only local files** under `accounts/<domain>/assets/`; it never calls the
-Prolibu API. Applying the brand to a site, a template or a campaign is done by their skills,
+Prolibu API. Applying the brand to the account's appearance is `prolibu-account-branding`; to a
+site, a template or a campaign, their skills,
 which follow [`../_shared/WRITE-FLOW.md`](../_shared/WRITE-FLOW.md).

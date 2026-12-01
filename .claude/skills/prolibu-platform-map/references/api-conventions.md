@@ -183,8 +183,9 @@ A reference is stored as an `_id` string. To get the referenced record instead:
   `general`, `locale`, `security`, `modules`, `integrations`, `globalLocale`. Use it to read
   the account currency, language or a module's options.
 - `GET /v2/preference/read` is **admin-only**: other users get `403`. Do not treat that 403
-  as "the feature is off"; read `/v2/user/preferences` instead. Changing account
-  preferences is never done through a skill.
+  as "the feature is off"; read `/v2/user/preferences` instead. Account preferences change
+  only with an admin key through `_shared/preferences.js` (`PATCH /v2/preference/write` with
+  dotted keys; see `_shared/PREFERENCES.md`), never with hand-made calls.
 
 ## Fields every record has
 

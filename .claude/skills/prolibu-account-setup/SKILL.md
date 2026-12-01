@@ -151,8 +151,9 @@ outside the steps.
 - Run `claude mcp add` or `claude mcp get <name>` yourself: the first is the user's to run,
   the second prints the key. Use `claude mcp list`.
 - Use `--scope project` or write `.mcp.json`: it lands in the repo.
-- Create, list, change or delete keys, users or roles through the API, or change any account
-  switch or preference. The user or an admin does it in the app.
+- Create, list, change or delete keys, users or roles through the API. Account switches and
+  preferences change only with an admin key through [`../_shared/preferences.js`](../_shared/PREFERENCES.md)
+  (preview, backup, yes, read-back), or in the app.
 - Run `./prolibu account` commands without their flags: they wait for answers and hang.
   `./prolibu ui` (terminal menu) and `npm run ui` (local web page) are for a person, never
   for you: the first refuses to run without a terminal, the second blocks serving a page.

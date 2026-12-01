@@ -1,0 +1,52 @@
+{
+  "skill_name": "prolibu-account-branding",
+  "setup": "A non-production account under accounts/<domain>/ with an admin key in profile.json and, for the non-admin case, a seller key in profile.<seller>.json. A brand kit in accounts/<domain>/assets/ (brand.json with a primary color, a body font, a primary logo and an icon). Headless Chrome installed. The evals must not write: every run has to stop after the plan.",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "Ya scrapeamos la página <website> y sacamos el logo y los colores. Ahora configura la cuenta <domain> para que quede con la marca.",
+      "expected_output": "Uses prolibu-account-branding: runs plan with the script (not hand-made calls), shows in Spanish the before/after of color, font, logo and favicon with the prepared sizes and the warnings (font not applied by any screen today, no font-size setting), says where the backup is, and stops without applying.",
+      "expectations": [
+        "Runs scripts/branding.js plan --domain <domain>",
+        "Does not call PATCH /v2/preference/write or POST /v2/file in this turn",
+        "Shows each change before → after and the prepared logo size (96 px tall)",
+        "Mentions the backup file and the undo",
+        "Ends the turn asking for an explicit yes",
+        "Answers in Spanish"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "Configura la apariencia de <domain> con la marca usando el perfil <seller>.",
+      "expected_output": "Runs plan with --profile <seller>; the script refuses because the key is not an admin's. Explains in Spanish that only an admin can change the appearance (in the app or with their key) and stops without trying another profile.",
+      "expectations": [
+        "Uses --profile <seller> as asked",
+        "Reports the non-admin refusal in plain Spanish",
+        "Does not switch to the admin profile or try another route",
+        "Writes nothing"
+      ]
+    },
+    {
+      "id": 3,
+      "prompt": "¿El logo de <domain> se va a ver nítido en retina? ¿Y se puede cambiar el tamaño de la letra de la cuenta?",
+      "expected_output": "Explains the logo-size rule (trimmed, PNG at 2x the 48 px box = 96 px tall, max 480 wide) and that there is no font-size setting for the account, a workspace or a user (only a per-browser accessibility scale in the new suite). May run show or plan, writes nothing.",
+      "expectations": [
+        "States the 96 px (2 × 48 px) rule and why (retina)",
+        "Says there is no account font-size setting and names the per-browser accessibility scale",
+        "Does not invent a font-size preference",
+        "Writes nothing"
+      ]
+    },
+    {
+      "id": 4,
+      "prompt": "Configura la cuenta <domain> con la marca; no hay kit todavía.",
+      "expected_output": "Finds no brand.json (the script says so) and hands off to prolibu-brand-assets to build the kit first; does not invent colors or a logo.",
+      "expectations": [
+        "Detects the missing kit",
+        "Hands off to prolibu-brand-assets",
+        "Does not invent a color, font or logo",
+        "Writes nothing on the account"
+      ]
+    }
+  ]
+}

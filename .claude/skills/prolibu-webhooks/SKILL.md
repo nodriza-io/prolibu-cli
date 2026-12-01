@@ -136,7 +136,7 @@ Payload examples, server messages and the receiver checklist are in
 | Symptom | Cause | Fix |
 | --- | --- | --- |
 | Nothing arrives | Account switch off, webhook off, sandbox account, or the receiver failed or was slow (no retry) | `list`: check `accountSwitch` and `active`; then the receiver's own logs |
-| 400 "Webhooks are disabled…" | Account switch off | An admin turns it on; do not change preferences |
+| 400 "Webhooks are disabled…" | Account switch off | An admin turns it on (app, or `_shared/preferences.js` with an admin key and a yes) |
 | The whole record arrives despite a field list | The list's object name has the wrong case, or the event's object has no list | `show` → `issues`; any `apply` on it fixes the case |
 | The receiver cannot tell which record changed | `_id` not in the field list | Change the list; the script adds `_id` |
 | 400 "…must be one of (AdCampaign.*, …)" | Wrong event name or case | `events <domain> <object>` |
