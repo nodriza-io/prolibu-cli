@@ -52,9 +52,9 @@ Traps, reproduced on throwaway local repositories:
 - The form: **App name** (required for API keys), **Description**, **Roles** or **Scopes**
   (not both: the server refuses), **Expires at** (empty = never expires).
 - The key belongs to the user who creates it. A non-admin may only give it roles and scopes
-  they have. With neither, the key gets that user's permissions **as they are at that moment**,
-  plus the routes every signed-in user may call. Later role changes update sign-in sessions
-  but not API keys.
+  they have. With neither, the key gets that user's permissions, plus the routes every
+  signed-in user may call. For a non-admin, permissions the user later loses are lost by the
+  key too; permissions the user gains are not added to it (issue a new key).
 - An admin's key with no scopes may do everything. An admin's key with scopes is **locked to
   them**: admin-only routes answer `403`, and so does `GET /v2/user/me` unless the scopes
   include `Resource@User.me`.
@@ -116,9 +116,16 @@ production. The helper prints a warning on every write to a production-looking d
   `/.well-known/oauth-protected-resource` and `/.well-known/oauth-authorization-server`, but
   no client self-registration. An OAuth client needs an OAuth app an admin creates. For
   Claude Code, the key header is the way.
-- The developer guide chapters `docs/integrations-for-ai-agents/08-ai-and-mcp.md` and
-  `12-integration-recipes.md` describe this stateless server. The tool list there may lag
-  behind the server: `GET /v2/mcpsession/metadata` has the current one.
+- Without an MCP client, each request is a JSON-RPC `POST` with
+  `Accept: application/json, text/event-stream` (`initialize`, `tools/list`, `tools/call`);
+  no `initialize` is needed before a `tools/call`. The answer is a short event-stream body
+  (`event: message`, then `data: <JSON-RPC response>`). A tool's result is
+  `{"content":[{"type":"text","text":"<JSON>"}]}`: parse `text`. A failed call is still
+  HTTP 200, with `"isError": true` and `{"error": "…"}` in `text`.
+- The current tool list, with each tool's arguments, comes from `tools/list` or
+  `GET /v2/mcpsession/metadata`; trust it over any written list. Native agents that use the
+  same tools on their own are the `prolibu-ai-agents` skill; reports and dashboards built
+  through them are `prolibu-reports-dashboards`.
 
 ## Claude Code
 

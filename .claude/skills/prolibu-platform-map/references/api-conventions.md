@@ -30,6 +30,10 @@ examples below show the path and query; the helper adds the host and the key.
 - `<id>` is the `_id`, or the object's primary key when it has one: a contact can be read as
   `GET /v2/contact/<email>`. Some objects take no create or update (logs, history); the
   object's OpenAPI entry shows which calls it has.
+- A primary key can repeat across workspaces (the same email twice). A read or update by
+  that value then answers `400 Multiple documents found with the same primary key…`; a read
+  accepts `?workspace=<workspace _id>` to pick one. Update and delete by `_id`. A primary key
+  can also be edited, so store the `_id` when you keep a link to a record.
 - A read by id already fills in some references (for example a contact's `company`). A list
   does not, unless you ask with `populate`.
 
@@ -63,10 +67,15 @@ examples below show the path and query; the helper adds the host and the key.
 There are two ways to filter a list. Both are combined with your permissions by the server.
 
 1. **Query parameters** for plain equality: `GET /v2/contact?email=ana@acme.com`. The value
-   is always text, so a field that stores a number or a `true` is not matched this way.
+   is always text, so a field that stores a number or a `true` is not matched this way. An
+   operator goes in brackets: `_id[$gt]=<id>`; the dotted form `_id.$gt=<id>` is dropped
+   and the call returns every record.
 2. **`xquery`**, a JSON filter in Mongo style, URL-encoded:
    `xquery={"stage":"<id>","amount":{"$gte":1000}}`. Build it with `JSON.stringify` and
    encode it (`URLSearchParams`).
+
+When a field is both a query parameter and a key of `xquery`, the query parameter wins and
+the `xquery` condition on that field is lost. Put each field in one place.
 
 The server rewrites `xquery` before running it. Four consequences, all silent except one:
 
@@ -119,8 +128,9 @@ A reference is stored as an `_id` string. To get the referenced record instead:
   The server does **not** check that an `_id` exists: a wrong one is saved and reads back as
   `null`.
 - **Unknown fields and system fields are dropped silently.** `createdAt`, `updatedAt`,
-  `createdBy` and `updatedBy` are set by the platform. Read the record back to confirm what
-  was saved.
+  `createdBy` and `updatedBy` are set by the platform. The one exception: a create made with
+  an admin's key keeps the `createdAt`, `updatedAt` and `createdBy` it sends (meant for data
+  migrations). Read the record back to confirm what was saved.
 - **`workspace`:** a create without it goes to the user's primary workspace. It accepts a
   workspace `_id` or its code. A user who is not an admin may only create in their own
   workspaces (`403`).

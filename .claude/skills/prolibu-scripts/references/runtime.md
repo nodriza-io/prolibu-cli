@@ -91,9 +91,19 @@ Record payloads are JSON copies: dates and ids are strings, and encrypted fields
   `"<message> - Lifecycle script [<scriptName>]"`. In a `before…` event nothing is saved,
   which is how a script blocks a change. In an `after…` event the record is already saved;
   only the response is an error.
-- **No loop guard.** A hook that writes to the same object through the API starts itself
-  again. Write only when the value actually changes, or check a field the write sets.
-- The hook runs inside the user's request: its time adds to the save.
+- **No loop guard, and no flag that skips hooks.** Every write through the API runs every
+  hook of that object again, the hook's own write included, and an unknown field you might
+  send as a marker is dropped. (AI agent triggers do skip writes a script caused; scripts
+  do not.) Recognize your own write by what it changes: return early when the value is
+  already what you would write (compare `beforeUpdateDoc` and `doc`), or when `payload`
+  holds only your own field. `payload` also carries what the platform stamps on every
+  update (`updatedBy`, and `assignedAt`, `assignedBy` or `stageMovedAt` when the owner or
+  the stage changes), so ignore those keys in that check.
+- The hook runs inside the user's request: its time adds to the save. Keep it short and
+  `await` everything. Slow work (calls to another system, many records) goes to a queue: the
+  hook stores one pending item (for example a record of a custom object made for it) and a
+  scheduled script processes the pending items in pages, marking each one done. A tick is
+  skipped while the previous run is still going, so runs never overlap.
 
 ## Schedules
 
@@ -112,6 +122,9 @@ Record payloads are JSON copies: dates and ids are strings, and encrypted fields
 - `variables` is part of the record: anyone who can read the script can read them. Keep
   secrets there (never in `code`), and give the script a key with only the permissions it
   needs.
+- Service credentials (`/v2/servicecredential`) are not an option for a script's keys: they
+  serve platform features (AI providers, messaging, captcha, AI agents' API actions), the API
+  returns their secrets encrypted, and the sandbox cannot decrypt them.
 - `setVariable` saves immediately and is visible on the next run. Store strings
   (`String(n)`, `JSON.stringify(obj)`).
 - Every `./prolibu script dev|prod` replaces the whole list with `config.json`'s. Values a

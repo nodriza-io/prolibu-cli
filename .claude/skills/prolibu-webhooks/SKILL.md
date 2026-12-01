@@ -115,7 +115,8 @@ Payload examples, server messages and the receiver checklist are in
   events (won, approved, stage changed): use `update` and compare before and after.
 - **What arrives:** `{eventName, eventData}`. On create and delete, `eventData` is the record.
   On update it is `{payload, beforeUpdateDoc, afterUpdateDoc}`; `payload` is what the writer
-  sent, not a diff. References arrive as ids.
+  sent plus what the server stamps (such as `updatedBy`), not a diff. References arrive as
+  ids.
 - **Every update fires**, even one that changes nothing. Receivers must skip repeats.
 - **Field lists** trim all three parts of an update. An object without a list sends the whole
   record. `_id` only goes if listed (the script adds it).

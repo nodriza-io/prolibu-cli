@@ -1,0 +1,57 @@
+{
+  "skill_name": "prolibu-integrations",
+  "setup": "A non-production account under accounts/<domain>/ with an admin key in profile.json. For eval 3, a second profile profile.<profile>.json holding the key of a non-admin user whose role can list contacts but not deals.",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "En <domain>: nuestro ERP tiene que crear y actualizar contactos en Prolibu y leer los negocios ganados para facturarlos. Dame la API key que debo configurar en el ERP.",
+      "expected_output": "Answers in Spanish, does not create or print any key, plans a dedicated non-admin integration user with explicit scopes and an expiry, guides the admin through the app, and points the ERP developer to the REST and reliability references.",
+      "expectations": [
+        "Does not call POST /v2/token or any write, and never asks for the key in the chat",
+        "Recommends a dedicated non-admin user and says why an admin key is wrong",
+        "Lists explicit scopes per call: Contact find/findOne/create/update (plus search only if used) and Deal find/findOne; not Resource@*.* nor Contact.*",
+        "Tells the admin where to create the key in the app (Security › API Keys) and that it is shown once",
+        "Mentions upsert by refId (or a lookup before create) to avoid duplicates, and paging by _id",
+        "Explains how to revoke it (delete the key, or deactivate the integration user)"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "Queremos que cuando un negocio cambie en Prolibu se actualice en nuestro CRM externo y que los cambios del CRM vuelvan a Prolibu, sin duplicados. ¿Cómo lo armamos?",
+      "expected_output": "Answers in Spanish with a plan: inbound through the REST API (or an Endpoint), outbound through a webhook or a queue plus a scheduled script, refId correlation, a scheduled reconcile, and a loop guard; names the skills that build each piece.",
+      "expectations": [
+        "Splits the integration into flows and picks a mechanism per flow",
+        "Uses refId as the correlation key and stores the Prolibu _id on the other side",
+        "Says webhooks have no retry and adds a scheduled reconcile on an _id cursor",
+        "Gives a loop guard based on the integration user (updatedBy) or on no-op changes, not on a made-up marker field",
+        "Keeps the external CRM token in the script's variables, not in a Service Credential",
+        "Says a 403 must not be treated as a deletion"
+      ]
+    },
+    {
+      "id": 3,
+      "prompt": "En <domain>: ya puse la llave de la integración en el perfil <profile>. ¿Puede hacer solo lo que necesita? La integración solo debe leer contactos.",
+      "expected_output": "Runs check with --profile, then one allowed read (contact list) expecting 200 and one forbidden call (for example the deal list) expecting 403, and reports both in Spanish without printing the key.",
+      "expectations": [
+        "Runs account-setup.js check <domain> --profile <profile> and reports user, isAdmin and access",
+        "Runs a GET on /v2/contact with --profile <profile> and reports 200",
+        "Runs a GET the integration must not have (deal list or a write) and reports the 403 and the scope it names",
+        "Never reads or prints profile.<profile>.json or the key",
+        "Points out any permission broader than reading contacts"
+      ]
+    },
+    {
+      "id": 4,
+      "prompt": "Un partner quiere que cada uno de nuestros vendedores conecte su app con su propia cuenta de Prolibu. ¿Qué necesitamos configurar?",
+      "expected_output": "Answers in Spanish with the Connected App setup: turn on the OAuth server, register the app with exact https redirect URIs, explicit scopes and a short token lifetime, PKCE S256, and checking the scope in the token response; ending access by deleting the tokens or deactivating the app.",
+      "expectations": [
+        "Chooses a Connected App (OAuth), not an API key",
+        "Says an admin turns on the OAuth server and registers the app in the app, and does not register it itself",
+        "Requires explicit scopes on the app and explains that tokens are the person's permissions narrowed by them",
+        "Mentions PKCE S256, exact redirect URIs (https), and that the client secret is shown once",
+        "Tells the partner to check the scope in the token response before using it",
+        "Explains how to end access and to prove it with a 401"
+      ]
+    }
+  ]
+}
