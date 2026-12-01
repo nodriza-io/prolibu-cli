@@ -6,6 +6,7 @@
 //     <slug>/summary.md          compressed context used to resume the topic elsewhere
 //     <slug>/sessions/*.json     one file per session (person + machine): never conflicts in git
 //     <slug>/transcript.md       generated from the sessions, for humans and pull requests
+//     <slug>/attachments/*       images pasted into the conversation (screenshots), by name
 //
 // Nothing here talks to a model. Every function takes rootDir so tests use a temp folder.
 const fs = require('fs');
@@ -28,6 +29,51 @@ function aiDir(rootDir, domain) {
 
 function topicDir(rootDir, domain, slug) {
   return path.join(aiDir(rootDir, domain), slug);
+}
+
+// Images attached to a message. Names are generated here (date + random), never taken from the page.
+const ATTACH_RE = /^\d{8}-[0-9a-f]{8}\.(png|jpg|gif|webp)$/;
+const IMAGE_TYPES = { png: 'image/png', jpg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp' };
+const MAX_IMAGE_BYTES = 5 * 1024 * 1024; // Claude's limit per image
+const MAX_ATTACHMENTS = 6;
+
+// The format from the file's first bytes; the browser's claimed type is not trusted.
+function sniffImage(buf) {
+  if (!Buffer.isBuffer(buf) || buf.length < 12) return null;
+  if (buf[0] === 0x89 && buf.toString('latin1', 1, 4) === 'PNG') return 'png';
+  if (buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff) return 'jpg';
+  if (buf.toString('latin1', 0, 4) === 'GIF8') return 'gif';
+  if (buf.toString('latin1', 0, 4) === 'RIFF' && buf.toString('latin1', 8, 12) === 'WEBP') return 'webp';
+  return null;
+}
+
+function attachmentPath(rootDir, domain, slug, file) {
+  if (!ATTACH_RE.test(String(file || ''))) throw new Error('Not an attachment name.');
+  return path.join(topicDir(rootDir, domain, slug), 'attachments', file);
+}
+
+function saveAttachment(rootDir, domain, slug, buf) {
+  if (!fs.existsSync(topicDir(rootDir, domain, slug))) throw new Error(`No topic '${slug}'.`);
+  const ext = sniffImage(buf);
+  if (!ext) throw new Error('Only PNG, JPEG, GIF or WebP images can be attached.');
+  if (buf.length > MAX_IMAGE_BYTES) throw new Error('The image is larger than 5 MB.');
+  const file = `${new Date().toISOString().slice(0, 10).replace(/-/g, '')}-${crypto.randomBytes(4).toString('hex')}.${ext}`;
+  const full = attachmentPath(rootDir, domain, slug, file);
+  fs.mkdirSync(path.dirname(full), { recursive: true });
+  fs.writeFileSync(full, buf);
+  return { file, mediaType: IMAGE_TYPES[ext], bytes: buf.length };
+}
+
+// For the model: base64 content blocks of the named attachments (unknown names are refused).
+function readAttachments(rootDir, domain, slug, files) {
+  const list = Array.isArray(files) ? files : [];
+  if (list.length > MAX_ATTACHMENTS) throw new Error(`At most ${MAX_ATTACHMENTS} images per message.`);
+  return list.map((file) => {
+    const full = attachmentPath(rootDir, domain, slug, file);
+    if (!fs.existsSync(full)) throw new Error(`The image ${file} is not in this topic.`);
+    const ext = path.extname(file).slice(1);
+    return { file, mediaType: IMAGE_TYPES[ext], data: fs.readFileSync(full).toString('base64') };
+  });
 }
 
 function slugify(title) {
@@ -232,6 +278,7 @@ function appendMessage({ rootDir, domain, slug, session, message, secret }) {
     }));
   }
   if (message.usage) m.usage = message.usage;
+  if (Array.isArray(message.attachments) && message.attachments.length) m.attachments = message.attachments.filter((a) => a && ATTACH_RE.test(a.file)).map((a) => ({ file: a.file, mediaType: a.mediaType }));
   if (message.error && message.error.kind) m.error = { kind: String(message.error.kind).slice(0, 40), message: clip(redact(String(message.error.message || ''), secret), MAX_TOOL_TEXT) };
   session.messages.push(m);
   saveSession(session);
@@ -261,7 +308,10 @@ function regenerateTranscript(rootDir, domain, slug) {
     lines.push(`## Session ${String(s.startedAt).slice(0, 16).replace('T', ' ')} · ${s.who} · ${s.provider}${s.model ? ` (${s.model})` : ''}`, '');
     for (const m of s.messages || []) {
       const stamp = String(m.at).slice(11, 16);
-      if (m.role === 'user') lines.push(`**${m.who || s.who} ${stamp}:** ${m.text}`, '');
+      if (m.role === 'user') {
+        lines.push(`**${m.who || s.who} ${stamp}:** ${m.text}`, '');
+        for (const a of m.attachments || []) lines.push(`![image](attachments/${a.file})`, '');
+      }
       else {
         lines.push(`**Assistant ${stamp}:** ${m.text}`, '');
         if (m.error) lines.push(`> ⚠ Error (${m.error.kind}): ${firstLine(m.error.message)}`, '');
@@ -302,5 +352,5 @@ function usage(rootDir, domain) {
 }
 
 module.exports = {
-  PERMISSION_MODES, EFFORTS, usage, aiDir, topicDir, slugify, currentUser, redact, listTopics, createTopic, updateTopic, getTopic, startSession, appendMessage, setProviderSession, regenerateTranscript, writeTopicFile, listSessions,
+  PERMISSION_MODES, EFFORTS, MAX_IMAGE_BYTES, MAX_ATTACHMENTS, sniffImage, attachmentPath, saveAttachment, readAttachments, usage, aiDir, topicDir, slugify, currentUser, redact, listTopics, createTopic, updateTopic, getTopic, startSession, appendMessage, setProviderSession, regenerateTranscript, writeTopicFile, listSessions,
 };

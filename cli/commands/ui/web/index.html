@@ -124,6 +124,19 @@
   .ai .settings-line co-switch { flex: none; }
   .ai .composer { display: flex; align-items: flex-end; gap: var(--co-spacing-sm2); }
   .ai .composer co-textarea { flex: 1; min-width: 0; }
+  .ai .composer .actions { display: flex; flex-direction: column; gap: var(--co-spacing-xs); }
+  .ai .composer.dragging co-textarea { outline: 2px dashed var(--co-semantic-border-focus); outline-offset: 2px; border-radius: var(--co-border-radius-xs); }
+  .attach-row { display: flex; flex-wrap: wrap; gap: var(--co-spacing-md); margin: var(--co-spacing-xs) 0 var(--co-spacing-sm2); padding: 8px 8px 0 0; }
+  .attach-row .thumb { position: relative; width: 64px; height: 64px; }
+  .attach-row .thumb .frame { width: 100%; height: 100%; border: 1px solid var(--co-semantic-border-subtle); border-radius: var(--co-border-radius-xs); overflow: hidden; background: var(--co-semantic-surface-control); }
+  .attach-row .thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .attach-row .thumb.uploading img { opacity: .45; }
+  .attach-row .thumb.failed .frame { border-color: var(--co-semantic-border-error); }
+  .attach-row .thumb co-icon-button { position: absolute; top: -10px; right: -10px; transform: scale(.8); }
+  .attach-row .thumb co-progress-bar { position: absolute; left: 6px; right: 6px; bottom: 6px; }
+  .msg-images { display: flex; flex-wrap: wrap; gap: var(--co-spacing-sm2); margin-bottom: var(--co-spacing-sm2); }
+  .msg-images a { display: block; border: 1px solid var(--co-semantic-border-subtle); border-radius: var(--co-border-radius-xs); overflow: hidden; background: var(--co-semantic-surface-page); }
+  .msg-images img { display: block; max-width: 220px; max-height: 160px; object-fit: contain; }
   .ai .footline { display: flex; justify-content: space-between; align-items: center; gap: var(--co-spacing-md); font-size: var(--co-font-size-11); color: var(--co-semantic-text-muted); min-width: 0; }
   .ai .footline span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .ai co-list-item { display: block; }
@@ -964,6 +977,7 @@
     ai.scope = true;
     ai.model = null;
     ai.effort = null;
+    ai.attach.forEach((x) => URL.revokeObjectURL(x.url)); ai.attach = [];
     renderAi();
     await loadTopic();
     ai.seq = (ai.data && ai.data.live && ai.data.live.seq) || 0;
@@ -1021,7 +1035,7 @@
   function stopPolling() { if (ai.pollAbort) ai.pollAbort.abort(); ai.pollAbort = null; }
 
   function applyEvent(e) {
-    if (e.type === 'turn.start') ai.live = { user: { text: e.text, who: e.who, at: e.at }, text: '', tools: [], requests: [], running: true };
+    if (e.type === 'turn.start') ai.live = { user: { text: e.text, who: e.who, at: e.at, srcs: (e.attachments || []).map((a) => attUrl(a.file)) }, text: '', tools: [], requests: [], running: true };
     const L = ai.live;
     if (e.type === 'session.init') ai.init = e;
     else if (e.type === 'assistant.delta' && L) L.text += e.text;
@@ -1040,20 +1054,85 @@
     } else if (e.type === 'session.closed') { if (ai.live) ai.live.running = false; }
   }
 
+  // ─── Images in the composer: paste, drop or pick; uploaded at once, sent by name ──
+  const MAX_IMAGES = 6;
+  const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
+  const MAX_EDGE = 2576; // larger screenshots are scaled down here (Claude scales them down anyway)
+  ai.attach = [];
+  const attUrl = (file, domain = ai.domain, slug = ai.topic) => `/api/accounts/${enc(domain)}/ai/topics/${slug}/attachments/${encodeURIComponent(file)}?t=${token}`;
+  async function shrinkImage(file) {
+    if (!/^image\/(png|jpeg|webp|gif)$/.test(file.type)) throw new Error('Only PNG, JPEG, GIF or WebP images can be attached.');
+    if (file.type === 'image/gif') { if (file.size > MAX_IMAGE_BYTES) throw new Error('The GIF is larger than 5 MB.'); return file; }
+    const bmp = await createImageBitmap(file);
+    const scale = Math.min(1, MAX_EDGE / Math.max(bmp.width, bmp.height));
+    if (scale === 1 && file.size <= MAX_IMAGE_BYTES) { bmp.close(); return file; }
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.round(bmp.width * scale); canvas.height = Math.round(bmp.height * scale);
+    canvas.getContext('2d').drawImage(bmp, 0, 0, canvas.width, canvas.height); bmp.close();
+    const toBlob = (type, q) => new Promise((r) => canvas.toBlob(r, type, q));
+    let out = await toBlob('image/png');
+    if (out.size > MAX_IMAGE_BYTES) out = await toBlob('image/jpeg', 0.88);
+    if (out.size > MAX_IMAGE_BYTES) throw new Error('The image is still larger than 5 MB after scaling it down.');
+    return out;
+  }
+  async function addImages(files) {
+    const list = [...files].filter((f) => f && /^image\//.test(f.type));
+    if (!list.length || !ai.topic) return;
+    const room = MAX_IMAGES - ai.attach.length;
+    if (room <= 0) { toast(`At most ${MAX_IMAGES} images per message`, 'warning'); return; }
+    if (list.length > room) toast(`Only the first ${room} image${room === 1 ? '' : 's'} were added`, 'warning', `At most ${MAX_IMAGES} per message.`);
+    const domain = ai.domain; const slug = ai.topic;
+    await Promise.all(list.slice(0, room).map(async (f) => {
+      const item = { id: Math.random().toString(36).slice(2), status: 'uploading', url: URL.createObjectURL(f), file: null };
+      ai.attach.push(item); renderAi();
+      try {
+        const blob = await shrinkImage(f);
+        let res;
+        try { res = await fetch(`/api/accounts/${enc(domain)}/ai/topics/${slug}/attachments`, { method: 'POST', headers: { 'x-ui-token': token, 'content-type': blob.type || f.type }, body: blob }); } catch { setConn('down'); throw connError(); }
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.error || `${res.status} ${res.statusText}`);
+        item.file = data.file; item.status = 'ready';
+      } catch (err) {
+        item.status = 'failed'; item.error = err.message;
+        toast('The image was not attached', 'error', err.message);
+      }
+      renderAi();
+    }));
+  }
+  function removeImage(id) {
+    const i = ai.attach.findIndex((x) => x.id === id);
+    if (i >= 0) { URL.revokeObjectURL(ai.attach[i].url); ai.attach.splice(i, 1); renderAi(); }
+  }
+  function pickImages() {
+    const input = document.createElement('input');
+    input.type = 'file'; input.accept = 'image/png,image/jpeg,image/gif,image/webp'; input.multiple = true;
+    input.addEventListener('change', () => addImages(input.files));
+    input.click();
+  }
+  const attachRowHtml = () => (ai.attach.length ? `<div class="attach-row">${ai.attach.map((a) => `<div class="thumb ${a.status}" title="${esc(a.status === 'failed' ? a.error || 'Failed' : a.status === 'uploading' ? 'Uploading…' : 'Attached')}"><div class="frame"><img src="${a.url}" alt=""></div>${a.status === 'uploading' ? '<co-progress-bar indeterminate thickness="2"></co-progress-bar>' : ''}<co-icon-button data-remove="${a.id}" icon="x" label="Remove the image" variant="filled" size="xs"></co-icon-button></div>`).join('')}</div>` : '');
+  const imagesHtml = (srcs) => (srcs.length ? `<div class="msg-images">${srcs.map((src) => `<a href="${esc(src)}" target="_blank" rel="noopener"><img src="${esc(src)}" alt="Attached image" loading="lazy"></a>`).join('')}</div>` : '');
+
   async function sendAi() {
     const text = (ai.draft || '').trim();
-    if (!text || ai.busy) return;
+    if (ai.busy) return;
+    if (ai.attach.some((a) => a.status === 'uploading')) { toast('Wait until the images finish uploading', 'warning'); return; }
+    const ready = ai.attach.filter((a) => a.status === 'ready');
+    if (!text && !ready.length) return;
     ai.busy = true;
     const before = ai.live;
-    ai.live = { user: { text, who: ai.who, at: Date.now() }, text: '', tools: [], requests: [], running: true, optimistic: true };
+    const sentAttach = ai.attach;
+    ai.live = { user: { text, who: ai.who, at: Date.now(), srcs: ready.map((a) => a.url) }, text: '', tools: [], requests: [], running: true, optimistic: true };
+    ai.attach = [];
     ai.stick = true;
     renderAi();
     try {
-      await api(`/api/accounts/${enc(ai.domain)}/ai/topics/${ai.topic}/messages`, { method: 'POST', body: { text, permissionMode: ai.mode || defaultMode(current()), scopeEdits: ai.scope !== false, model: ai.model || '', effort: ai.effort || '' } });
+      await api(`/api/accounts/${enc(ai.domain)}/ai/topics/${ai.topic}/messages`, { method: 'POST', body: { text, attachments: ready.map((a) => a.file), permissionMode: ai.mode || defaultMode(current()), scopeEdits: ai.scope !== false, model: ai.model || '', effort: ai.effort || '' } });
       ai.draft = '';
+      setTimeout(() => sentAttach.forEach((a) => URL.revokeObjectURL(a.url)), 60000);
       $('aiDraft').value = '';
     } catch (err) {
       if (ai.live && ai.live.optimistic) ai.live = before;
+      ai.attach = sentAttach.concat(ai.attach);
       toast(conn.state === 'ok' ? 'The message was not sent' : 'The message was not sent: the local server is not reachable', 'error', err.message);
     }
     ai.busy = false;
@@ -1088,9 +1167,9 @@
     const running = Boolean(L && L.running);
     const closed = Boolean(d && d.status === 'closed');
     const msgs = d ? d.messages.map((m) => m.role === 'user'
-      ? `<div class="msg user"><co-avatar class="who" size="xs" text="${esc(initials(m.who))}" name="${esc(m.who || '')}"></co-avatar><div class="bubble">${esc(m.text)}<div class="meta"><span>${esc(m.who || '')}</span><span>${esc(when(m.at))}</span></div></div></div>`
+      ? `<div class="msg user"><co-avatar class="who" size="xs" text="${esc(initials(m.who))}" name="${esc(m.who || '')}"></co-avatar><div class="bubble">${imagesHtml((m.attachments || []).map((a) => attUrl(a.file)))}${esc(m.text)}<div class="meta"><span>${esc(m.who || '')}</span><span>${esc(when(m.at))}</span></div></div></div>`
       : `<div class="msg"><co-avatar class="who" size="xs" type="icon" icon="sparkle"></co-avatar><div class="bubble">${m.text ? `<div class="md">${renderMd(m.text)}</div>` : ''}${toolsHtml(m.tools || [], m.id)}${errorHtml(m.error || (!m.text && !(m.tools || []).length && m.usage && !m.usage.output ? { kind: 'empty', message: '' } : null))}<div class="meta">${m.model ? `<span>${esc(shortModel(m.model))}</span>` : ''}${m.usage ? `<span>${esc(`${fmtTokens(m.usage.input || 0)} in · ${fmtTokens(m.usage.output || 0)} out${m.usage.cacheRead ? ` · ${fmtTokens(m.usage.cacheRead)} cached` : ''}`)}</span>` : ''}</div></div></div>`).join('') : '';
-    const liveUser = L && L.user ? `<div class="msg user"><co-avatar class="who" size="xs" text="${esc(initials(L.user.who))}" name="${esc(L.user.who || '')}"></co-avatar><div class="bubble">${esc(L.user.text)}<div class="meta"><span>${esc(L.user.who || '')}</span><span>${esc(L.optimistic ? 'Sending…' : when(new Date(L.user.at || Date.now()).toISOString()))}</span></div></div></div>` : '';
+    const liveUser = L && L.user ? `<div class="msg user"><co-avatar class="who" size="xs" text="${esc(initials(L.user.who))}" name="${esc(L.user.who || '')}"></co-avatar><div class="bubble">${imagesHtml(L.user.srcs || [])}${esc(L.user.text)}<div class="meta"><span>${esc(L.user.who || '')}</span><span>${esc(L.optimistic ? 'Sending…' : when(new Date(L.user.at || Date.now()).toISOString()))}</span></div></div></div>` : '';
     const liveHtml = L ? liveUser + `<div class="msg"><co-avatar class="who" size="xs" type="icon" icon="sparkle"></co-avatar><div class="bubble">${L.text ? `<div class="md">${renderMd(L.text)}</div>` : ''}${toolsHtml(L.tools, 'live')}${errorHtml(L.error)}${L.requests.filter((r) => !r.answered).map(askHtml).join('')}${running ? '<div class="status"><co-progress-bar indeterminate thickness="2" style="width:72px"></co-progress-bar>Thinking…</div>' : ''}</div></div>` : '';
     const actions = d ? `<co-tooltip content="Update summary.md and subject.md with the agent" placement="bottom"><co-icon-button id="aiSummarize" icon="note-pencil" label="Update summary" variant="ghost" size="xs"${running || closed ? ' disabled' : ''}></co-icon-button></co-tooltip><co-tooltip content="${closed ? 'Reopen the topic' : 'Close the topic'}" placement="bottom"><co-icon-button id="aiClose" icon="${closed ? 'arrow-counter-clockwise' : 'archive'}" label="${closed ? 'Reopen the topic' : 'Close the topic'}" variant="ghost" size="xs"></co-icon-button></co-tooltip>` : '';
     const context = d ? `<co-chip size="small"${closed ? ' label="closed"' : ' color="success" label="open"'}></co-chip><span class="txt" title="${esc(d.participants.join(', '))}">${esc(d.participants.join(', ') || 'no one yet')}</span>` : '';
@@ -1117,9 +1196,11 @@
           <span class="txt" title="${esc((MODES.find((m) => m.value === mode) || {}).help || '')}">${esc((MODES.find((m) => m.value === mode) || {}).help || '')}</span>
           <co-tooltip content="Edits are limited to accounts/${esc(acc.domain)}/ while this is on" placement="top"><co-switch id="aiScope" label="Only this account"${ai.scope === false ? '' : ' checked'}${closed ? ' disabled' : ''}></co-switch></co-tooltip>
         </div>
-        <div class="composer">
-          <co-textarea id="aiDraft" rows="2" size="sm" placeholder="${closed ? 'Reopen the topic to continue' : 'Message… Enter sends, Shift+Enter breaks the line'}" value="${esc(ai.draft || '')}"${closed ? ' disabled' : ''}></co-textarea>
-          ${running ? '<co-icon-button id="aiStop" icon="stop" label="Stop" variant="outlined" size="xs"></co-icon-button>' : `<co-icon-button id="aiSend" icon="paper-plane-right" label="Send" variant="filled" size="xs"${ai.busy || closed ? ' disabled' : ''}></co-icon-button>`}
+        ${closed ? '' : attachRowHtml()}
+        <div class="composer" id="aiComposer">
+          <co-textarea id="aiDraft" rows="2" size="sm" placeholder="${closed ? 'Reopen the topic to continue' : 'Message… Enter sends, Shift+Enter breaks the line, ⌘V pastes a screenshot'}" value="${esc(ai.draft || '')}"${closed ? ' disabled' : ''}></co-textarea>
+          <div class="actions"><co-tooltip content="Attach images (or paste or drop them)" placement="top"><co-icon-button id="aiAttach" icon="image" label="Attach images" variant="ghost" size="xs"${closed || ai.attach.length >= MAX_IMAGES ? ' disabled' : ''}></co-icon-button></co-tooltip>
+          ${running ? '<co-icon-button id="aiStop" icon="stop" label="Stop" variant="outlined" size="xs"></co-icon-button>' : `<co-icon-button id="aiSend" icon="paper-plane-right" label="Send" variant="filled" size="xs"${ai.busy || closed ? ' disabled' : ''}></co-icon-button>`}</div>
         </div>
         <div class="footline"><span title="The live session of this topic">${esc(sessionText)}</span><span title="Tokens of this topic; the price is an estimate at API rates">${esc(usageText(topicUsage(d)))}</span></div>
       </div>`;
@@ -1144,6 +1225,19 @@
     draft.addEventListener('coInput', (e) => { ai.draft = e.detail; });
     draft.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendAi(); } });
     if ($('aiSend')) $('aiSend').addEventListener('click', sendAi);
+    if ($('aiAttach')) $('aiAttach').addEventListener('click', () => { if (!$('aiAttach').disabled) pickImages(); });
+    panel.querySelectorAll('co-icon-button[data-remove]').forEach((b) => b.addEventListener('click', () => removeImage(b.dataset.remove)));
+    const composer = $('aiComposer');
+    if (composer && !closed) {
+      composer.addEventListener('paste', (e) => {
+        const files = [...((e.clipboardData && e.clipboardData.items) || [])].filter((it) => it.kind === 'file' && /^image\//.test(it.type)).map((it) => it.getAsFile()).filter(Boolean);
+        if (files.length) { e.preventDefault(); addImages(files); }
+      });
+      const hasFiles = (e) => [...((e.dataTransfer && e.dataTransfer.types) || [])].includes('Files');
+      composer.addEventListener('dragover', (e) => { if (hasFiles(e)) { e.preventDefault(); composer.classList.add('dragging'); } });
+      composer.addEventListener('dragleave', () => composer.classList.remove('dragging'));
+      composer.addEventListener('drop', (e) => { if (!hasFiles(e)) return; e.preventDefault(); composer.classList.remove('dragging'); addImages(e.dataTransfer.files); });
+    }
     if ($('aiStop')) $('aiStop').addEventListener('click', () => api(`/api/accounts/${enc(ai.domain)}/ai/topics/${ai.topic}/stop`, { method: 'POST', body: {} }).catch((err) => toast(err.message, 'error')));
     body.querySelectorAll('.tool[data-key]').forEach((el) => el.addEventListener('click', () => { ai.openTools[el.dataset.key] = !ai.openTools[el.dataset.key]; renderAi(); }));
     body.querySelectorAll('[data-answer]').forEach((el) => el.addEventListener('click', () => {

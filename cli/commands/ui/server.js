@@ -95,6 +95,26 @@ function readBody(req) {
   });
 }
 
+// A raw upload (an image), capped; the cap answers 413 before anything is written.
+// The rest of an oversized body is read and dropped so the browser gets the 413, not a reset.
+function readRaw(req, max) {
+  const tooBig = () => Object.assign(new actions.ActionError('The image is larger than 5 MB.'), { status: 413 });
+  return new Promise((resolve, reject) => {
+    if (Number(req.headers['content-length']) > max) { req.resume(); req.on('end', () => reject(tooBig())); return; }
+    let size = 0;
+    const chunks = [];
+    req.on('data', (chunk) => {
+      size += chunk.length;
+      if (size <= max) chunks.push(chunk);
+    });
+    req.on('end', () => (size > max ? reject(tooBig()) : resolve(Buffer.concat(chunks))));
+    req.on('error', reject);
+  });
+}
+
+const ATTACH_PATH = /^\/api\/accounts\/([^/]+)\/ai\/topics\/([a-z0-9-]+)\/attachments(?:\/([^/]+))?$/;
+const IMAGE_CT = { '.png': 'image/png', '.jpg': 'image/jpeg', '.gif': 'image/gif', '.webp': 'image/webp' };
+
 function isLocalHost(host) {
   return /^(127\.0\.0\.1|localhost|\[::1\])(:\d+)?$/i.test(host || '');
 }
@@ -194,7 +214,7 @@ function makeRoutes(rootDir, baseUrlFor, ai) {
       account(m[1]);
       if (!info.isValidDomain(m[1])) throw new actions.ActionError('The folder name is not a domain: the agent needs a real account.');
       try {
-        return [202, await ai.send({ domain: m[1], slug: m[2], text: body.text, permissionMode: body.permissionMode, scopeEdits: typeof body.scopeEdits === 'boolean' ? body.scopeEdits : undefined, model: body.model === undefined ? undefined : (body.model || null), effort: body.effort === undefined ? undefined : (body.effort || null) })];
+        return [202, await ai.send({ domain: m[1], slug: m[2], text: body.text, attachments: Array.isArray(body.attachments) ? body.attachments.map(String) : [], permissionMode: body.permissionMode, scopeEdits: typeof body.scopeEdits === 'boolean' ? body.scopeEdits : undefined, model: body.model === undefined ? undefined : (body.model || null), effort: body.effort === undefined ? undefined : (body.effort || null) })];
       } catch (err) { throw Object.assign(new actions.ActionError(err.message), { status: err.status || 400 }); }
     }],
     ['GET', /^\/api\/accounts\/([^/]+)\/ai\/topics\/([a-z0-9-]+)\/events$/, async (m, body, url) => {
@@ -240,7 +260,26 @@ function createServer({ rootDir, token, baseUrlFor, runtimeFactory, authStatus }
         return send(res, 404, { error: 'Not found. Run npm install to get the design system packages.' });
       }
       if (!url.pathname.startsWith('/api/')) return send(res, 404, { error: 'Not found.' });
-      if (!token || req.headers['x-ui-token'] !== token) return send(res, 401, { error: 'Open the page from the link the terminal printed.' });
+      const att = ATTACH_PATH.exec(url.pathname);
+      // An <img> cannot send a header, so showing an attachment also accepts the token in ?t=.
+      const tokenOk = token && (req.headers['x-ui-token'] === token || (att && att[3] && req.method === 'GET' && url.searchParams.get('t') === token));
+      if (!tokenOk) return send(res, 401, { error: 'Open the page from the link the terminal printed.' });
+      if (att) {
+        const [, domain, slug, file] = att;
+        if (!info.listAccountNames(rootDir).includes(domain)) return send(res, 404, { error: `No account '${domain}' under accounts/.` });
+        if (file) {
+          if (req.method !== 'GET') return send(res, 405, { error: 'Method not allowed.' });
+          let full;
+          try { full = topics.attachmentPath(rootDir, domain, slug, file); } catch { return send(res, 404, { error: 'Not found.' }); }
+          if (!fs.existsSync(full)) return send(res, 404, { error: 'Not found.' });
+          const data = fs.readFileSync(full);
+          res.writeHead(200, { 'Content-Type': IMAGE_CT[path.extname(file)] || 'application/octet-stream', 'Content-Length': data.length, 'Cache-Control': 'private, max-age=86400', 'X-Content-Type-Options': 'nosniff', 'Content-Security-Policy': "default-src 'none'" });
+          return res.end(data);
+        }
+        if (req.method !== 'POST') return send(res, 405, { error: 'Method not allowed.' });
+        const buf = await readRaw(req, topics.MAX_IMAGE_BYTES);
+        try { return send(res, 201, topics.saveAttachment(rootDir, domain, slug, buf)); } catch (err) { throw new actions.ActionError(err.message); }
+      }
       let pathMatched = false;
       for (const [method, re, handler] of routes) {
         const m = re.exec(url.pathname);

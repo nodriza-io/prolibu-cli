@@ -121,7 +121,7 @@ function createManager({ rootDir, runtimeFactory, authStatus = claudeAuthStatus 
     entry.runtime = runtimeFactory({
       rootDir, domain, production: Boolean(acc.production),
       topic: { slug, title: topic.title, subject: topic.subject, summary: topic.summary },
-      seed: topic.messages.slice(-SEED_TURNS).map((m) => ({ role: m.role, who: m.who, text: m.text })),
+      seed: topic.messages.slice(-SEED_TURNS).map((m) => ({ role: m.role, who: m.who, text: m.attachments && m.attachments.length ? `${m.text} [${m.attachments.length} image(s) attached: ${m.attachments.map((a) => `ai/${slug}/attachments/${a.file}`).join(', ')}]` : m.text })),
       permissionMode: entry.permissionMode, scopeEdits: entry.scopeEdits, model: entry.model || undefined, effort: entry.effort || undefined,
       onEvent: (event) => handle(entry, event),
     });
@@ -137,9 +137,10 @@ function createManager({ rootDir, runtimeFactory, authStatus = claudeAuthStatus 
       const s = entry.runtime.state;
       return { active: !s.closed, running: s.running, permissionMode: entry.permissionMode, scopeEdits: entry.scopeEdits, model: entry.model, effort: entry.effort, init: entry.init, seq: entry.seq, pending: entry.turn ? entry.turn.requests.filter((r) => !r.decision) : [] };
     },
-    async send({ domain, slug, text, permissionMode, scopeEdits, model, effort }) {
+    async send({ domain, slug, text, attachments, permissionMode, scopeEdits, model, effort }) {
       const clean = String(text || '').trim();
-      if (!clean) throw new Error('Write a message first.');
+      const images = topics.readAttachments(rootDir, domain, slug, attachments);
+      if (!clean && !images.length) throw new Error('Write a message first.');
       let entry = ensure(domain, slug, { permissionMode, scopeEdits, model, effort });
       // Effort is fixed when a session starts: a change ends the live session and seeds a new one.
       if (effort !== undefined && (effort || null) !== (entry.effort || null) && entry.runtime.state.started) {
@@ -153,10 +154,11 @@ function createManager({ rootDir, runtimeFactory, authStatus = claudeAuthStatus 
       if (entry.runtime.state.running) throw Object.assign(new Error('Wait for the current reply to finish (or stop it).'), { status: 409 });
       if (permissionMode && permissionMode !== entry.permissionMode) { entry.permissionMode = permissionMode; await entry.runtime.setPermissionMode(permissionMode); }
       if (typeof scopeEdits === 'boolean' && scopeEdits !== entry.scopeEdits) { entry.scopeEdits = scopeEdits; entry.runtime.setScopeEdits(scopeEdits); }
-      topics.appendMessage({ rootDir, domain, slug, session: entry.session, secret: entry.secret, message: { role: 'user', who, text: clean } });
+      const attached = images.map((im) => ({ file: im.file, mediaType: im.mediaType }));
+      topics.appendMessage({ rootDir, domain, slug, session: entry.session, secret: entry.secret, message: { role: 'user', who, text: clean, attachments: attached } });
       entry.turn = { text: '', tools: [], requests: [] };
-      record(entry, { type: 'turn.start', who, text: topics.redact(clean, entry.secret) });
-      entry.runtime.send(clean);
+      record(entry, { type: 'turn.start', who, text: topics.redact(clean, entry.secret), attachments: attached });
+      entry.runtime.send(clean, images.map((im) => ({ mediaType: im.mediaType, data: im.data })));
       return { seq: entry.seq };
     },
     async events(domain, slug, after = 0, waitMs = POLL_WAIT_MS) {

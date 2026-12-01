@@ -20,7 +20,8 @@ function fakeRuntime(opts) {
   return {
     opts,
     get state() { return { running, closed, started: true, permissionMode: opts.permissionMode, scopeEdits: opts.scopeEdits }; },
-    send(text) {
+    send(text, images = []) {
+      opts.lastImages = images;
       running = true;
       setTimeout(async () => {
         emit({ type: 'session.init', sessionId: 'fake-1', model: opts.model || 'fake-model', apiKeySource: 'none', tools: 3, skills: 2, version: '0' });
@@ -312,6 +313,42 @@ describe('AI routes with a scripted runtime', () => {
     await call(`/api/accounts/${DOMAIN}/ai/topics/${slug}/messages`, { method: 'POST', body: { text: 'hit the limit', model: '' } });
     await waitFor(slug, 'turn.done');
     expect(created[n].opts.model).toBeUndefined();
+    server.ai.close(DOMAIN, slug);
+  });
+
+  it('takes pasted images: upload, show with the token in the URL, send to the model and store by name', async () => {
+    const slug = (await call(`/api/accounts/${DOMAIN}/ai/topics`, { method: 'POST', body: { title: 'Screens' } })).data.slug;
+    const upload = (buf, type = 'image/png') => fetch(`${base}/api/accounts/${DOMAIN}/ai/topics/${slug}/attachments`, { method: 'POST', headers: { 'x-ui-token': 't', 'content-type': type }, body: buf });
+    const png = Buffer.concat([Buffer.from('89504e470d0a1a0a', 'hex'), Buffer.alloc(40, 1)]);
+    let res = await upload(png);
+    expect(res.status).toBe(201);
+    const att = await res.json();
+    expect(att).toMatchObject({ mediaType: 'image/png', bytes: png.length });
+    expect(att.file).toMatch(/^\d{8}-[0-9a-f]{8}\.png$/);
+    // Not an image (whatever the browser claims), too large, no token.
+    expect((await upload(Buffer.from('<svg onload=alert(1)></svg>'), 'image/png')).status).toBe(400);
+    expect((await upload(Buffer.concat([png, Buffer.alloc(5 * 1024 * 1024)]))).status).toBe(413);
+    expect((await fetch(`${base}/api/accounts/${DOMAIN}/ai/topics/${slug}/attachments`, { method: 'POST', body: png })).status).toBe(401);
+    // The <img> URL carries the token; other names and paths are refused.
+    res = await fetch(`${base}/api/accounts/${DOMAIN}/ai/topics/${slug}/attachments/${att.file}?t=t`);
+    expect(res.status).toBe(200);
+    expect(res.headers.get('content-type')).toBe('image/png');
+    expect(Buffer.from(await res.arrayBuffer()).equals(png)).toBe(true);
+    expect((await fetch(`${base}/api/accounts/${DOMAIN}/ai/topics/${slug}/attachments/${att.file}`)).status).toBe(401);
+    expect((await fetch(`${base}/api/accounts/${DOMAIN}/ai/topics/${slug}/attachments/..%2Findex.json?t=t`)).status).toBe(404);
+    expect((await call(`/api/accounts/${DOMAIN}/ai/topics/${slug}/messages`, { method: 'POST', body: { text: 'x', attachments: ['20260101-deadbeef.png'] } })).status).toBe(400);
+    // Sent with an image and no text: the model gets the image, the turn stores its name.
+    const n = created.length;
+    expect((await call(`/api/accounts/${DOMAIN}/ai/topics/${slug}/messages`, { method: 'POST', body: { text: '', attachments: [att.file] } })).status).toBe(202);
+    const start = await waitFor(slug, 'turn.start');
+    expect(start.hit.attachments).toEqual([{ file: att.file, mediaType: 'image/png' }]);
+    expect(created[n].opts.lastImages).toEqual([{ mediaType: 'image/png', data: png.toString('base64') }]);
+    const { hit } = await waitFor(slug, 'permission.request');
+    await call(`/api/accounts/${DOMAIN}/ai/topics/${slug}/answer`, { method: 'POST', body: { requestId: hit.id, behavior: 'deny' } });
+    await waitFor(slug, 'turn.done');
+    const topic = await call(`/api/accounts/${DOMAIN}/ai/topics/${slug}`);
+    expect(topic.data.messages[0].attachments).toEqual([{ file: att.file, mediaType: 'image/png' }]);
+    expect(fs.readFileSync(path.join(root, 'accounts', DOMAIN, 'ai', slug, 'transcript.md'), 'utf8')).toContain(`![image](attachments/${att.file})`);
     server.ai.close(DOMAIN, slug);
   });
 });

@@ -66,12 +66,16 @@ function createSession(opts) {
   const state = { sessionId: null, model: null, apiKeySource: null, permissionMode: opts.permissionMode || 'default', scopeEdits: opts.scopeEdits !== false };
 
   const emit = (event) => { try { onEvent({ ...event, at: Date.now() }); } catch { /* the page is gone */ } };
-  const push = (text) => { queue.push(text); if (wake) { const w = wake; wake = null; w(); } };
+  const push = (item) => { queue.push(item); if (wake) { const w = wake; wake = null; w(); } };
   async function* input() {
     while (!closed) {
       if (!queue.length) { await new Promise((r) => { wake = r; }); continue; }
-      const text = queue.shift();
-      yield { type: 'user', message: { role: 'user', content: text }, parent_tool_use_id: null, session_id: '' };
+      const { text, images } = queue.shift();
+      // Images go as content blocks before the text, the way Claude reads a pasted screenshot.
+      const content = images && images.length
+        ? [...images.map((im) => ({ type: 'image', source: { type: 'base64', media_type: im.mediaType, data: im.data } })), { type: 'text', text: text || 'See the attached image.' }]
+        : text;
+      yield { type: 'user', message: { role: 'user', content }, parent_tool_use_id: null, session_id: '' };
     }
   }
 
@@ -172,11 +176,12 @@ function createSession(opts) {
 
   return {
     get state() { return { ...state, running, started, closed }; },
-    send(text) {
+    // images: [{ mediaType, data (base64) }]
+    send(text, images = []) {
       if (closed) throw new Error('This session has ended. Open the topic again to start a new one.');
       if (!started) { started = true; run(); }
       running = true;
-      push(text);
+      push({ text, images });
     },
     answer(id, decision) {
       const p = pending.get(id);
