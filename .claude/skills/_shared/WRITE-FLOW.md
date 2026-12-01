@@ -11,6 +11,8 @@ Every read and write to an account goes through one of three doors, in this orde
    so. They read the profile themselves. Run them only in their non-interactive form, as the
    skill gives it.
 3. **The generic helper**, for anything else: objects without a dedicated skill, and reads.
+   Account preferences are the exception: they are written only through
+   [`preferences.js`](PREFERENCES.md), never with the helper.
 
 ```
 node .claude/skills/_shared/prolibu-api.js <domain> <METHOD> <path>
@@ -25,8 +27,8 @@ node .claude/skills/_shared/prolibu-api.js <domain> <METHOD> <path>
   profiles on your own to get past a `403`.
 
 Output is `{"status": <number>, "body": ...}` with the API key replaced by `***`. Values of
-keys named `apiKey`, `token`, `accessToken`, `refreshToken`, `password`, `secret` or
-`clientSecret`, and the `value` of every entry in a `headers` list, are printed as `***` too
+keys named `apiKey`, `token`, `accessToken`, `refreshToken`, `password`, `secret`,
+`clientSecret`, `secretKey`, `privateKey` or `webhookVerificationKey`, and the `value` of every entry in a `headers` list, are printed as `***` too
 (only in the output; what is sent is unchanged). Exit codes: `0` for 2xx, `1` for non-2xx or a
 network error, `2` for usage, validation or confirmation errors (nothing was sent).
 `PUT /v2/quote/calculate` changes nothing on the account, so it runs without `--confirmed`.

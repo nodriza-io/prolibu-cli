@@ -22,6 +22,9 @@ let probes;
 let state;
 let seq;
 
+// The extended quote part of the live preference schema (GET /v2/user/me → modelSchemas.Preference).
+const PREF_SCHEMA = { modules: { sales: { deals: { quote: { extendedQuote: { enabled: { type: 'boolean', required: true }, url: { type: 'string' } } } } } } };
+
 const respond = (status, body) => ({ status, text: async () => JSON.stringify(body) });
 
 function freshState() {
@@ -50,7 +53,18 @@ async function fakeFetch(url, init) {
   const body = init.body ? JSON.parse(init.body) : undefined;
   calls.push({ method: init.method, path: u.pathname, query: Object.fromEntries(u.searchParams), body, auth });
   if (u.pathname === '/v2/user/me') {
-    return respond(200, { profile: { isAdmin: !seller, apiKey: seller ? SELLER_KEY : KEY, primaryWorkspace: seller ? { _id: WS_OFF } : null } });
+    return respond(200, {
+      profile: { isAdmin: !seller, apiKey: seller ? SELLER_KEY : KEY, primaryWorkspace: seller ? { _id: WS_OFF } : null },
+      modelSchemas: seller ? {} : { Preference: PREF_SCHEMA },
+    });
+  }
+  if (u.pathname === '/v2/preference/write' && init.method === 'PATCH') {
+    if (seller) return respond(403, { error: 'Only admins.' });
+    for (const [k, v] of Object.entries(body)) {
+      const leaf = k.replace('modules.sales.deals.quote.extendedQuote.', '');
+      if (!state.ignoreTenantUrl || leaf !== 'url') state.tenant = { ...state.tenant, [leaf]: v };
+    }
+    return respond(200, {});
   }
   if (u.pathname === '/v2/preference/read') {
     if (seller) return respond(403, { error: 'Only admins.' });
@@ -246,11 +260,49 @@ describe('attach and inherit', () => {
     expect(json.blockers.join(' ')).toMatch(/SITE_NOT_PUBLISHED/);
   });
 
-  test('the account preference is never written', async () => {
-    const { code } = await run('preview', D, JSON.stringify({ scope: 'tenant', action: 'attach', url: SITE_OK }));
-    expect(code).toBe(3);
-    expect(calls).toHaveLength(0);
-    expect(err).toMatch(/never writes account preferences/);
+  test('the account setting: preview writes nothing, keeps a backup and stops', async () => {
+    state.tenant = { enabled: false };
+    const { code, json } = await run('preview', D, JSON.stringify({ scope: 'account', action: 'attach', url: SITE_OK }));
+    expect(code).toBe(0);
+    expect(writes()).toHaveLength(0);
+    expect(json.before).toEqual({ enabled: false });
+    expect(json.after).toEqual({ enabled: true, url: SITE_OK });
+    expect(json.workspacesWithOwnSite.map((w) => w.workspaceName)).toEqual(['Full']);
+    expect(json.backup).toMatch(/\.prolibu-backups\/preferences-/);
+    expect(json.nextStep).toMatch(/STOP HERE/);
+  });
+
+  test('the account setting: apply writes only the two keys through the shared writer and reads them back', async () => {
+    state.tenant = { enabled: false };
+    const plan = JSON.stringify({ scope: 'account', action: 'attach', url: SITE_OK });
+    const { json } = await run('preview', D, plan);
+    const r = await run('apply', D, plan, '--version', json.version, '--confirmed');
+    expect(r.code).toBe(0);
+    expect(r.json.saved).toBe(true);
+    expect(writes()).toEqual([expect.objectContaining({
+      method: 'PATCH', path: '/v2/preference/write', body: { 'modules.sales.deals.quote.extendedQuote.enabled': true, 'modules.sales.deals.quote.extendedQuote.url': SITE_OK },
+    })]);
+    expect(state.tenant).toEqual({ enabled: true, url: SITE_OK });
+  });
+
+  test('the account setting: a value that does not read back is reported', async () => {
+    state.tenant = { enabled: false };
+    state.ignoreTenantUrl = true;
+    const plan = JSON.stringify({ scope: 'account', action: 'attach', url: SITE_OK });
+    const { json } = await run('preview', D, plan);
+    const r = await run('apply', D, plan, '--version', json.version, '--confirmed');
+    expect(r.code).toBe(1);
+    expect(r.json.problems.join(' ')).toMatch(/url reads back/);
+  });
+
+  test('the account setting: a seller is refused before reading the preference, an unusable URL blocks', async () => {
+    let r = await run('preview', D, JSON.stringify({ scope: 'account', action: 'attach', url: SITE_OK }), '--profile', 'vendedor');
+    expect(r.code).toBe(3);
+    expect(calls.some((c) => c.path.startsWith('/v2/preference'))).toBe(false);
+    r = await run('preview', D, JSON.stringify({ scope: 'account', action: 'attach', url: `https://${D}/site/unpublished/` }));
+    expect(r.code).toBe(3);
+    expect(r.json.blockers.join(' ')).toMatch(/SITE_NOT_PUBLISHED/);
+    expect(writes()).toHaveLength(0);
   });
 
   test('a seller is refused before any write', async () => {

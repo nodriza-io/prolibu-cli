@@ -38,7 +38,8 @@ Output is JSON. Exit codes: 0 ok, 1 API error or the run failed, 2 usage error (
    `variables`; ask the user for them, never invent or reuse one.
 4. **For a record event:** whether an admin enabled hooks for that object. Check with
    `GET /v2/preference/read` → `preference.integrations.lifecycleHooks.{enabled, enabledEntities}`.
-   If it is off, say so: only an admin turns it on, in the app's preferences.
+   If it is off, say so: only an admin turns it on, in the app or with an admin key through
+   [`../_shared/PREFERENCES.md`](../_shared/PREFERENCES.md) (preview, backup, yes).
 
 ## Steps
 

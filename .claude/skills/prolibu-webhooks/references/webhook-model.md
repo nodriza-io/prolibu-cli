@@ -103,7 +103,8 @@ Preferences → Integrations → Webhooks (`integrations.webhooks.enabled`), off
   Deleting still works.
 - Only admins can read it (`GET /v2/preference/read`). The app shows a "Webhooks disabled"
   notice above the webhook list.
-- Turning it on is an admin decision. Skills never change preferences.
+- Turning it on is an admin decision: in the app, or with an admin key through
+  `_shared/preferences.js` after a preview and an explicit yes.
 
 ## Server messages
 

@@ -356,6 +356,22 @@ describe('requests that reach people', () => {
   test('authorizationHeader values are masked', () => {
     expect(api.redactFields({ authorizationHeader: 'Basic abc' })).toEqual({ authorizationHeader: '***' });
   });
+
+  test('the command line refuses a hand-made preference write; reads still work', async () => {
+    const fetchImpl = jest.fn(async () => ({ status: 200, text: async () => '{}' }));
+    const stderr = { write: jest.fn() };
+    const code = await api.run(['dev99.example.com', 'PATCH', '/v2/preference/write', '--data', '{"locale.language":"en"}', '--confirmed'], { rootDir, fetchImpl, stdout: { write() {} }, stderr });
+    expect(code).toBe(2);
+    expect(fetchImpl).not.toHaveBeenCalled();
+    expect(stderr.write.mock.calls.join('')).toMatch(/preferences\.js/);
+  });
+
+  test('preference secrets (payment and e-mail provider keys) are masked in a preference read', () => {
+    const pref = { integrations: { paymentProviders: { stripe: { enabled: true, publishableKey: 'pk', secretKey: 'sk_live' } }, thirdParty: { sendgrid: { webhookVerificationKey: 'MFkw', privateKey: 'p' } } } };
+    const out = api.redactFields(pref);
+    expect(out.integrations.paymentProviders.stripe).toEqual({ enabled: true, publishableKey: 'pk', secretKey: '***' });
+    expect(out.integrations.thirdParty.sendgrid).toEqual({ webhookVerificationKey: '***', privateKey: '***' });
+  });
 });
 
 describe('reachesPeopleRoute', () => {

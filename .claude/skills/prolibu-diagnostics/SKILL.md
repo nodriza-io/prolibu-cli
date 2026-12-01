@@ -125,7 +125,8 @@ Scripts: `prolibu-scripts`. Webhooks: `prolibu-webhooks`. Campaigns, templates a
 `prolibu-messaging`. Stage moves and time in stage: `prolibu-stages`. Commercial-exception
 notices: `prolibu-commercial-exceptions`. Contract reminders: `prolibu-contracts`. WhatsApp
 or SMS conversations: `prolibu-conversations`. Form submissions: `prolibu-forms`. Users,
-roles, passwords, sign-in rules and preferences are changed by an admin in the app.
+roles, passwords and sign-in rules are changed by an admin in the app; preferences by an admin, in
+the app or through [`../_shared/PREFERENCES.md`](../_shared/PREFERENCES.md).
 
 ## Reading an account
 

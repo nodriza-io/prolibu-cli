@@ -1,6 +1,6 @@
 ---
 name: prolibu-platform-map
-description: Start here for any Prolibu account task. Routes the request to the right Prolibu skill (account setup, integrations, vendor adapters, sites, plugins, scripts, endpoints, forms, webhooks, external ids, imports, custom fields, catalog, quotes, proposals, stages, commercial exceptions, calendars, billing, contracts, leads, scoring, the public quoter, projects and work orders, ads, data cleanup, access review, document designs, academy, list columns and saved filters, moving configuration between accounts, activities, support, messaging, conversations, reports and dashboards, AI agents, virtual tours, diagnostics, files and short links, business events, satisfaction surveys, recruitment and company assets, recognitions and gamification), maps business words to Prolibu objects and modules, and gives the safe procedure to read or write any other object through the API (schema first, then the write flow). Use it whenever someone asks what Prolibu has or "how does X work in Prolibu", wants to work with an object no other Prolibu skill covers (invoices, payments, custom objects…), or a call returns every record, 400 on a populate or sort, or a filter that seems ignored. Spanish triggers: "qué objetos tiene Prolibu", "cómo funciona", "qué módulo", "crear un registro", "consultar por API".
+description: Start here for any Prolibu account task. Routes the request to the right Prolibu skill (account setup, integrations, vendor adapters, sites, plugins, scripts, endpoints, forms, webhooks, external ids, imports, custom fields, catalog, quotes, proposals, stages, commercial exceptions, calendars, billing, contracts, leads, scoring, the public quoter, projects and work orders, ads, data cleanup, access review, document designs, academy, list columns and saved filters, moving configuration between accounts, activities, support, messaging, conversations, reports and dashboards, AI agents, virtual tours, diagnostics, files and short links, business events, satisfaction surveys, recruitment and company assets, recognitions and gamification, brand kit and account appearance, account preferences), maps business words to Prolibu objects and modules, and gives the safe procedure to read or write any other object through the API (schema first, then the write flow). Use it whenever someone asks what Prolibu has or "how does X work in Prolibu", wants to work with an object no other Prolibu skill covers (invoices, payments, custom objects…), or a call returns every record, 400 on a populate or sort, or a filter that seems ignored. Spanish triggers: "qué objetos tiene Prolibu", "cómo funciona", "qué módulo", "crear un registro", "consultar por API".
 ---
 
 # Prolibu platform map
@@ -70,11 +70,11 @@ Answer in the user's language. Object names, API paths and field names stay as w
 | Satisfaction surveys (customer ratings): survey on closing, results and average, who answered, link exposure, removing fake votes | `prolibu-polls` |
 | Publish or close a job vacancy, candidates by stage, move or reject applicants, interviews, hire; assign or return company equipment | `prolibu-recruitment` |
 | Recognitions and gamification: badges ("nominate"), coins against rewards budgets, challenges and their applications, prizes and redemptions, leaderboards | `prolibu-recognition` |
+| Build the brand kit (logo, colors, fonts) from the website or the brand manual / apply it to the account's appearance (color, logo, favicon, sign-in background, font) or a workspace's | `prolibu-brand-assets` / `prolibu-account-branding` |
 | Create a new skill, or rebuild one that does not work | `prolibu-skill-creator` |
 | Anything else: find, create or change records of any other object | This skill: Steps below |
 
-A request can need two skills (for example a form whose leads go to an external CRM:
-`prolibu-forms`, then `prolibu-webhooks`). Do them one after the other.
+A request can need two skills (a form whose leads go to an external CRM: `prolibu-forms`, then `prolibu-webhooks`), one after the other.
 
 ## Ask the user first
 
@@ -128,7 +128,7 @@ The details, with examples, are in `references/api-conventions.md`. The ones tha
 - **`PATCH` merges plain objects** but **replaces arrays and `mixed` fields whole.**
 - **Errors** are `{statusCode, error}` in the account's language. Act on the status code.
 - **Account preferences** are readable only by admins (`/v2/preference/read`); everyone can
-  read the resolved settings at `/v2/user/preferences`.
+  read the resolved settings at `/v2/user/preferences`. Writes: `_shared/preferences.js` only.
 
 ## Core relationships
 
@@ -143,8 +143,7 @@ The details, with examples, are in `references/api-conventions.md`. The ones tha
   points back through `originDeal`.
 - **Ticket → Contact, Company, Deal.** A support case points to its requester contact and
   company, and may point to a deal.
-- **Presentation → Contact.** A presentation points to a `contact` and a `layout` template.
-  It has no link to a deal.
+- **Presentation → Contact.** A presentation points to a `contact` and a `layout` template (no deal).
 - **Pipelines.** A record's `stage` points to a Stage of that object's pipeline. Moving it
   has side effects (required fields, stage history, notifications): use `prolibu-stages`.
 
@@ -177,15 +176,17 @@ Every record also carries `_id`, `createdAt`, `updatedAt`, `createdBy`, `updated
 - Create, change or delete these through a skill, or read their secrets: `Token`,
   `ServiceCredential`, `User`, `Role`, `AuthenticationRule`, `OauthApp`, `OauthGrant`,
   `McpSession`, `SyncConnection`, `ChannelProvider`, `EmailHub`, `ConfirmationCode`, the
-  Subscriptions module (`Account`, `Deployment`, `Pool`, `SubscriptionPlan`), and the account
-  preferences. They hold keys, credentials, sign-in or access rules. Tell the user to use the
-  Prolibu app or ask an admin, and stop. A skill may only read what it needs and holds no
-  secret, with a fixed field list:
+  Subscriptions module (`Account`, `Deployment`, `Pool`, `SubscriptionPlan`). They hold keys,
+  credentials, sign-in or access rules. Tell the user to use the Prolibu app or ask an admin,
+  and stop. A skill may only read what it needs and holds no secret, with a fixed field list:
   - your own user and the account switches: `GET /v2/user/me`, `GET /v2/user/preferences`;
   - names, not credentials: users and roles by name (to assign or check access), whether a
     credential or mailbox exists and which models it offers (`prolibu-ai-agents`,
     `prolibu-forms`, `prolibu-support`), sync coverage (`prolibu-external-refs`);
   - an MCP tool call records an `McpSession` by itself; that is allowed (`prolibu-reports-dashboards`).
+- Change account preferences any way but with an admin key through `_shared/preferences.js`
+  ([`../_shared/PREFERENCES.md`](../_shared/PREFERENCES.md)): preview, git-ignored backup, explicit
+  yes, read-back. Secrets come only from a git-ignored file; `security.*` also needs `--i-understand-security`.
   Never print or copy a key, token, password, secret or authorization header.
 - Write a deal's quote, move a stage, or create custom fields by hand: use their skills.
 - Bulk-change records without showing the user how many will change.
@@ -194,7 +195,6 @@ Every record also carries `_id`, `createdAt`, `updatedAt`, `createdBy`, `updated
 
 ## Writing to an account
 
-Every read and write goes through the helper and the six steps in
-[`../_shared/WRITE-FLOW.md`](../_shared/WRITE-FLOW.md): domain, reads only, plain-language
-summary, explicit confirmation, write, read back. When a skill has its own script, use it
-instead of hand-made calls.
+Every read and write goes through the helper and the six steps in [`../_shared/WRITE-FLOW.md`](../_shared/WRITE-FLOW.md):
+domain, reads only, plain-language summary, explicit confirmation, write, read back. When a
+skill has its own script, use it instead of hand-made calls.

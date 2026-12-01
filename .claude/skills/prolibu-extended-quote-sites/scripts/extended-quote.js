@@ -12,7 +12,9 @@
 //
 // Plan: {"workspace":"<id>","action":"attach","url":"https://<domain>/site/<siteCode>/"}
 //    or {"workspace":"<id>","action":"inherit"}   (clears the workspace override)
-// The account-wide setting (account preferences) is never written: an admin changes it in the app.
+//    or {"scope":"account","action":"attach","url":"…"}   (the account preference, through the shared
+//       preferences writer: admin key, backup, read-back; only the two extendedQuote keys)
+//    or {"scope":"account","action":"off"}          (enabled: false on the account preference)
 // Every command accepts --profile <name> (reads accounts/<domain>/profile.<name>.json).
 // Exit codes: 0 ok, 1 request failed, 2 usage error (nothing sent), 3 blocked (nothing written).
 
@@ -21,6 +23,7 @@ const path = require('path');
 const { createClient, UsageError, DEFAULT_ROOT } = require('../../_shared/prolibu-api');
 const { cobaltFindings } = require('../../_shared/cobalt-check');
 const { heavyReadFindings } = require('../../_shared/heavy-read-check');
+const prefs = require('../../_shared/preferences');
 
 const BLOCKED = 3;
 const ID_RE = /^[a-f0-9]{24}$/i;
@@ -383,9 +386,13 @@ function readPlan(arg) {
   if (!plan || typeof plan !== 'object' || Array.isArray(plan)) throw new UsageError('The plan must be a JSON object.');
   const unknown = Object.keys(plan).filter((k) => !['workspace', 'action', 'url', 'scope'].includes(k));
   if (unknown.length) throw new UsageError(`Unknown plan keys: ${unknown.join(', ')}.`);
-  if (plan.scope === 'tenant' || plan.scope === 'account' || plan.workspace === undefined) {
-    throw new Blocked('This script never writes account preferences. An admin sets the account preference '
-      + 'modules.sales.deals.quote.extendedQuote = {enabled: true, url} in the app. Give the user the exact values.');
+  if (plan.scope !== undefined || plan.workspace === undefined) {
+    if (plan.scope !== 'account') throw new UsageError('"scope" can only be "account" (the account preference); for one workspace pass "workspace".');
+    if (plan.workspace !== undefined) throw new UsageError('An account plan takes no "workspace".');
+    if (!['attach', 'off'].includes(plan.action)) throw new UsageError('For the account, "action" must be "attach" (with url) or "off".');
+    if (plan.action === 'attach' && typeof plan.url !== 'string') throw new UsageError('"attach" needs "url".');
+    if (plan.action === 'off' && plan.url !== undefined) throw new UsageError('"off" takes no url.');
+    return plan;
   }
   if (typeof plan.workspace !== 'string' || !ID_RE.test(plan.workspace)) throw new UsageError('"workspace" must be a workspace _id (24 hex characters).');
   if (!['attach', 'inherit'].includes(plan.action)) {
@@ -438,8 +445,79 @@ async function buildPreview(client, plan, ctx) {
   };
 }
 
+const PREF_KEY = PREF_PATH.join('.');
+
+function accountSet(plan) {
+  return plan.action === 'attach' ? { [`${PREF_KEY}.enabled`]: true, [`${PREF_KEY}.url`]: plan.url } : { [`${PREF_KEY}.enabled`]: false };
+}
+
+// The account preference: checks the URL like a workspace attach, then hands the two keys to the
+// shared preferences writer (admin only, backup, preview version, read-back).
+async function accountPreview(client, plan, ctx) {
+  const who = await me(client);
+  if (!who.isAdmin) throw new Blocked('Only an admin can change the account preference. Nothing was sent; ask an admin to run this.');
+  const tenant = await readTenant(client, who);
+  const blockers = [];
+  const warnings = [];
+  let urlCheck = null;
+  if (plan.action === 'attach') {
+    urlCheck = await checkUrl(client, client.domain, plan.url, ctx);
+    for (const p of urlCheck.problems) (p.severity === 'error' ? blockers : warnings).push(`${p.code}: ${p.message}`);
+  }
+  const overrides = (await listOverrides(client)).filter((w) => isComplete(cleanConfig(w.extendedQuote)));
+  const after = plan.action === 'attach' ? { enabled: true, url: plan.url } : { ...tenant.config, enabled: false };
+  return { tenant, blockers, warnings, urlCheck, overrides, after };
+}
+
+async function cmdAccountPreview(client, plan, ctx) {
+  const a = await accountPreview(client, plan, ctx);
+  const base = {
+    scope: 'account',
+    before: a.tenant.config,
+    after: a.after,
+    workspacesWithOwnSite: a.overrides.map((w) => ({ _id: w._id, workspaceName: w.workspaceName, url: w.extendedQuote.url })),
+    urlCheck: a.urlCheck,
+    warnings: a.warnings,
+    blockers: a.blockers,
+  };
+  if (a.overrides.length) base.warnings.push(`${a.overrides.length} workspace(s) keep their own site; only V2 admins there see the account's.`);
+  if (a.blockers.length) return { ...base, nextStep: 'Blocked: fix the blockers first; nothing was written.' };
+  let p;
+  try {
+    p = await prefs.preview(client, { set: accountSet(plan) }, { rootDir: ctx.rootDir, domain: client.domain });
+  } catch (err) {
+    if (err instanceof prefs.Blocked) throw new Blocked(err.message);
+    throw err;
+  }
+  return {
+    ...base,
+    production: p.production,
+    warnings: [...base.warnings, ...p.warnings, ...p.impacts],
+    blockers: p.blockers,
+    backup: p.backup,
+    version: p.version,
+    nextStep: p.blockers.length ? 'Blocked: tell the user why; nothing was written.'
+      : p.version ? `${STOP}apply ${client.domain} '${JSON.stringify(plan)}' --version ${p.version} --confirmed`
+        : 'Nothing changes: the account already has this setting.',
+  };
+}
+
+async function cmdAccountApply(client, plan, flags, ctx) {
+  const a = await accountPreview(client, plan, ctx);
+  if (a.blockers.length) throw new Blocked(a.blockers.join(' '));
+  let r;
+  try {
+    r = await prefs.apply(client, { version: flags.version, confirmed: flags.confirmed }, { rootDir: ctx.rootDir, domain: client.domain });
+  } catch (err) {
+    if (err instanceof prefs.Blocked) throw new Blocked(err.message);
+    throw err;
+  }
+  return { ...r, readBack: (await readTenant(client, { isAdmin: true })).config, reminder: 'Users see the change after reloading the app. Test on a NEW test deal.' };
+}
+
 async function cmdPreview(client, rest, flags, ctx) {
   const plan = readPlan(rest[0]);
+  if (plan.scope === 'account') return cmdAccountPreview(client, plan, ctx);
   const p = await buildPreview(client, plan, ctx);
   const { patch, ...shown } = p;
   return {
@@ -454,6 +532,7 @@ async function cmdApply(client, rest, flags, ctx) {
   const plan = readPlan(rest[0]);
   if (!flags.version) throw new UsageError('apply needs --version from the preview.');
   if (!flags.confirmed) throw new UsageError('Refusing to write without --confirmed. Show the preview and ask first.');
+  if (plan.scope === 'account') return cmdAccountApply(client, plan, flags, ctx);
   const p = await buildPreview(client, plan, ctx);
   if (p.blockers.length) throw new Blocked(p.blockers.join(' '));
   if (p.version !== flags.version) throw new Blocked('The workspace changed since the preview. Run preview again and show the user the new result.');
@@ -517,7 +596,7 @@ async function main(argv, opts = {}) {
     const handler = COMMANDS[command];
     if (!handler || !domain) throw new UsageError(USAGE);
     client = createClient({ domain, rootDir, profile: flags.profile, fetchImpl: opts.fetchImpl, stderr });
-    const ctx = { fetchImpl: opts.probeFetch || opts.fetchImpl, probeUrl: !flags.noProbe };
+    const ctx = { fetchImpl: opts.probeFetch || opts.fetchImpl, probeUrl: !flags.noProbe, rootDir };
     const result = await handler(client, rest, flags, ctx);
     stdout.write(`${hide(JSON.stringify(result, null, 2))}\n`);
     if (command === 'apply' && !result.saved) return 1;

@@ -84,7 +84,8 @@ Traps, reproduced on throwaway local repositories:
   | `integrations.lifecycleHooks.enabled` + objects | — | Preferences › Integrations | Scripts on record events |
   | `security.oauthServer.enabled` | off | Preferences › Security › OAuth server | OAuth clients only |
 
-  Preferences is an admin screen in the app. A skill never changes them.
+  Preferences is an admin screen in the app. A skill changes them only with an admin key through
+  `_shared/preferences.js` (see `_shared/PREFERENCES.md`).
 - The per-skill table in the script (`SKILL_NEEDS`) lists the main permissions each skill's
   writes need. A `ready` skill can still be refused on single records by the account's
   record-level rules. Skills added later are not in it: compare their object with
