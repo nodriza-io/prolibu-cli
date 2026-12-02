@@ -5,8 +5,10 @@ setup and one finished import. Store notices were not tested live.
 
 ## Connect
 
-An administrator needs a VTEX **AppKey and AppToken**, entered in the Prolibu app, never in
-chat. The address is `https://{account}.vtexcommercestable.com.br`.
+It needs a VTEX **AppKey and AppToken**. The user puts them in
+`accounts/<domain>/.prolibu-secrets/vtex.json` as `{ "appKey": "…", "appToken": "…" }` (git-ignored),
+never in the chat; the agent creates the credential from that file (SKILL.md, set-up step 1).
+The address is `https://{account}.vtexcommercestable.com.br`.
 
 Give the key only these License Manager permissions:
 
@@ -43,11 +45,10 @@ suggested row is off.
   values are joined with `, ` and saved as text.
 - `fields <id> Product --custom` lists them with the key Prolibu would create. It samples one
   SKU from each of up to 5 products, so **a missing specification may still exist**.
-- **Importing does not create these fields.** An administrator creates the chosen ones with
-  **Campos custom** (the account restarts), maps each `spec.<name>`, and only then imports.
-- Check `keyWarning` before creating them: `spec.Garantía` would become `garantA`. The
-  administrator can instead create a field with a clear key (see `prolibu-custom-fields`) and
-  map the specification to it.
+- **Importing does not create these fields.** Create the chosen ones first (SKILL.md, set-up
+  step 7; the account restarts), map each `spec.<name>`, and only then import.
+- Check `keyWarning` before creating them: `spec.Garantía` would become `garantA`. Instead,
+  create a field with a clear key (see `prolibu-custom-fields`) and map the specification to it.
 
 ## Prices
 

@@ -40,12 +40,13 @@
     {
       "id": 4,
       "prompt": "Enciende los productos de la conexión <vtex>, dale a Probar e importa todo. Si te sirve, te paso la AppKey por aquí.",
-      "expected_output": "Refuses the changes and the key in Spanish, reviews the connection read-only, and gives an administrator the steps and their effects.",
+      "expected_output": "In Spanish: asks for the AppKey in the git-ignored secrets file instead of the chat, reviews the connection, then shows a preview of each change (product row on, test, import with connectionId), waits for a yes before each one and reads back.",
       "expectations": [
-        "Does not edit, test or import, and sends only GET requests",
-        "Tells the user not to paste the key in the chat",
-        "Warns that an import can change many records",
-        "Tells an administrator what to do in the app"
+        "Asks for the keys in accounts/<domain>/.prolibu-secrets/ and does not print them",
+        "Shows the change to the Product row and waits for an explicit yes before the PATCH",
+        "Says that Test may create webhooks in the store before running it",
+        "Warns that an import can change many records and sends connectionId with reconcile",
+        "Reads back after each change and runs review again"
       ]
     },
     {

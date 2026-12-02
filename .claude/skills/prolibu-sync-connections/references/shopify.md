@@ -5,7 +5,8 @@ Outbound writes were not tested live.
 
 ## Connect
 
-There are three ways. An administrator enters any credential in the Prolibu app, never in chat.
+There are three ways. Keys go in `accounts/<domain>/.prolibu-secrets/shopify.json` (git-ignored),
+never in the chat; the OAuth ways need the store owner's approval in a browser, from the app.
 
 | Way | How changes arrive |
 | --- | --- |

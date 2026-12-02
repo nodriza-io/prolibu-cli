@@ -36,7 +36,7 @@ For `http`: `baseUrl` must be a public `https` URL on port 443; `authType` is `n
 to another host requires sending `secret` again, so a stored secret cannot be redirected to a
 new host.
 
-## Create one (admin, in the app)
+## Create one (in the app, or here with an admin key)
 
 1. Configuration › Service Credentials › new.
 2. Name it after its use ("OpenAI – sales agents"), pick the provider, paste the key from the
@@ -49,7 +49,12 @@ new host.
 5. Activate it and test the feature itself (one agent answer, one form submission with the
    captcha, one test SMS).
 
-The same through the API, with an admin key:
+The same through the API, with an admin key. From this repo, the agent writes the body with
+placeholders (`"apiKey": "{{secret:apiKey}}"`) in a temp file, the user puts the value in
+`accounts/<domain>/.prolibu-secrets/<name>.json`, and
+`node .claude/skills/_shared/secret-body.js <domain> <template> <name> <out>` fills it without
+printing it; then `prolibu-api.js <domain> POST /v2/servicecredential --data-file <out> --confirmed`
+after the user's yes, and delete both temp files. Raw form:
 
 ```bash
 curl -sS -X POST "https://<domain>/v2/servicecredential" \

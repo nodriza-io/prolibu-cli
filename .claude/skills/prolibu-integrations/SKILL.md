@@ -13,11 +13,13 @@ user**. An admin's key, or a key without scopes, gives the other system everythi
 can do; a lost or leaked key then exposes the whole account. Every integration gets a
 dedicated non-admin user, and every key or app gets explicit scopes.
 
-This skill writes nothing to the account. Credentials hold secrets, so **an admin creates
-them in the app** and the key goes from the app straight into the other system's secret store
-(or into a git-ignored profile file to test it here). Your job: agree on the flows, say which
-mechanism and which scopes, guide the admin through the app, test the credential with reads,
-and hand the developer the references below.
+Credentials hold secrets. API keys and Connected Apps are issued by an admin in the app and go
+straight into the other system's secret store (or into a git-ignored profile file to test them
+here). **Service Credentials** (keys Prolibu uses to call other services) can be created here
+with an admin key: their secret goes from a git-ignored file through `_shared/secret-body.js`,
+never through the chat (see [`references/service-credentials.md`](references/service-credentials.md)).
+Your job: agree on the flows, say which mechanism and which scopes, create or guide the
+credential, test it with reads, and hand the developer the references below.
 
 ```
 node .claude/skills/prolibu-account-setup/scripts/account-setup.js init  <domain> --profile <name>
@@ -56,8 +58,10 @@ In plain business terms:
    - **Connected App:** Preferences › Security › OAuth server on; Configuration › OAuth Apps
      › new, with the redirect URIs, explicit scopes and a 1-day token lifetime
      ([`references/connected-apps-oauth.md`](references/connected-apps-oauth.md)).
-   - **Service Credential:** Configuration › Service Credentials, inactive until the feature
-     is ready ([`references/service-credentials.md`](references/service-credentials.md)).
+   - **Service Credential:** create it with the admin key (preview, yes, `--confirmed`,
+     read-back), inactive until the feature is ready, or in Configuration › Service Credentials
+     ([`references/service-credentials.md`](references/service-credentials.md)). For a built-in
+     sync connection (VTEX, WooCommerce, Shopify) follow `prolibu-sync-connections`.
 4. **Test it here, without the key passing through the chat.** For an API key, the user
    puts a copy in a named profile: `init <domain> --profile <name>` creates the empty file;
    the user pastes the key into it in their editor. Then `check <domain> --profile <name>`
@@ -122,8 +126,9 @@ In plain business terms:
 
 ## Don't
 
-- Create, change or delete API keys, Connected Apps, Service Credentials, authentication rules,
-  users or roles from this conversation, or read their secrets: the admin does it in the app.
+- Create, change or delete API keys, Connected Apps, authentication rules, users or roles from
+  this conversation, or read any secret: the admin does it in the app. Service Credentials are
+  the exception, written only as `references/service-credentials.md` says.
 - Ask for a key, token or client secret in the chat, put one on a command line, print one, or
   read a `profile*.json` file. If the user pastes one anyway, do not repeat it; suggest
   replacing it.

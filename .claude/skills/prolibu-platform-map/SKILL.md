@@ -174,17 +174,22 @@ Every record also carries `_id`, `createdAt`, `updatedAt`, `createdBy`, `updated
 ## Don't
 
 - Use an object's API without reading its schema first.
-- Create, change or delete these through a skill, or read their secrets: `Token`,
-  `ServiceCredential`, `User`, `Role`, `AuthenticationRule`, `OauthApp`, `OauthGrant`,
-  `McpSession`, `SyncConnection`, `ChannelProvider`, `EmailHub`, `ConfirmationCode`, the
-  Subscriptions module (`Account`, `Deployment`, `Pool`, `SubscriptionPlan`). They hold keys,
-  credentials, sign-in or access rules. Tell the user to use the Prolibu app or ask an admin,
-  and stop. A skill may only read what it needs and holds no secret, with a fixed field list:
+- Create, change or delete these through a skill, or read their secrets: `Token`, `User`,
+  `Role`, `AuthenticationRule`, `OauthApp`, `OauthGrant`, `McpSession`, `ChannelProvider`,
+  `EmailHub`, `ConfirmationCode`, the Subscriptions module (`Account`, `Deployment`, `Pool`,
+  `SubscriptionPlan`). They hold keys, sign-in or access rules. Tell the user to use the
+  Prolibu app or ask an admin, and stop. A skill may only read what it needs and holds no secret, with a fixed field list:
   - your own user and the account switches: `GET /v2/user/me`, `GET /v2/user/preferences`;
   - names, not credentials: users and roles by name (to assign or check access), whether a
     credential or mailbox exists and which models it offers (`prolibu-ai-agents`,
     `prolibu-forms`, `prolibu-support`), sync coverage (`prolibu-external-refs`);
   - an MCP tool call records an `McpSession` by itself; that is allowed (`prolibu-reports-dashboards`).
+- Create or change a `SyncConnection` or a `ServiceCredential` any way but with an admin key,
+  following `prolibu-sync-connections` (connections and their credentials) or
+  [`prolibu-integrations`](../prolibu-integrations/references/service-credentials.md) (other
+  credentials): preview, explicit yes, `--confirmed`, read-back. Secret values go only through
+  `_shared/secret-body.js` (a git-ignored file in `accounts/<domain>/.prolibu-secrets/`), never on
+  a command line, in a printed body or in the output.
 - Change account preferences any way but with an admin key through `_shared/preferences.js`
   ([`../_shared/PREFERENCES.md`](../_shared/PREFERENCES.md)): preview, git-ignored backup, explicit
   yes, read-back. Secrets come only from a git-ignored file; `security.*` also needs `--i-understand-security`.

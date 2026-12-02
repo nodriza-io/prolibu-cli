@@ -89,10 +89,13 @@ describe('prolibu-integrations skill', () => {
     });
   });
 
-  test('the skill never issues credentials itself', () => {
+  test('API keys stay in the app; Service Credentials only through the secrets file', () => {
     const text = read(SKILL_MD);
-    expect(text).not.toMatch(/prolibu-api\.js[^\n]*\b(POST|PATCH|DELETE)\b/);
-    expect(text).not.toMatch(/--confirmed/);
+    expect(text).not.toMatch(/prolibu-api\.js[^\n]*\b(POST|PATCH|DELETE)\b[^\n]*\/v2\/(token|oauthapp|user|role)/i);
+    expect(text).toMatch(/API keys and Connected Apps are issued by an admin in the app/);
+    expect(text).toMatch(/secret-body\.js/);
+    const ref = read(path.join(SKILL_DIR, 'references', 'service-credentials.md'));
+    expect(ref).toMatch(/\.prolibu-secrets/);
   });
 
   test('evals.json is valid and uses placeholders, not real accounts', () => {

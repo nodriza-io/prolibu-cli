@@ -2,6 +2,7 @@
 'use strict';
 
 // Read-only view of the built-in sync connections (HubSpot, Shopify, WooCommerce, VTEX…).
+// Changes are made with _shared/prolibu-api.js and _shared/secret-body.js (SKILL.md, set-up steps).
 //
 //   sync.js connectors <domain>                                   what this account can connect
 //   sync.js list       <domain>                                   the connections
@@ -190,7 +191,7 @@ function reviewSetup({ connection, connector, sync, live }) {
     return findings;
   }
   if (connector.needsCredential && !connection.hasCredential) {
-    add('problem', 'NO_CREDENTIAL', 'This connector needs a credential and the connection has none. An admin adds it in the app.');
+    add('problem', 'NO_CREDENTIAL', 'This connector needs a credential and the connection has none. Create it from the secrets file and link it (set-up step 1).');
   }
 
   const working = connection.objects.filter((r) => r.active && r.direction && r.direction !== 'off');
@@ -397,7 +398,7 @@ async function cmdReview(client, [id], flags) {
     live: live !== null,
     summary: { problems: count('problem'), warnings: count('warning'), notes: count('note') },
     findings,
-    nextStep: 'Read only. Explain the findings; an admin makes any change in the Prolibu app. No findings does not prove that records sync: check activity too.',
+    nextStep: 'Explain the findings, then fix them with the set-up steps of SKILL.md (preview, the user\'s yes, read back). No findings does not prove that records sync: check activity too.',
   };
 }
 

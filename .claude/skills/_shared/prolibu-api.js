@@ -18,7 +18,9 @@ const DOMAIN_RE = /^[a-z0-9-]+(\.[a-z0-9-]+)+$/i;
 const NON_PROD_RE = /^(dev\d*|stg|staging|qa|test)$/;
 const SECRET_KEYS = new Set(['apikey', 'token', 'accesstoken', 'refreshtoken', 'password', 'secret', 'clientsecret', 'authorizationheader',
   // Preference secrets: payment and e-mail provider keys (a preference read is printed whole).
-  'secretkey', 'privatekey', 'webhookverificationkey']);
+  'secretkey', 'privatekey', 'webhookverificationkey',
+  // Second header of two-header credentials (VTEX AppKey) and store keys of sync connectors.
+  'secret2', 'consumersecret', 'apptoken', 'appkey']);
 
 class UsageError extends Error {
   constructor(message) {

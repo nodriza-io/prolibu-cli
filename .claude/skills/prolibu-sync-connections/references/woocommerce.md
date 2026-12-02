@@ -6,8 +6,11 @@ tested live.
 
 ## Connect
 
-An administrator needs a WooCommerce REST API **consumer key and secret**, entered in the
-Prolibu app, never in chat. The address can be the store's root or its `/wp-json/wc/v3` path.
+It needs a WooCommerce REST API **consumer key and secret**. The user puts them in
+`accounts/<domain>/.prolibu-secrets/woocommerce.json` as `{ "consumerKey": "…", "consumerSecret": "…" }`
+(git-ignored), never in the chat. The credential is `providerType: "http"` with `http.authType:
+"basic"`, `username: "{{secret:consumerKey}}"` and `secret: "{{secret:consumerSecret}}"`
+(SKILL.md, set-up step 1). The address can be the store's root or its `/wp-json/wc/v3` path.
 
 A read-only key is enough for inbound. Outbound and automatic notices need read and write
 access. With it, **Test** may create six product and customer webhooks in the store, signed
@@ -33,7 +36,7 @@ with the consumer secret.
 
 Suggested product fields: `name`, `sku` and `description`. Suggested contact fields:
 `first_name`, `last_name`, `email` and `billing.phone`. These suggested mappings work both ways,
-but the suggested rows are inbound, so nothing goes out until an administrator changes a row.
+but the suggested rows are inbound, so nothing goes out until a row is changed (set-up step 4).
 
 - **Images:** map `image_urls.0` to `displayImageUrl` and `image_urls` to `files.galleryUrls`.
   They work in both units. **With `variation`, `images.0.src` exists only on simple products**,
