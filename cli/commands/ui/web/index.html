@@ -4,7 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Prolibu CLI</title>
-<link rel="icon" href="data:,">
+<!-- Prolibu's favicon (prolibu.com/favicon.svg) inverted: dark mark on a white circle. -->
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20180%20180%22%3E%3Ccircle%20cx%3D%2290%22%20cy%3D%2290%22%20r%3D%2290%22%20fill%3D%22%23ffffff%22%2F%3E%3Cpath%20d%3D%22M53.3655%20108.996C43.1266%20109.198%2034.8522%20100.754%2035.002%2090.3405C34.8522%2080.0453%2043.0267%2071.7856%2053.1658%2072.0042C63.5546%2071.7856%2071.779%2080.1462%2071.6292%2090.5424C71.779%20100.905%2063.6045%20109.148%2053.3655%20108.996ZM53.2157%2076.8659C46.0568%2076.7145%2040.1298%2082.7032%2040.2797%2090.391C40.2797%2098.3311%2046.0568%20104.135%2053.3156%20104.135C60.5744%20104.135%2066.3515%2098.4489%2066.3515%2090.5088C66.5014%2082.8546%2060.358%2076.7145%2053.2157%2076.8659Z%22%20fill%3D%22%231F1C1B%22%2F%3E%3Cpath%20d%3D%22M109.938%20102.537L135.161%2090.7106L109.905%2078.9014C108.639%2078.2621%20108.323%2077.892%20108.323%2076.765V73.7706C108.323%2073.0304%20108.539%2072.6435%20109.006%2072.6435C109.172%2072.6435%20109.488%2072.7444%20109.905%2072.9126L142.353%2088.6247C144.517%2089.7013%20145%2089.9704%20145%2090.6097C145%2091.2994%20144.517%2091.619%20142.353%2092.6957L109.921%20108.256C109.505%20108.424%20109.189%20108.525%20109.022%20108.525C108.539%20108.525%20108.34%20108.155%20108.34%20107.449V104.673C108.34%20103.546%20108.656%20103.125%20109.938%20102.537Z%22%20fill%3D%22%231F1C1B%22%2F%3E%3Cpath%20d%3D%22M82.8837%20108.98C82.251%20108.98%2081.9847%20108.71%2081.9847%20108.071V72.9126C81.9847%2072.2734%2082.251%2072.0042%2082.8837%2072.0042H86.2967C86.9293%2072.0042%2087.229%2072.2734%2087.229%2072.9126V108.071C87.229%20108.71%2086.9293%20108.98%2086.2967%20108.98H82.8837Z%22%20fill%3D%22%231F1C1B%22%2F%3E%3Cpath%20d%3D%22M93.6221%20108.98C92.9895%20108.98%2092.7231%20108.71%2092.7231%20108.071V72.9126C92.7231%2072.2734%2092.9895%2072.0042%2093.6221%2072.0042H97.0351C97.6677%2072.0042%2097.9674%2072.2734%2097.9674%2072.9126V108.071C97.9674%20108.71%2097.6677%20108.98%2097.0351%20108.98H93.6221Z%22%20fill%3D%22%231F1C1B%22%2F%3E%3C%2Fsvg%3E">
 <link rel="stylesheet" href="/vendor/tokens/tokens.css">
 <link rel="stylesheet" href="/vendor/tokens/tokens-dark.css">
 <script>
@@ -36,15 +37,74 @@
   .nowrap { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
   .topbar { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; gap: var(--co-spacing-lg); padding: var(--co-spacing-md) var(--co-spacing-2xl); background: var(--co-semantic-surface-secondary); border-bottom: 1px solid var(--co-semantic-border-subtle); }
-  .topbar h1 { font-size: var(--co-font-size-16); white-space: nowrap; display: flex; align-items: center; gap: var(--co-spacing-sm2); }
+  .topbar h1 { font-size: var(--co-font-size-16); white-space: nowrap; }
+  .topbar h1 a { display: flex; align-items: center; gap: var(--co-spacing-sm2); color: inherit; text-decoration: none; }
   .topbar .path { flex: 1; min-width: 0; }
-  .stale { max-width: 1480px; margin: 0 auto; padding: var(--co-spacing-md) var(--co-spacing-2xl) 0; }
+  .stale { padding: var(--co-spacing-md) var(--co-spacing-xl) 0; }
+  /* The local server is not reachable: a red bar under the top bar, on top of everything, until it is back. */
+  :root { --top-h: 57px; }
+  body.conn-off { --top-h: 97px; }
+  .connbar { position: sticky; top: 57px; z-index: 6; display: flex; align-items: center; gap: var(--co-spacing-sm2); min-height: 40px; padding: var(--co-spacing-xs) var(--co-spacing-xl);
+    background: var(--co-semantic-status-error); color: var(--co-semantic-on-status); font-size: var(--co-font-size-13); font-weight: var(--co-font-weight-medium, 500); }
+  .connbar[hidden] { display: none; }
+  .connbar span { flex: 1 1 auto; min-width: 0; }
+  .connbar co-icon, .connbar co-button { flex: none; }
+  .topbar .switch { display: flex; align-items: center; gap: var(--co-spacing-sm2); min-width: 0; }
+  .topbar .switch co-menu { --co-menu-min-width: 360px; --co-menu-max-height: 70vh; --co-menu-overflow: auto; }
+  .topbar .switch co-button { max-width: 340px; }
 
-  .layout { display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: var(--co-spacing-2xl); padding: var(--co-spacing-2xl); max-width: 1480px; margin: 0 auto; }
+  /* The whole window: the account's work on the left, the AI panel on the right when open. */
+  .layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--co-spacing-lg); padding: var(--co-spacing-lg) var(--co-spacing-xl); }
+  .topbar { padding-left: var(--co-spacing-xl); padding-right: var(--co-spacing-xl); }
   @media (max-width: 900px) {
-    .layout { grid-template-columns: minmax(0, 1fr); padding: var(--co-spacing-lg); gap: var(--co-spacing-lg); }
-    .topbar { padding: var(--co-spacing-md) var(--co-spacing-lg); }
+    .layout { padding: var(--co-spacing-lg); }
+    .topbar { padding: var(--co-spacing-md) var(--co-spacing-lg); flex-wrap: wrap; row-gap: var(--co-spacing-sm2); }
+    .topbar .path { display: none; }
   }
+  /* The account's panel reaches the bottom of the window, like the AI panel. */
+  #detail { min-height: calc(100vh - var(--top-h) - var(--co-spacing-lg) * 2); }
+  #detail > .panel:last-child { flex: 1 1 auto; }
+  /* Home (no account open): the accounts on the left, what this page does on the right. */
+  .home-wrap { container-type: inline-size; }
+  .home { display: grid; grid-template-columns: minmax(300px, 400px) minmax(0, 1fr); grid-template-rows: auto 1fr; grid-template-areas: "accounts hero" "accounts guide"; gap: var(--co-spacing-lg); }
+  .home-accounts { grid-area: accounts; align-self: start; }
+  .home-guide { grid-area: guide; }
+  .home-h { font-size: var(--co-font-size-16); margin-bottom: var(--co-spacing-xs); }
+  /* The hero is a dark band in both themes: its backdrop is light added over a dark color. */
+  .hero { --hero-bg: var(--co-color-base-negro); grid-area: hero; container-type: inline-size; position: relative; overflow: hidden; isolation: isolate; display: flex; align-items: center;
+    min-height: clamp(250px, 34vh, 360px); padding: var(--co-spacing-3xl); background: var(--hero-bg); color: var(--co-color-base-blanco); }
+  :root[data-theme="dark"] .hero { --hero-bg: var(--co-semantic-surface-secondary); }
+  .hero-gl { position: absolute; inset: 0; width: 100%; height: 100%; display: block; background: var(--hero-bg); opacity: 0; transition: opacity 1.6s ease; }
+  .hero-gl.on { opacity: 1; }
+  .hero::before { content: ''; position: absolute; right: 4%; top: 30%; width: 62%; height: 46%; border-radius: 50%; filter: blur(40px); mix-blend-mode: screen; pointer-events: none;
+    background: radial-gradient(closest-side, color-mix(in srgb, var(--co-color-secondary-naranja-100) 24%, transparent), transparent); animation: hero-drift 14s ease-in-out infinite alternate; }
+  .hero::after { content: ''; position: absolute; inset: 0; pointer-events: none;
+    background: linear-gradient(90deg, var(--hero-bg) 0, color-mix(in srgb, var(--hero-bg) 92%, transparent) 38%, color-mix(in srgb, var(--hero-bg) 55%, transparent) 54%, transparent 78%),
+      radial-gradient(120% 100% at 50% 55%, transparent 55%, var(--hero-bg) 100%); }
+  @keyframes hero-drift { from { transform: translate3d(-4%, 0, 0) scaleX(.94); } to { transform: translate3d(5%, -6%, 0) scaleX(1.06); } }
+  .hero-copy { position: relative; z-index: 1; max-width: 44ch; }
+  .hero-kicker { display: flex; align-items: center; gap: var(--co-spacing-sm); font-size: var(--co-font-size-12); color: color-mix(in srgb, var(--co-color-base-blanco) 64%, transparent); margin-bottom: var(--co-spacing-md); }
+  .hero-title { font-size: clamp(var(--co-font-size-28), 5cqi, var(--co-font-size-48)); font-weight: var(--co-font-weight-medium); line-height: 1.02; letter-spacing: -.035em; text-wrap: balance; }
+  .hero-sub { margin: var(--co-spacing-lg) 0 0; font-size: var(--co-font-size-16); line-height: 1.5; color: color-mix(in srgb, var(--co-color-base-blanco) 74%, transparent); }
+  @container (max-width: 820px) {
+    .home { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; grid-template-areas: "hero" "accounts" "guide"; }
+    .hero { min-height: 0; padding: var(--co-spacing-2xl); }
+  }
+  /* A narrow hero: the words on top, the backdrop below them. */
+  @container (max-width: 700px) {
+    .hero-copy { align-self: flex-start; padding-bottom: 130px; }
+    .hero::before { top: 52%; }
+    .hero::after { background: linear-gradient(180deg, var(--hero-bg) 0, color-mix(in srgb, var(--hero-bg) 88%, transparent) 40%, transparent 74%), radial-gradient(120% 100% at 50% 55%, transparent 55%, var(--hero-bg) 100%); }
+  }
+  @media (prefers-reduced-motion: reduce) { .hero::before { animation: none; } .hero-gl { transition: none; } }
+  .home-head { display: flex; align-items: baseline; justify-content: space-between; gap: var(--co-spacing-sm2); flex-wrap: wrap; }
+  .home-list { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--co-spacing-xs); padding: var(--co-spacing-sm2); }
+  .home-list co-list-item { display: block; min-width: 0; }
+  .guide { display: grid; grid-template-columns: repeat(auto-fill, minmax(max(260px, 30%), 1fr)); gap: var(--co-spacing-lg) var(--co-spacing-xl); }
+  .guide .g { display: flex; align-items: flex-start; gap: var(--co-spacing-sm2); min-width: 0; }
+  .guide .g co-icon { flex: none; color: var(--co-semantic-text-muted); margin-top: 2px; }
+  .guide .t { font-size: var(--co-font-size-14); font-weight: var(--co-font-weight-semibold); }
+  .guide .d { margin-top: var(--co-spacing-xs); line-height: 1.5; }
 
   .panel { background: var(--co-semantic-surface-secondary); border: 1px solid var(--co-semantic-border-subtle); border-radius: var(--co-border-radius-sm); box-shadow: var(--co-shadow-sm); min-width: 0; }
   .section { padding: var(--co-spacing-lg); }
@@ -53,9 +113,6 @@
   .row { display: flex; align-items: center; gap: var(--co-spacing-sm2); flex-wrap: wrap; }
   .grow { flex: 1; min-width: 0; }
 
-  .sidebar { padding: var(--co-spacing-sm2); align-self: start; }
-  .sidebar .head { display: flex; align-items: center; justify-content: space-between; padding: var(--co-spacing-sm2) var(--co-spacing-md) var(--co-spacing-xs); }
-  .sidebar co-list-item { display: block; }
 
   .facts co-row { display: block; }
   .facts .k { color: var(--co-semantic-text-muted); font-size: var(--co-font-size-12); width: 44px; flex: none; }
@@ -104,9 +161,18 @@
   .status-pre { max-height: 200px; }
 
   /* ─── AI panel ─────────────────────────────────────────────────────────── */
-  .layout.ai-open { grid-template-columns: 300px minmax(0, 1fr) 460px; }
-  .ai { display: flex; flex-direction: column; min-height: 0; position: sticky; top: calc(57px + var(--co-spacing-2xl)); height: calc(100vh - 57px - var(--co-spacing-2xl) * 2); }
-  .ai .ai-head { display: flex; flex-direction: column; gap: var(--co-spacing-xs); padding: var(--co-spacing-md) var(--co-spacing-lg); border-bottom: 1px solid var(--co-semantic-border-hairline); }
+  .layout { position: relative; --ai-w: clamp(440px, 36vw, 720px); }
+  .layout.ai-open { grid-template-columns: minmax(0, 1fr) var(--ai-w); }
+  /* The handle sits in the gap left of the chat: drag it to resize the chat. */
+  .ai-resize { display: none; position: absolute; top: var(--co-spacing-lg); bottom: var(--co-spacing-lg); width: 12px; right: calc(var(--co-spacing-xl) + var(--ai-w) + var(--co-spacing-lg) / 2 - 6px); cursor: col-resize; z-index: 4; touch-action: none; }
+  .ai-resize::after { content: ''; position: absolute; top: 0; bottom: 0; left: 5px; width: 2px; border-radius: 2px; background: transparent; transition: background .15s; }
+  .ai-resize:hover::after, .ai-resize:focus-visible::after, .ai-resize.dragging::after { background: var(--co-semantic-border-focus); }
+  .ai-resize:focus-visible { outline: none; }
+  .layout.ai-open > .ai-resize { display: block; }
+  body.resizing { cursor: col-resize; user-select: none; }
+  body.resizing iframe, body.resizing #aiPanel { pointer-events: none; }
+  .ai { display: flex; flex-direction: column; min-height: 0; position: sticky; top: calc(var(--top-h) + var(--co-spacing-lg)); height: calc(100vh - var(--top-h) - var(--co-spacing-lg) * 2); }
+  .ai .ai-head { display: flex; flex-direction: column; gap: 2px; padding: var(--co-spacing-sm2) var(--co-spacing-lg); border-bottom: 1px solid var(--co-semantic-border-hairline); }
   .ai .ai-head-row { display: flex; align-items: center; gap: var(--co-spacing-sm2); min-height: 32px; }
   .ai .ai-head-row .lead { width: 32px; height: 32px; display: flex; align-items: center; justify-content: center; flex: none; color: var(--co-semantic-text-muted); }
   .ai .ai-head-row .t { flex: 1; min-width: 0; font-weight: var(--co-font-weight-semibold); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -114,18 +180,35 @@
   .ai .ai-line { display: flex; align-items: center; gap: var(--co-spacing-sm2); padding-left: 40px; min-width: 0; font-size: var(--co-font-size-12); color: var(--co-semantic-text-muted); }
   .ai .ai-line .txt { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .ai .ai-line .chips { display: flex; gap: var(--co-spacing-xs); flex: none; }
+  .ai .ai-head-row co-chip { flex: none; }
+  .ai .ai-line .k { flex: none; }
+  .ai .meters { display: flex; flex-wrap: wrap; align-items: center; gap: 2px var(--co-spacing-md); min-width: 0; }
+  .ai .meter { display: inline-flex; align-items: center; gap: var(--co-spacing-sm); white-space: nowrap; }
+  .ai .meter co-progress-bar { width: 44px; --co-progress-bar-fill: var(--co-semantic-text-muted); }
+  .ai .meter .v { font-variant-numeric: tabular-nums; font-weight: var(--co-font-weight-medium); color: var(--co-semantic-text-default); }
   .ai .ai-body { flex: 1; min-height: 0; overflow: auto; padding: var(--co-spacing-lg); display: flex; flex-direction: column; gap: var(--co-spacing-lg); }
+  .ai .jump { position: sticky; bottom: 0; align-self: center; margin-top: calc(-1 * var(--co-spacing-lg)); height: 0; overflow: visible; display: flex; justify-content: center; z-index: 2; }
+  .ai .jump[hidden] { display: none; }
+  .ai .jump co-icon-button { transform: translateY(-44px); background: var(--co-semantic-surface-secondary); box-shadow: var(--co-shadow-lg); border-radius: 999px; }
   .ai .ai-body .list-head { display: flex; align-items: center; justify-content: space-between; gap: var(--co-spacing-sm2); }
   .ai .ai-foot { border-top: 1px solid var(--co-semantic-border-hairline); padding: var(--co-spacing-md) var(--co-spacing-lg); display: flex; flex-direction: column; gap: var(--co-spacing-sm2); }
-  .ai .settings { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--co-spacing-sm2); }
-  .ai .settings co-select { min-width: 0; }
-  .ai .settings-line { display: flex; align-items: center; justify-content: space-between; gap: var(--co-spacing-md); min-width: 0; font-size: var(--co-font-size-12); color: var(--co-semantic-text-muted); }
-  .ai .settings-line .txt { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .ai .settings-line co-switch { flex: none; }
-  .ai .composer { display: flex; align-items: flex-end; gap: var(--co-spacing-sm2); }
+  /* The composer: one box like the Claude Code composer in VS Code (attachments, text and mic, then a toolbar). */
+  .ai .composer { container-type: inline-size; display: flex; flex-direction: column; min-width: 0; border: 1px solid var(--co-semantic-border-field); border-radius: var(--co-border-radius-sm); background: var(--co-semantic-surface-page); transition: border-color .15s; }
+  .ai .composer:focus-within { border-color: var(--co-semantic-border-focus); }
+  .ai .composer.dragging { outline: 2px dashed var(--co-semantic-border-focus); outline-offset: 2px; }
+  .ai .composer .write { display: flex; align-items: flex-start; gap: var(--co-spacing-xs); padding: var(--co-spacing-xs) var(--co-spacing-sm) 0 0; }
   .ai .composer co-textarea { flex: 1; min-width: 0; }
-  .ai .composer .actions { display: flex; flex-direction: column; gap: var(--co-spacing-xs); }
-  .ai .composer.dragging co-textarea { outline: 2px dashed var(--co-semantic-border-focus); outline-offset: 2px; border-radius: var(--co-border-radius-xs); }
+  .ai .composer co-textarea::part(field) { border-color: transparent; box-shadow: none; background: transparent; }
+  .ai .composer .bar { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 2px; padding: 0 var(--co-spacing-sm) var(--co-spacing-sm); min-width: 0; }
+  .ai .composer .bar > * { flex: none; }
+  .ai .composer .bar .grow { flex: 1; min-width: var(--co-spacing-xs); }
+  .ai .composer .bar .cost { padding: 0 var(--co-spacing-sm); font-size: var(--co-font-size-12); color: var(--co-semantic-text-muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
+  @container (max-width: 420px) { .ai .composer .bar .cost-tip { display: none; } }
+  .ai .composer .listening { animation: mic-pulse 1.4s ease-in-out infinite; }
+  @keyframes mic-pulse { 50% { opacity: .6; } }
+  @media (prefers-reduced-motion: reduce) { .ai .composer .listening { animation: none; } }
+  .ai .composer .attach-row { margin: 0; padding: var(--co-spacing-lg) var(--co-spacing-lg) 0 var(--co-spacing-sm); }
+  .ai .composer .attach-row .thumb { width: 48px; height: 48px; }
   .attach-row { display: flex; flex-wrap: wrap; gap: var(--co-spacing-md); margin: var(--co-spacing-xs) 0 var(--co-spacing-sm2); padding: 8px 8px 0 0; }
   .attach-row .thumb { position: relative; width: 64px; height: 64px; }
   .attach-row .thumb .frame { width: 100%; height: 100%; border: 1px solid var(--co-semantic-border-subtle); border-radius: var(--co-border-radius-xs); overflow: hidden; background: var(--co-semantic-surface-control); }
@@ -167,6 +250,23 @@
   .tool.err .n, .tool.err .st { color: var(--co-semantic-text-error); }
   .tool.group .i { font-family: var(--co-font-family-primary); letter-spacing: var(--co-font-letter-spacing-body); }
   .tool-out { margin: 2px 0 var(--co-spacing-xs) 22px; max-height: 220px; }
+  .tool.sub { margin-left: 18px; }
+  .tool .st { display: inline-flex; }
+  .tool.live .st { animation: ai-rot 1.1s linear infinite; animation-delay: var(--d, 0s); }
+  @keyframes ai-rot { to { transform: rotate(360deg); } }
+  .think-out { margin: 2px var(--co-spacing-sm2) var(--co-spacing-xs) 22px; max-height: 260px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; font-size: var(--co-font-size-12); line-height: 1.5; font-style: italic; color: var(--co-semantic-text-muted); }
+  /* A reply as a timeline: what the agent did, in the order it happened. */
+  .tl { position: relative; display: flex; flex-direction: column; gap: var(--co-spacing-md); padding-left: 20px; min-width: 0; }
+  .tl::before { content: ''; position: absolute; left: 4px; top: 10px; bottom: 10px; width: 1px; background: var(--co-semantic-border-subtle); }
+  .tl .step { position: relative; min-width: 0; }
+  .tl .step::before { content: ''; position: absolute; left: -20px; top: 5px; width: 9px; height: 9px; box-sizing: border-box; border-radius: 50%; background: var(--co-semantic-text-muted); box-shadow: 0 0 0 3px var(--co-semantic-surface-secondary); }
+  .tl .step.tools-step::before, .tl .step.think::before { top: 9px; }
+  .tl .step.think::before { background: var(--co-semantic-surface-secondary); border: 1.5px solid var(--co-semantic-text-muted); }
+  .tl .step.ok::before { background: var(--co-semantic-text-success); }
+  .tl .step.err::before { background: var(--co-semantic-text-error); }
+  .tl .step.now::before { background: var(--ai-c2); border: 0; animation: ai-dot 1.4s ease-out infinite; animation-delay: var(--d, 0s); }
+  @keyframes ai-dot { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--ai-c2) 60%, transparent); } 100% { box-shadow: 0 0 0 7px transparent; } }
+  .tl .step .tools { margin-top: 0; }
   .ask { border: 1px solid var(--co-semantic-border-subtle); border-left: 3px solid var(--co-semantic-accent); border-radius: var(--co-border-radius-xs); padding: var(--co-spacing-md); display: flex; flex-direction: column; gap: var(--co-spacing-sm2); margin-top: var(--co-spacing-sm2); }
   .ask .h { font-weight: var(--co-font-weight-medium); font-size: var(--co-font-size-13); display: flex; gap: var(--co-spacing-sm2); align-items: center; }
   .ask pre { margin: 0; max-height: 180px; }
@@ -178,27 +278,73 @@
   .turn-error .t { font-weight: 600; color: var(--co-semantic-text-primary); }
   .turn-error .d { color: var(--co-semantic-text-secondary); overflow-wrap: anywhere; }
   .turn-error .h { color: var(--co-semantic-text-muted); margin-top: 2px; }
-  .ai .status { display: flex; align-items: center; gap: var(--co-spacing-sm2); color: var(--co-semantic-text-muted); font-size: var(--co-font-size-12); margin-top: var(--co-spacing-sm2); }
+  /* The working line sits on the timeline's grid: its star on the axis of the dots, its word where the steps' text starts. */
+  .ai .status { position: relative; display: flex; align-items: center; min-height: 20px; padding-left: 20px; margin-top: var(--co-spacing-md); color: var(--co-semantic-text-muted); font-size: var(--co-font-size-13); line-height: 20px; }
+  .ai .status:first-child { margin-top: var(--co-spacing-sm2); }
+  /* While the agent works: an arc of color that runs around the panel, a breathing spark and a phrase in
+     flowing color. While it waits for the person (a question, a permission): the whole ring blinks. */
+  :root { --ai-c1: var(--co-color-secondary-violeta-100); --ai-c2: var(--co-color-primary-azul); --ai-c3: var(--co-color-secondary-azul-claro-100); --ai-c4: var(--co-color-primary-rosado); --ai-sheen: transparent;
+    --ai-star: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 0C12 7.5 16.5 12 24 12C16.5 12 12 16.5 12 24C12 16.5 7.5 12 0 12C7.5 12 12 7.5 12 0Z'/%3E%3C/svg%3E"); }
+  :root[data-theme="dark"] { --ai-c1: var(--co-color-secondary-violeta-50); --ai-c2: var(--co-color-azul-500); --ai-c3: var(--co-color-secondary-azul-claro-50); --ai-c4: var(--co-color-rosado-500); --ai-sheen: color-mix(in srgb, var(--co-color-base-blanco) 95%, transparent); }
+  @property --ai-angle { syntax: '<angle>'; inherits: false; initial-value: 0deg; }
+  .ai.working::before { content: ''; position: absolute; inset: -1px; border-radius: inherit; padding: 2px; pointer-events: none; z-index: 3;
+    background: conic-gradient(from var(--ai-angle), transparent 0deg, color-mix(in srgb, var(--ai-c1) 25%, transparent) 70deg, var(--ai-c1) 150deg, var(--ai-c2) 210deg, var(--ai-c3) 270deg, var(--ai-c4) 335deg, var(--co-color-base-blanco) 357deg, transparent 360deg);
+    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude;
+    animation: ai-spin 2.6s linear infinite; }
+  .ai.working { animation: ai-glow 5.2s ease-in-out infinite; }
+  .ai.working.waiting::before { background: conic-gradient(from var(--ai-angle), var(--ai-c1), var(--ai-c2), var(--ai-c3), var(--ai-c4), var(--ai-c1));
+    animation: ai-spin 6s linear infinite, ai-blink 1.1s ease-in-out infinite; }
+  .ai.working.waiting { animation: ai-wait-glow 1.1s ease-in-out infinite; }
+  @keyframes ai-spin { to { --ai-angle: 360deg; } }
+  @keyframes ai-blink { 0%, 100% { opacity: 1; } 50% { opacity: .12; } }
+  @keyframes ai-glow {
+    0%, 100% { box-shadow: 0 0 34px -6px color-mix(in srgb, var(--ai-c1) 75%, transparent); }
+    25% { box-shadow: 0 0 34px -6px color-mix(in srgb, var(--ai-c2) 75%, transparent); }
+    50% { box-shadow: 0 0 34px -6px color-mix(in srgb, var(--ai-c3) 75%, transparent); }
+    75% { box-shadow: 0 0 34px -6px color-mix(in srgb, var(--ai-c4) 75%, transparent); }
+  }
+  @keyframes ai-wait-glow {
+    0%, 100% { box-shadow: 0 0 38px -4px color-mix(in srgb, var(--ai-c4) 85%, transparent); }
+    50% { box-shadow: 0 0 12px -10px color-mix(in srgb, var(--ai-c1) 30%, transparent); }
+  }
+  .ai .status .spark { position: absolute; left: -2px; top: 50%; width: 18px; height: 20px; margin-top: -10px; }
+  .ai .status .spark i { position: absolute; display: block; background: conic-gradient(from var(--ai-angle), var(--ai-c1), var(--ai-c2), var(--ai-c3), var(--ai-c4), var(--ai-c1)); }
+  .ai .status .spark .glow { left: 0; top: 4px; width: 13px; height: 13px; border-radius: 50%; filter: blur(5px); animation: ai-spin 3s linear infinite, ai-pulse 2.4s ease-in-out infinite; }
+  .ai .status .spark .big, .ai .status .spark .small { -webkit-mask: var(--ai-star) center / contain no-repeat; mask: var(--ai-star) center / contain no-repeat; }
+  .ai .status .spark .big { left: 0; top: 4px; width: 13px; height: 13px; animation: ai-spin 3s linear infinite, ai-breathe 2.4s ease-in-out infinite; }
+  .ai .status .spark .small { left: 11px; top: 0; width: 6px; height: 6px; animation: ai-spin 3s linear infinite, ai-twinkle 2.4s ease-in-out infinite; }
+  @keyframes ai-breathe { 0% { transform: rotate(0) scale(1); } 50% { transform: rotate(45deg) scale(.62); } 100% { transform: rotate(90deg) scale(1); } }
+  @keyframes ai-twinkle { 0%, 100% { transform: rotate(0) scale(.25); opacity: .25; } 50% { transform: rotate(-45deg) scale(1); opacity: 1; } }
+  @keyframes ai-pulse { 0%, 100% { opacity: .55; transform: scale(1); } 50% { opacity: .25; transform: scale(.7); } }
+  .ai .status .word { display: inline-block; font-weight: var(--co-font-weight-medium, 500);
+    background: linear-gradient(100deg, transparent 42%, var(--ai-sheen) 50%, transparent 58%), linear-gradient(90deg, var(--ai-c1), var(--ai-c2), var(--ai-c3), var(--ai-c4), var(--ai-c1));
+    background-size: 300% 100%, 200% 100%; -webkit-background-clip: text; background-clip: text; color: transparent;
+    animation: ai-flow 3.6s linear infinite; transition: opacity .28s, filter .28s, transform .28s; }
+  .ai .status .word.swap { opacity: 0; filter: blur(4px); transform: translateY(3px); }
+  @keyframes ai-flow { from { background-position: 100% 0, 200% 0; } to { background-position: 0% 0, 0% 0; } }
+  @media (prefers-reduced-motion: reduce) { .ai.working, .ai.working::before, .ai.working.waiting, .ai.working.waiting::before, .ai .status .spark i, .ai .status .word, .tool.live .st, .tl .step.now::before { animation: none; } }
   @media (max-width: 1199px) {
-    .layout.ai-open { grid-template-columns: 300px minmax(0, 1fr); }
-    .ai { position: fixed; top: 57px; right: 0; bottom: 0; height: auto; width: min(480px, 100vw); z-index: 8; border-radius: 0; border-top: 0; border-right: 0; box-shadow: var(--co-shadow-lg); }
+    .layout.ai-open { grid-template-columns: minmax(0, 1fr); }
+    .layout.ai-open > .ai-resize { display: none; }
+    .ai { position: fixed; top: var(--top-h); right: 0; bottom: 0; height: auto; width: min(480px, 100vw); z-index: 8; border-radius: 0; border-top: 0; border-right: 0; box-shadow: var(--co-shadow-lg); }
   }
   @media (max-width: 900px) { .layout.ai-open { grid-template-columns: minmax(0, 1fr); } }
 </style>
 </head>
 <body>
 <header class="topbar">
-  <h1><co-icon name="terminal-window" size="18"></co-icon>Prolibu CLI</h1>
+  <h1><a id="homeLink" href="#" title="Home: the accounts and what this page does"><co-icon name="terminal-window" size="18"></co-icon>Prolibu CLI</a></h1>
+  <div class="switch" id="acctSwitch"></div>
   <div class="path nowrap mono muted" id="accountsDir" title=""></div>
   <co-button id="aiBtn" variant="stroke" size="sm" icon-left="sparkle" label="AI"></co-button>
   <co-button id="addBtn" variant="primary" size="sm" icon-left="plus" label="Add account"></co-button>
 </header>
-<div id="connBanner" class="stale" hidden><co-helper-text id="connText" status="error" message=""></co-helper-text></div>
+<div id="connBanner" class="connbar" role="alert" hidden><co-icon name="wifi-slash" size="16"></co-icon><span id="connText"></span><co-button id="connRetry" variant="stroke" surface="dark" size="xs" icon-left="arrows-clockwise" label="Retry now"></co-button></div>
 <div id="staleBanner" class="stale" hidden><co-helper-text status="warning" message="The server you are running is older than this page: stop npm run ui and start it again."></co-helper-text></div>
 <main class="layout">
-  <aside class="panel sidebar" id="accounts"></aside>
   <section id="detail" class="stack"></section>
   <aside class="panel ai" id="aiPanel" hidden></aside>
+  <div class="ai-resize" id="aiResize" role="separator" aria-orientation="vertical" aria-label="Chat width: drag, or use the arrow keys; double-click or Home resets it" tabindex="0" title="Drag to resize the chat · double-click to reset"></div>
 </main>
 
 <co-modal id="addModal" heading="Add an account" description="A folder under accounts/ for one Prolibu account." size="sm" close-on-escape>
@@ -271,7 +417,26 @@
 
 <script>
 (() => {
-  const token = new URLSearchParams(location.search).get('t') || '';
+  // The page token arrives once in the link the terminal prints (?t=…). It is kept in this browser
+  // (per origin, so no other site can read it) and taken out of the address bar: later visits to the
+  // plain address work, and the link in the history or a screenshot does not carry it.
+  const TOKEN_KEY = 'prolibu-ui.token';
+  const token = (() => {
+    const query = new URLSearchParams(location.search);
+    const fromUrl = query.get('t') || '';
+    let saved = '';
+    try { saved = localStorage.getItem(TOKEN_KEY) || ''; } catch { /* storage blocked: the link is needed every time */ }
+    if (!fromUrl) return saved;
+    try {
+      localStorage.setItem(TOKEN_KEY, fromUrl);
+      if (localStorage.getItem(TOKEN_KEY) === fromUrl) {
+        query.delete('t');
+        const rest = query.toString();
+        history.replaceState(null, '', location.pathname + (rest ? `?${rest}` : '') + location.hash);
+      }
+    } catch { /* storage blocked: the token stays in the address so a refresh still works */ }
+    return fromUrl;
+  })();
   const $ = (id) => document.getElementById(id);
   const esc = (v) => String(v == null ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const enc = encodeURIComponent;
@@ -300,8 +465,7 @@
     const hash = parts.length ? `#${parts.map(encodeURIComponent).join('/')}` : '';
     if ((location.hash || '') === hash) return;
     if (opts.replace) { history.replaceState(null, '', location.pathname + location.search + hash); return; }
-    routing.writing = true;
-    if (hash) location.hash = hash; else history.pushState(null, '', location.pathname + location.search);
+    if (hash) { routing.writing = true; location.hash = hash; } else history.pushState(null, '', location.pathname + location.search);
   }
   async function applyRoute() {
     routing.applying = true;
@@ -328,26 +492,28 @@
   // runs, but it is another run and this tab's link is not valid for it).
   const conn = { state: 'ok', timer: null };
   const CONN_TEXT = {
-    down: 'The local server stopped. Start it again with npm run ui in the terminal: this tab reconnects by itself.',
-    token: 'The server running now does not accept this tab. Use the tab that npm run ui opened, or the link it printed.',
+    down: 'The connection to the local server was lost. Start it again with npm run ui in the terminal: this page reconnects by itself.',
+    token: 'This browser does not have the link of the server running now. Open the link that npm run ui printed in the terminal.',
   };
   function setConn(next) {
     if (conn.state === next) return;
     const was = conn.state; conn.state = next;
     $('connBanner').hidden = next === 'ok';
-    if (next !== 'ok') $('connText').setAttribute('message', CONN_TEXT[next]);
+    document.body.classList.toggle('conn-off', next !== 'ok');
+    if (next !== 'ok') $('connText').textContent = CONN_TEXT[next];
     if (next === 'ok' && was !== 'ok') { toast('Reconnected to the local server'); if (ai.open && ai.topic) { loadTopic().then(renderAi); startPolling(); } }
     if (typeof renderAi === 'function' && ai.open) renderAi();
     scheduleConnCheck();
   }
   function scheduleConnCheck() {
     clearTimeout(conn.timer);
-    conn.timer = setTimeout(checkConn, conn.state === 'ok' ? 15000 : 3000);
+    conn.timer = setTimeout(checkConn, conn.state === 'ok' ? 5000 : 3000);
   }
   async function checkConn() {
     try { const res = await fetch('/api/ai/templates', { headers: { 'x-ui-token': token } }); setConn(res.status === 401 ? 'token' : 'ok'); } catch { setConn('down'); }
     scheduleConnCheck();
   }
+  $('connRetry').addEventListener('click', checkConn);
   const connError = () => new Error(CONN_TEXT[conn.state] || CONN_TEXT.down);
   async function api(path, opts = {}) {
     const headers = { 'x-ui-token': token };
@@ -445,30 +611,305 @@
     return parts.length ? parts.join(' · ') : 'empty';
   }
 
+  const accountFacts = (acc) => `${acc.key === 'set' ? 'key set' : 'no key'} · ${acc.git ? 'git' : 'no git'} · ${countsText(acc)}`;
+  const accountLine = (acc) => `${acc.valid ? (acc.production ? 'PROD' : 'test') : 'not a domain'} · ${accountFacts(acc)}`;
+  // The account switcher in the top bar (and, with no account open, the list to pick one).
   function renderAccounts() {
-    const el = $('accounts');
-    const rows = state.accounts.map((acc) => `
-      <co-list-item data-domain="${esc(acc.domain)}" label="${esc(acc.domain)}" description="${esc(`${acc.key === 'set' ? 'key set' : 'no key'} · ${acc.git ? 'git' : 'no git'} · ${countsText(acc)}`)}" icon="${acc.key === 'set' ? 'buildings' : 'warning-circle'}"${acc.domain === state.selected ? ' selected' : ''}>
-        <span slot="suffix">${envChip(acc)}</span>
-      </co-list-item>`).join('');
-    el.innerHTML = `<div class="head"><span class="overline">Accounts</span><span class="muted small">${state.accounts.length}</span></div>` +
-      (rows || '<co-empty-state icon="buildings" heading="No accounts yet" description="Add the first one with the button above."></co-empty-state>');
-    el.querySelectorAll('co-list-item').forEach((b) => b.addEventListener('coSelect', () => select(b.dataset.domain)));
+    const el = $('acctSwitch');
+    const acc = current();
+    const items = state.accounts.map((a) => `<co-menu-item data-domain="${esc(a.domain)}" icon="${a.key === 'set' ? 'buildings' : 'warning-circle'}" label="${esc(a.domain)}" caption="${esc(accountLine(a))}" leading-check${a.domain === state.selected ? ' selected' : ''}></co-menu-item>`).join('');
+    el.innerHTML = `<co-menu id="acctMenu" placement="bottom-start">
+        <co-button slot="trigger" id="acctBtn" variant="stroke" size="sm" icon-left="${acc ? 'buildings' : 'hand-pointing'}" icon-right="caret-up-down" label="${esc(acc ? acc.domain : 'Choose an account')}" title="Switch account (${state.accounts.length})"></co-button>
+        <co-menu-item data-home icon="house" label="Home" caption="All the accounts and what this page does" leading-check${acc ? '' : ' selected'}></co-menu-item>
+        <co-menu-divider></co-menu-divider>
+        ${items}${items ? '<co-menu-divider></co-menu-divider>' : ''}
+        <co-menu-item data-add icon="plus" label="Add account"></co-menu-item>
+      </co-menu>${acc ? envChip(acc) : ''}`;
+    el.querySelectorAll('co-menu-item[data-domain]').forEach((b) => b.addEventListener('coSelect', () => { if (b.dataset.domain !== state.selected) select(b.dataset.domain); }));
+    el.querySelector('co-menu-item[data-home]').addEventListener('coSelect', goHome);
+    const add = el.querySelector('co-menu-item[data-add]');
+    if (add) add.addEventListener('coSelect', () => $('addBtn').click());
   }
 
   function select(domain) {
     state.selected = domain;
     render();
     writeRoute();
-    if (window.innerWidth <= 900) $('detail').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    window.scrollTo({ top: 0 });
   }
+
+  // Back to the home: no account open, the AI panel closed.
+  function goHome() {
+    if (!state.selected) return;
+    state.selected = null;
+    if (ai.open) setAiOpen(false, { noRoute: true });
+    render();
+    writeRoute();
+    window.scrollTo({ top: 0 });
+  }
+  $('homeLink').addEventListener('click', (e) => { e.preventDefault(); goHome(); });
+
+  // What the page does, for the home.
+  const GUIDE = [
+    ['buildings', 'Add and open accounts', 'Each account is a folder under accounts/. Add one by its domain, clone its git repository or start an empty one, and store its API key.'],
+    ['key', 'Keep the key safe', 'The key stays in the account folder, out of git, and is never shown again. Check which user it acts as, or replace it.'],
+    ['arrows-down-up', 'Pull and push', 'Scripts, sites, custom objects and custom fields are compared with the platform row by row. Pull or push one row or all of them, after a confirmation that says what is overwritten.'],
+    ['list-magnifying-glass', 'See what the account holds', 'Plugins and virtual tours are compared with the platform. Other lists the endpoints, webhooks and forms.'],
+    ['git-branch', 'Work with git', 'Pull the account repository, then commit and push your changes, from the header of the account.'],
+    ['sparkle', 'Ask the AI', 'Chat with Claude about the open account, with the same skills and permission prompts as Claude Code. Conversations are saved by topic in the account folder and travel with git.'],
+  ];
+
+  // ─── Home backdrop ─────────────────────────────────────────────────────────
+  // Dots over rolling hills and ribbons of light along a ridge, in plain WebGL (after the pen
+  // "Ember – live telemetry"). One canvas and one context for the life of the page: the home is
+  // drawn again and again, so the same canvas moves into each new hero.
+  const backdrop = (() => {
+    const canvas = document.createElement('canvas');
+    canvas.className = 'hero-gl';
+    canvas.setAttribute('aria-hidden', 'true');
+    let gl = null;
+    try { gl = canvas.getContext('webgl', { antialias: false, alpha: false }); } catch { /* no WebGL: the hero keeps its glow */ }
+    if (!gl) return { mount() {} };
+    const still = matchMedia('(prefers-reduced-motion: reduce)');
+    const small = innerWidth < 720;
+    const COLS = small ? 150 : 250, ROWS = small ? 100 : 170, N = 260, M = N * 2;
+    const X0 = -46, X1 = 46, Z0 = -72, Z1 = 3;
+    // Height of the hills and depth of the ridge (the shader has the same two functions).
+    const hill = (x, z, t) => Math.sin(x * .28 + t * .35) * 1.1 + Math.sin(z * .32 - t * .28 + x * .12) + Math.sin(x * .5 - z * .2 + t * .5) * .35;
+    const ridge = (x, t) => -10 + Math.sin(x * .16 + t * .22) * 5 + Math.sin(x * .07 - t * .1) * 3;
+    const FIELD = `
+      float H(vec2 p, float t) { return sin(p.x*.28+t*.35)*1.1 + sin(p.y*.32-t*.28+p.x*.12) + sin(p.x*.5-p.y*.2+t*.5)*.35; }
+      float RZ(float x, float t) { return -10. + sin(x*.16+t*.22)*5. + sin(x*.07-t*.1)*3.; }`;
+    const PRECISION = '#ifdef GL_FRAGMENT_PRECISION_HIGH\nprecision highp float;\n#else\nprecision mediump float;\n#endif\n';
+    const program = (vs, fs) => {
+      const p = gl.createProgram();
+      for (const [type, src] of [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, PRECISION + fs]]) {
+        const sh = gl.createShader(type);
+        gl.shaderSource(sh, src);
+        gl.compileShader(sh);
+        gl.attachShader(p, sh);
+      }
+      gl.linkProgram(p);
+      if (!gl.getProgramParameter(p, gl.LINK_STATUS)) return null;
+      const at = {}, un = {};
+      for (let i = 0; i < gl.getProgramParameter(p, gl.ACTIVE_ATTRIBUTES); i++) { const a = gl.getActiveAttrib(p, i).name; at[a] = gl.getAttribLocation(p, a); }
+      for (let i = 0; i < gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS); i++) { const u = gl.getActiveUniform(p, i).name; un[u] = gl.getUniformLocation(p, u); }
+      return { p, at, un };
+    };
+    const dots = program(`
+      attribute vec3 position; attribute float aR;
+      uniform mat4 uView, uProj; uniform float uT, uPx;
+      varying float vBlur, vGlow, vFade, vR, vH;
+      ${FIELD}
+      void main() {
+        vec3 p = position; float h = H(p.xz, uT); p.y = h; vH = h; vR = aR;
+        vec4 mv = uView * vec4(p, 1.); float d = -mv.z;
+        float q = (p.z - RZ(p.x, uT)) * .33; float g = exp(-q * q); vGlow = g;
+        vBlur = 1. - smoothstep(5., 11., d);
+        float s = .055 * (1. + vBlur * 2.6) * (1. + g * .5) * (.8 + aR * .4);
+        gl_PointSize = clamp(s * uPx / d, 1., 70.);
+        vFade = (1. - smoothstep(22., 78., d)) * smoothstep(.5, 4., d);
+        gl_Position = uProj * mv;
+      }`, `
+      uniform float uT; varying float vBlur, vGlow, vFade, vR, vH;
+      void main() {
+        float d = length(gl_PointCoord - .5) * 2.;
+        float soft = mix(.3, 1., vBlur);
+        float a = 1. - smoothstep(1. - soft, 1., d);
+        float core = (1. - vBlur) * (1. - smoothstep(0., .55, d)) * .5;
+        float m = clamp(vGlow * 1.2 + vH * .12 + .22, 0., 1.);
+        vec3 col = mix(vec3(.72, .14, .02), vec3(1., .48, .12), m);
+        col = mix(col, vec3(1., .8, .5), vGlow * vGlow * .45);
+        float tw = .78 + .22 * sin(uT * 2. + vR * 40.);
+        float inten = (.34 + vGlow * 1.15) * tw * vFade;
+        inten *= mix(1., .2 + step(.9, vR) * 1.5, vBlur);
+        gl_FragColor = vec4(col, (a + core) * inten);
+      }`);
+    // Ribbons: strips with a width in screen pixels, along the ridge.
+    const ribbon = program(`
+      attribute vec3 position, aPrev, aNext; attribute float aSide, aU;
+      uniform mat4 uView, uProj; uniform float uW, uAsp, uH; varying float vS, vU;
+      void main() {
+        mat4 m = uProj * uView;
+        vec4 c = m * vec4(position, 1.), p = m * vec4(aPrev, 1.), n = m * vec4(aNext, 1.);
+        vec2 dir = normalize((n.xy / n.w - p.xy / p.w) * vec2(uAsp, 1.) + 1e-6);
+        c.xy += vec2(-dir.y, dir.x) * vec2(1. / uAsp, 1.) * aSide * uW * 2. / uH * c.w;
+        gl_Position = c; vS = aSide; vU = aU;
+      }`, `
+      uniform float uI, uPow, uT; uniform vec3 uCol; varying float vS, vU;
+      void main() {
+        float prof = pow(1. - abs(vS), uPow);
+        float ends = smoothstep(0., .2, vU) * (1. - smoothstep(.78, 1., vU));
+        float pulse = .8 + .2 * sin(vU * 16. - uT * 1.4);
+        gl_FragColor = vec4(uCol, prof * ends * pulse * uI);
+      }`);
+    if (!dots || !ribbon) return { mount() {} };
+
+    const buffer = (data, usage = gl.STATIC_DRAW, target = gl.ARRAY_BUFFER) => { const b = gl.createBuffer(); gl.bindBuffer(target, b); gl.bufferData(target, data, usage); return b; };
+    const n = COLS * ROWS, pos = new Float32Array(n * 3), rnd = new Float32Array(n);
+    for (let j = 0, k = 0; j < ROWS; j++) for (let i = 0; i < COLS; i++, k++) {
+      pos[k * 3] = X0 + (X1 - X0) * i / (COLS - 1) + (Math.random() - .5) * .05;
+      pos[k * 3 + 2] = Z0 + (Z1 - Z0) * j / (ROWS - 1);
+      rnd[k] = Math.random();
+    }
+    const dotPos = buffer(pos), dotRnd = buffer(rnd);
+    const side = new Float32Array(M), along = new Float32Array(M), idx = [];
+    for (let i = 0; i < N; i++) {
+      side[i * 2] = -1; side[i * 2 + 1] = 1; along[i * 2] = along[i * 2 + 1] = i / (N - 1);
+      if (i < N - 1) { const a = i * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
+    }
+    const sideBuf = buffer(side), alongBuf = buffer(along), idxBuf = buffer(new Uint16Array(idx), gl.STATIC_DRAW, gl.ELEMENT_ARRAY_BUFFER);
+    const PARTS = ['position', 'aPrev', 'aNext'];
+    const strip = () => Object.fromEntries(PARTS.map((k) => [k, { data: new Float32Array(M * 3), buf: buffer(new Float32Array(M * 3), gl.DYNAMIC_DRAW) }]));
+    const line = new Float32Array(N * 3);
+    function fill(st, t, zo, yo, amp) {
+      for (let i = 0; i < N; i++) {
+        const x = -40 + 80 * i / (N - 1), z = ridge(x, t) + zo + Math.sin(x * .4 + t) * amp;
+        line[i * 3] = x; line[i * 3 + 1] = hill(x, z, t) + yo + Math.sin(x * .25 - t * .8) * amp * .6; line[i * 3 + 2] = z;
+      }
+      const P = st.position.data, A = st.aPrev.data, B = st.aNext.data;
+      for (let i = 0; i < N; i++) {
+        const p = Math.max(i - 1, 0), q = Math.min(i + 1, N - 1);
+        for (let e = 0; e < 2; e++) {
+          const o = (i * 2 + e) * 3;
+          for (let c = 0; c < 3; c++) { P[o + c] = line[i * 3 + c]; A[o + c] = line[p * 3 + c]; B[o + c] = line[q * 3 + c]; }
+        }
+      }
+      for (const k of PARTS) { gl.bindBuffer(gl.ARRAY_BUFFER, st[k].buf); gl.bufferSubData(gl.ARRAY_BUFFER, 0, st[k].data); }
+    }
+    const main = strip(), wisp = strip();
+    // [strip, width in px, falloff, intensity, color]
+    const RIBBONS = [[wisp, 46, 2.4, .22, [1, .29, .04]], [main, 34, 2.4, .5, [1, .35, .06]], [main, 9, 1.8, .9, [1, .64, .29]], [main, 2.2, 1.2, 1, [1, .89, .72]]];
+
+    const perspective = (fov, aspect, near, far) => {
+      const f = 1 / Math.tan(fov * Math.PI / 360), nf = 1 / (near - far);
+      return new Float32Array([f / aspect, 0, 0, 0, 0, f, 0, 0, 0, 0, (far + near) * nf, -1, 0, 0, 2 * far * near * nf, 0]);
+    };
+    // View matrix of a camera at e looking at c, with y up.
+    const lookAt = (ex, ey, ez, cx, cy, cz) => {
+      let zx = ex - cx, zy = ey - cy, zz = ez - cz, l = Math.hypot(zx, zy, zz);
+      zx /= l; zy /= l; zz /= l;
+      let xx = zz, xz = -zx; l = Math.hypot(xx, xz); xx /= l; xz /= l;
+      const yx = zy * xz, yy = zz * xx - zx * xz, yz = -zy * xx;
+      return new Float32Array([xx, yx, zx, 0, 0, yy, zy, 0, xz, yz, zz, 0, -(xx * ex + xz * ez), -(yx * ex + yy * ey + yz * ez), -(zx * ex + zy * ey + zz * ez), 1]);
+    };
+
+    // The backdrop is light added over the hero's own color, which follows the theme.
+    const paint = () => {
+      const m = /^rgba?\((\d+), (\d+), (\d+)/.exec(getComputedStyle(canvas).backgroundColor);
+      if (m) gl.clearColor(m[1] / 255, m[2] / 255, m[3] / 255, 1);
+    };
+    gl.clearColor(0, 0, 0, 1);
+    gl.disable(gl.DEPTH_TEST);
+    gl.enable(gl.BLEND);
+    gl.blendFunc(gl.SRC_ALPHA, gl.ONE);
+
+    const dpr = Math.min(devicePixelRatio || 1, 2);
+    let aspect = 1, fov = 50, px = 900, wide = 1, lift = 0, shift = 0;
+    function size() {
+      const w = canvas.clientWidth, h = canvas.clientHeight;
+      if (!w || !h) return false;
+      const bw = Math.round(w * dpr), bh = Math.round(h * dpr);
+      if (canvas.width !== bw || canvas.height !== bh) { canvas.width = bw; canvas.height = bh; }
+      aspect = w / h;
+      fov = aspect < .9 ? 62 : aspect > 2 ? 40 : 50;
+      px = bh / (2 * Math.tan(fov * Math.PI / 360));
+      wide = (Math.min(1, w / 1100) * .5 + .5) * dpr;
+      // The words sit on the left of a wide hero and on top of a narrow one: the scene moves out of their way.
+      lift = w < 700 ? 5 : 0;
+      shift = w < 700 ? 0 : .3;
+      return true;
+    }
+    const attrib = (loc, buf, count) => { gl.bindBuffer(gl.ARRAY_BUFFER, buf); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, count, gl.FLOAT, false, 0, 0); };
+    const noAttribs = () => { for (let i = 0; i < 8; i++) gl.disableVertexAttribArray(i); };
+    let T = 6, tx = 0, ty = 0, cx = 0, cy = 0;
+    function draw() {
+      if (!size()) return false;
+      cx += (tx - cx) * .04; cy += (ty - cy) * .04;
+      const view = lookAt(cx * 3.2, 3.4 - cy * .9, 9, cx * 1.5, 1.2 + lift, -12), proj = perspective(fov, aspect, .1, 200);
+      proj[8] = -shift;
+      gl.viewport(0, 0, canvas.width, canvas.height);
+      gl.clear(gl.COLOR_BUFFER_BIT);
+      noAttribs();
+      gl.useProgram(dots.p);
+      attrib(dots.at.position, dotPos, 3);
+      attrib(dots.at.aR, dotRnd, 1);
+      gl.uniformMatrix4fv(dots.un.uView, false, view);
+      gl.uniformMatrix4fv(dots.un.uProj, false, proj);
+      gl.uniform1f(dots.un.uT, T);
+      gl.uniform1f(dots.un.uPx, px);
+      gl.drawArrays(gl.POINTS, 0, n);
+      fill(main, T, 0, .12, 0);
+      fill(wisp, T * .9 + 3, -3, 1.7, .9);
+      noAttribs();
+      gl.useProgram(ribbon.p);
+      attrib(ribbon.at.aSide, sideBuf, 1);
+      attrib(ribbon.at.aU, alongBuf, 1);
+      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, idxBuf);
+      gl.uniformMatrix4fv(ribbon.un.uView, false, view);
+      gl.uniformMatrix4fv(ribbon.un.uProj, false, proj);
+      gl.uniform1f(ribbon.un.uAsp, aspect);
+      gl.uniform1f(ribbon.un.uH, canvas.height);
+      gl.uniform1f(ribbon.un.uT, T);
+      for (const [st, w, pw, I, col] of RIBBONS) {
+        for (const k of PARTS) attrib(ribbon.at[k], st[k].buf, 3);
+        gl.uniform1f(ribbon.un.uW, w * wide);
+        gl.uniform1f(ribbon.un.uPow, pw);
+        gl.uniform1f(ribbon.un.uI, I);
+        gl.uniform3fv(ribbon.un.uCol, col);
+        gl.drawElements(gl.TRIANGLES, idx.length, gl.UNSIGNED_SHORT, 0);
+      }
+      return true;
+    }
+
+    // It moves only while the hero is on screen and the tab is visible; with reduced motion it is a still.
+    let raf = 0, last = 0, seen = true, lost = false;
+    function frame(now) {
+      raf = 0;
+      if (lost || !seen || document.hidden || !canvas.isConnected) return;
+      T += Math.min(Math.max(now - last, 0) / 1000, .05);
+      last = now;
+      if (draw()) canvas.classList.add('on');
+      if (!still.matches) raf = requestAnimationFrame(frame);
+    }
+    const start = () => { if (!raf) { last = performance.now(); raf = requestAnimationFrame(frame); } };
+    new ResizeObserver(start).observe(canvas);
+    new IntersectionObserver(([e]) => { seen = e.isIntersecting; if (seen) start(); }).observe(canvas);
+    document.addEventListener('visibilitychange', start);
+    canvas.addEventListener('webglcontextlost', () => { lost = true; canvas.classList.remove('on'); });
+    addEventListener('pointermove', (e) => { tx = e.clientX / innerWidth - .5; ty = e.clientY / innerHeight - .5; }, { passive: true });
+    matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { if (canvas.isConnected) { paint(); start(); } });
+    return { mount(hero) { if (hero) { hero.prepend(canvas); paint(); start(); } } };
+  })();
 
   // ─── Account detail ────────────────────────────────────────────────────────
   function renderDetail() {
     const el = $('detail');
     const acc = current();
     if (!acc) {
-      el.innerHTML = '<div class="panel empty"><co-empty-state icon="hand-pointing" heading="Pick an account" description="Select one on the left, or add a new one."></co-empty-state></div>';
+      const n = state.accounts.length;
+      const rows = state.accounts.map((a) => `<co-list-item data-domain="${esc(a.domain)}" label="${esc(a.domain)}" description="${esc(accountFacts(a))}" icon="${a.key === 'set' ? 'buildings' : 'warning-circle'}"><span slot="suffix">${envChip(a)}</span></co-list-item>`).join('');
+      el.innerHTML = `<div class="home-wrap"><div class="home">
+          <div class="panel hero">
+            <div class="hero-copy">
+              <div class="hero-kicker"><co-icon name="terminal-window" size="14"></co-icon>Running on ${esc(location.host)}</div>
+              <h2 class="hero-title">Welcome to Prolibu CLI UI</h2>
+              <p class="hero-sub">Every Prolibu account you work on, in one place. See what each one holds, pull and push it against the platform, and let Claude build the rest.</p>
+            </div>
+          </div>
+          <div class="panel home-accounts">
+            <div class="section home-head"><span class="overline">Accounts</span><span class="muted small">${n ? `${n} folder${n === 1 ? '' : 's'} under accounts/` : ''}</span></div>
+            ${rows ? `<div class="home-list">${rows}</div>` : '<co-empty-state icon="buildings" heading="No accounts yet" description="Add the first one with the button in the top bar."></co-empty-state>'}
+          </div>
+          <div class="panel home-guide">
+            <div class="section stack">
+              <div><h3 class="home-h">What you can do here</h3><div class="muted">Everything works on the account folders of this computer. ${n ? 'Pick an account from the list to open it.' : 'Add the first account with the button in the top bar.'}</div></div>
+              <div class="guide">${GUIDE.map(([icon, title, text]) => `<div class="g"><co-icon name="${icon}" size="20"></co-icon><div><div class="t">${esc(title)}</div><div class="d muted small">${esc(text)}</div></div></div>`).join('')}</div>
+            </div>
+          </div>
+        </div></div>`;
+      backdrop.mount(el.querySelector('.hero'));
+      el.querySelectorAll('co-list-item[data-domain]').forEach((b) => b.addEventListener('coSelect', () => select(b.dataset.domain)));
       return;
     }
     const me = state.me[acc.domain];
@@ -879,20 +1320,19 @@
 
 
   // ─── AI panel ──────────────────────────────────────────────────────────────
-  const ai = { open: false, domain: null, topics: [], topic: null, data: null, live: null, seq: 0, polling: null, pollAbort: null, draft: '', busy: false, openTools: {} };
-  const MODES = [{ value: 'auto', label: 'Auto', help: 'Claude decides; asks only when unsure.' }, { value: 'acceptEdits', label: 'Accept edits', help: 'Edits files freely; asks before commands.' }, { value: 'default', label: 'Ask every tool', help: 'Asks before every tool that changes something.' }, { value: 'plan', label: 'Plan only', help: 'Reads and plans; changes nothing.' }, { value: 'bypassPermissions', label: 'Never ask', help: 'Runs everything without asking, including on the platform.' }];
-  const MODE_OPTIONS = JSON.stringify(MODES.map(({ value, label }) => ({ value, label })));
+  const ai = { open: false, domain: null, topics: [], topic: null, data: null, live: null, seq: 0, polling: null, pollAbort: null, draft: '', busy: false, openTools: {}, limits: null, limitsAt: 0 };
+  const MODES = [{ value: 'auto', icon: 'lightning', label: 'Auto', help: 'Claude decides; asks only when unsure.' }, { value: 'acceptEdits', icon: 'pencil-simple', label: 'Accept edits', help: 'Edits files freely; asks before commands.' }, { value: 'default', icon: 'hand-palm', label: 'Ask every tool', help: 'Asks before every tool that changes something.' }, { value: 'plan', icon: 'list-checks', label: 'Plan only', help: 'Reads and plans; changes nothing.' }, { value: 'bypassPermissions', icon: 'fast-forward', label: 'Never ask', help: 'Runs everything without asking, including on the platform.' }];
   const defaultMode = (acc) => (acc.production ? 'default' : 'auto');
   const STATIC_MODELS = [{ value: 'default', label: 'Default' }, { value: 'claude-fable-5-1', label: 'Fable 5.1' }, { value: 'claude-opus-5-5', label: 'Opus 5.5' }, { value: 'claude-sonnet-5-5', label: 'Sonnet 5.5' }, { value: 'claude-haiku-5-5', label: 'Haiku 5.5' }];
-  const EFFORT_OPTIONS = JSON.stringify([{ value: 'default', label: 'Default' }, { value: 'low', label: 'Low' }, { value: 'medium', label: 'Medium' }, { value: 'high', label: 'High' }, { value: 'xhigh', label: 'Very high' }, { value: 'max', label: 'Max' }]);
+  const EFFORTS = [{ value: 'default', label: 'Default' }, { value: 'low', label: 'Low' }, { value: 'medium', label: 'Medium' }, { value: 'high', label: 'High' }, { value: 'xhigh', label: 'Very high' }, { value: 'max', label: 'Max' }];
   // "claude-opus-5-5" → "Opus 5.5"; aliases keep their name.
   const shortModel = (id) => { if (!id) return ''; const m = /^claude-(opus|sonnet|haiku|fable)-(\d+)(?:-(\d+))?/.exec(id); if (m) return `${m[1][0].toUpperCase()}${m[1].slice(1)} ${m[2]}${m[3] ? `.${m[3]}` : ''}`; return id.length <= 12 ? id[0].toUpperCase() + id.slice(1) : id; };
-  const modelOptions = () => {
+  const modelList = () => {
     const cat = ai.account && ai.account.models && ai.account.models.length ? ai.account.models.map((m) => ({ value: m.value, label: m.value === 'default' ? `Default · ${shortModel(m.resolvedModel) || 'Claude'}` : (/^claude-/.test(m.value) ? shortModel(m.value) : `${shortModel(m.value)}${m.resolvedModel && m.resolvedModel !== m.value ? ` · ${shortModel(m.resolvedModel)}` : ''}`) })) : STATIC_MODELS.slice(1);
     const all = cat.some((m) => m.value === 'default') ? cat : [{ value: 'default', label: 'Default' }].concat(cat);
     // The topic's saved model stays visible even when the catalog does not list it (server down, older catalog).
     if (ai.model && !all.some((m) => m.value === ai.model)) all.push({ value: ai.model, label: shortModel(ai.model) || ai.model });
-    return JSON.stringify(all);
+    return all;
   };
   // Why a turn failed, in words; the kind comes from the runtime (Claude's own error kinds).
   const ERRORS = {
@@ -912,8 +1352,19 @@
   const fmtTime = (ms) => { if (!ms) return ''; const d = new Date(ms < 1e12 ? ms * 1000 : ms); return d.toLocaleString(undefined, { weekday: 'short', hour: '2-digit', minute: '2-digit' }); };
   const LIMIT_LABEL = { five_hour: '5-hour window', seven_day: '7-day window', seven_day_opus: '7-day Opus', seven_day_sonnet: '7-day Sonnet', seven_day_overage_included: '7-day incl. extra', overage: 'Extra usage' };
   async function loadAccount() { try { ai.account = await api('/api/ai/account'); } catch { ai.account = null; } }
+  // The plan's usage windows, redrawn in place. A failed read keeps the last one on screen.
+  async function loadLimits() {
+    ai.limitsAt = Date.now();
+    try { ai.limits = await api('/api/ai/limits'); } catch { return; }
+    const el = $('aiLimits');
+    if (el) el.outerHTML = identityLine();
+  }
+  // Close to real time: every 20 s while a reply is running, every 90 s while the panel is open.
+  setInterval(() => {
+    if (!ai.open || document.hidden || conn.state !== 'ok' || (ai.account && !ai.account.loggedIn)) return;
+    if (Date.now() - ai.limitsAt >= (ai.live && ai.live.running ? 20000 : 90000)) loadLimits();
+  }, 5000);
   async function loadUsage(domain) { try { ai.usage = await api(`/api/accounts/${enc(domain)}/ai/usage`); } catch { ai.usage = null; } }
-  const initials = (who) => String(who || '?').replace(/@.*/, '').split(/[.\s_-]+/).map((p) => p[0] || '').join('').slice(0, 2).toUpperCase() || '?';
   function renderMd(text) {
     const src = String(text || '');
     try {
@@ -950,12 +1401,60 @@
   }
   const toolLine = (t) => toolView(t).text;
 
+  // ─── Chat width: drag the handle left of the chat; remembered in this browser ──
+  const WIDTH_KEY = 'prolibu-ui.aiWidth';
+  const MIN_CHAT = 360;
+  const MIN_DETAIL = 480;
+  function clampChat(px) {
+    const layout = document.querySelector('.layout');
+    const max = Math.max(MIN_CHAT, layout.clientWidth - MIN_DETAIL - 80);
+    return Math.round(Math.min(Math.max(px, MIN_CHAT), max));
+  }
+  function setChatWidth(px, save) {
+    const layout = document.querySelector('.layout');
+    if (px === null) { layout.style.removeProperty('--ai-w'); try { localStorage.removeItem(WIDTH_KEY); } catch { /* per visit */ } return; }
+    const w = clampChat(px);
+    layout.style.setProperty('--ai-w', `${w}px`);
+    $('aiResize').setAttribute('aria-valuenow', String(w));
+    if (save) { try { localStorage.setItem(WIDTH_KEY, String(w)); } catch { /* per visit */ } }
+  }
+  function initChatResize() {
+    const handle = $('aiResize');
+    const layout = document.querySelector('.layout');
+    let saved = null;
+    try { saved = Number(localStorage.getItem(WIDTH_KEY)) || null; } catch { /* none */ }
+    if (saved) setChatWidth(saved, false);
+    const current = () => $('aiPanel').getBoundingClientRect().width;
+    handle.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      handle.setPointerCapture(e.pointerId);
+      handle.classList.add('dragging'); document.body.classList.add('resizing');
+      const startX = e.clientX; const startW = current();
+      const move = (ev) => setChatWidth(startW + (startX - ev.clientX), false);
+      const up = () => {
+        handle.removeEventListener('pointermove', move); handle.removeEventListener('pointerup', up); handle.removeEventListener('pointercancel', up);
+        handle.classList.remove('dragging'); document.body.classList.remove('resizing');
+        setChatWidth(current(), true);
+      };
+      handle.addEventListener('pointermove', move); handle.addEventListener('pointerup', up); handle.addEventListener('pointercancel', up);
+    });
+    handle.addEventListener('dblclick', () => setChatWidth(null));
+    handle.addEventListener('keydown', (e) => {
+      const step = e.shiftKey ? 80 : 24;
+      if (e.key === 'ArrowLeft') { e.preventDefault(); setChatWidth(current() + step, true); }
+      else if (e.key === 'ArrowRight') { e.preventDefault(); setChatWidth(current() - step, true); }
+      else if (e.key === 'Home') { e.preventDefault(); setChatWidth(null); }
+    });
+    // A saved width larger than a smaller window is brought back inside it.
+    window.addEventListener('resize', () => { if (ai.open && layout.style.getPropertyValue('--ai-w')) setChatWidth(current(), false); });
+  }
+
   function setAiOpen(open, opts = {}) {
     ai.open = open;
     $('aiPanel').hidden = !open;
     document.querySelector('.layout').classList.toggle('ai-open', open);
     $('aiBtn').setAttribute('variant', open ? 'soft' : 'stroke');
-    if (open) { renderAi(); loadAccount().then(renderAi); if (ai.domain) loadUsage(ai.domain).then(renderAi); } else stopPolling();
+    if (open) { renderAi(); loadAccount().then(renderAi); loadLimits(); if (ai.domain) loadUsage(ai.domain).then(renderAi); } else stopPolling();
     if (!opts.noRoute) writeRoute();
   }
   $('aiBtn').addEventListener('click', () => setAiOpen(!ai.open));
@@ -974,7 +1473,6 @@
     ai.live = null;
     ai.seq = 0;
     ai.mode = null;
-    ai.scope = true;
     ai.model = null;
     ai.effort = null;
     ai.attach.forEach((x) => URL.revokeObjectURL(x.url)); ai.attach = [];
@@ -991,16 +1489,14 @@
       ai.missing = false;
       if (ai.live && !ai.live.running) ai.live = null; // the finished turn is now in ai.data
       ai.mode = ai.data.permissionMode || ai.mode;
-      if (typeof ai.data.scopeEdits === 'boolean') ai.scope = ai.data.scopeEdits;
       ai.model = ai.data.model || null;
       ai.effort = ai.data.effort || null;
       if (ai.data.live && ai.data.live.active) {
         ai.mode = ai.data.live.permissionMode;
-        ai.scope = ai.data.live.scopeEdits;
         if (ai.data.live.model !== undefined) ai.model = ai.data.live.model || null;
         if (ai.data.live.effort !== undefined) ai.effort = ai.data.live.effort || null;
         ai.init = ai.data.live.init || ai.init;
-        if (ai.data.live.running && !ai.live) ai.live = { text: '', tools: [], requests: [], running: true };
+        if (ai.data.live.running && !ai.live) ai.live = { text: '', tools: [], steps: [], requests: [], running: true };
       }
     } catch (err) {
       toast(err.message, 'error');
@@ -1023,7 +1519,15 @@
           setConn('ok');
           const r = await res.json();
           if (!res.ok) throw new Error(r.error || res.statusText);
-          if (r.events.length) { for (const e of r.events) applyEvent(e); ai.seq = r.next; renderAi(); }
+          if (r.events.length) {
+            for (const e of r.events) applyEvent(e);
+            ai.seq = r.next;
+            // The agent is now waiting for the person: say so once per request still open.
+            const fresh = ((ai.live && ai.live.requests) || []).filter((x) => x.fresh);
+            if (fresh.some((x) => !x.answered)) chime('ask');
+            fresh.forEach((x) => { x.fresh = false; });
+            renderAi();
+          }
           if (!r.active && !(ai.live && ai.live.running)) await new Promise((rs) => setTimeout(rs, 1500));
         } catch (err) {
           if (ctrl.signal.aborted) return;
@@ -1035,22 +1539,26 @@
   function stopPolling() { if (ai.pollAbort) ai.pollAbort.abort(); ai.pollAbort = null; }
 
   function applyEvent(e) {
-    if (e.type === 'turn.start') ai.live = { user: { text: e.text, who: e.who, at: e.at, srcs: (e.attachments || []).map((a) => attUrl(a.file)) }, text: '', tools: [], requests: [], running: true };
+    if (e.type === 'turn.start') ai.live = { user: { text: e.text, who: e.who, at: e.at, srcs: (e.attachments || []).map((a) => attUrl(a.file)) }, text: '', tools: [], steps: [], requests: [], running: true };
     const L = ai.live;
     if (e.type === 'session.init') ai.init = e;
-    else if (e.type === 'assistant.delta' && L) L.text += e.text;
-    else if (e.type === 'tool.use' && L) L.tools.push({ id: e.id, name: e.name, input: e.input });
+    else if (e.type === 'assistant.delta' && L) { L.text += e.text; const last = L.steps[L.steps.length - 1]; if (last && last.k === 'text') last.text += e.text; else L.steps.push({ k: 'text', text: e.text }); }
+    else if (e.type === 'assistant.thinking' && L) { const last = L.steps[L.steps.length - 1]; if (last && last.k === 'think') last.text += e.text; else L.steps.push({ k: 'think', text: e.text }); }
+    else if (e.type === 'tool.use' && L) { const tool = { id: e.id, name: e.name, input: e.input, sub: Boolean(e.parent) }; L.tools.push(tool); L.steps.push({ k: 'tool', tool }); }
     else if (e.type === 'tool.result' && L) { const t = L.tools.find((x) => x.id === e.id); if (t) { t.result = e.text; t.isError = e.isError; } }
     else if (e.type === 'agent.error' && L) L.error = { kind: e.kind, message: e.message };
-    else if ((e.type === 'permission.request' || e.type === 'question.request') && L) L.requests.push({ id: e.id, kind: e.type === 'question.request' ? 'question' : 'permission', tool: e.tool, input: e.input, reason: e.reason, answered: false });
+    else if ((e.type === 'permission.request' || e.type === 'question.request') && L) L.requests.push({ id: e.id, kind: e.type === 'question.request' ? 'question' : 'permission', tool: e.tool, input: e.input, reason: e.reason, answered: false, fresh: true });
     else if (e.type === 'request.answered' && L) { const r = L.requests.find((x) => x.id === e.id); if (r) r.answered = e.behavior; }
-    else if (e.type === 'rate_limit') { ai.rateLimit = e.info; loadAccount().then(renderAi); }
+    else if (e.type === 'rate_limit') { ai.rateLimit = e.info; loadAccount().then(renderAi); loadLimits(); }
     else if (e.type === 'models' || e.type === 'account') loadAccount().then(renderAi);
     else if (e.type === 'turn.done' || e.type === 'error') {
       const failed = e.type === 'error' || e.error || (L && L.error);
+      if (L) chime(failed ? 'error' : 'done');
       if (failed && !ai.open) { const info = errorInfo((L && L.error && L.error.kind) || e.kind || (e.type === 'error' ? 'session' : 'error')); toast(info.title, 'error', String((L && L.error && L.error.message) || e.message || e.error || '').slice(0, 200)); }
       if (ai.live) ai.live.running = false;
       loadTopic().then(() => { loadTopics(ai.domain).then(renderAi); loadAccount().then(renderAi); loadUsage(ai.domain).then(renderAi); if (current()) refreshAccount(current().domain); });
+      // Now, and once more when the plan has counted the reply that just ended.
+      loadLimits(); setTimeout(loadLimits, 12000);
     } else if (e.type === 'session.closed') { if (ai.live) ai.live.running = false; }
   }
 
@@ -1112,7 +1620,137 @@
   const attachRowHtml = () => (ai.attach.length ? `<div class="attach-row">${ai.attach.map((a) => `<div class="thumb ${a.status}" title="${esc(a.status === 'failed' ? a.error || 'Failed' : a.status === 'uploading' ? 'Uploading…' : 'Attached')}"><div class="frame"><img src="${a.url}" alt=""></div>${a.status === 'uploading' ? '<co-progress-bar indeterminate thickness="2"></co-progress-bar>' : ''}<co-icon-button data-remove="${a.id}" icon="x" label="Remove the image" variant="filled" size="xs"></co-icon-button></div>`).join('')}</div>` : '');
   const imagesHtml = (srcs) => (srcs.length ? `<div class="msg-images">${srcs.map((src) => `<a href="${esc(src)}" target="_blank" rel="noopener"><img src="${esc(src)}" alt="Attached image" loading="lazy"></a>`).join('')}</div>` : '');
 
+  // ─── Sounds: the agent finished, or it stopped to ask something (on by default; "off" is remembered in this browser) ──
+  const SOUND_KEY = 'prolibu-ui.aiSound';
+  const soundOn = () => { try { return localStorage.getItem(SOUND_KEY) !== 'off'; } catch { return true; } };
+  function setSound(on) { try { if (on) localStorage.removeItem(SOUND_KEY); else localStorage.setItem(SOUND_KEY, 'off'); } catch { /* storage blocked: the toggle lasts this visit */ ai.soundOff = !on; } }
+  const soundEnabled = () => !ai.soundOff && soundOn();
+  // Browsers let a page play sound only after a click or key press: the context is opened on send.
+  function audio() {
+    try {
+      if (!ai.audioCtx) { const Ctx = window.AudioContext || window.webkitAudioContext; if (!Ctx) return null; ai.audioCtx = new Ctx(); }
+      if (ai.audioCtx.state === 'suspended') ai.audioCtx.resume().catch(() => {});
+      return ai.audioCtx;
+    } catch { return null; }
+  }
+  function chime(kind = 'done') {
+    if (!soundEnabled()) return;
+    const ctx = audio();
+    if (!ctx) return;
+    const t = ctx.currentTime + 0.02;
+    // Done: two rising notes. Error: one lower note. Ask: two short knocks and a higher one, like a question.
+    const notes = kind === 'error' ? [[392, 0, 0.32]] : kind === 'ask' ? [[783.99, 0, 0.11], [783.99, 0.14, 0.11], [1046.5, 0.28, 0.34]] : [[659.25, 0, 0.16], [987.77, 0.12, 0.3]];
+    for (const [freq, start, dur] of notes) {
+      const osc = ctx.createOscillator(); const gain = ctx.createGain();
+      osc.type = kind === 'ask' ? 'triangle' : 'sine'; osc.frequency.value = freq;
+      gain.gain.setValueAtTime(0.0001, t + start);
+      gain.gain.exponentialRampToValueAtTime(0.16, t + start + 0.015);
+      gain.gain.exponentialRampToValueAtTime(0.0001, t + start + dur);
+      osc.connect(gain).connect(ctx.destination);
+      osc.start(t + start); osc.stop(t + start + dur + 0.03);
+    }
+  }
+
+  // ─── Dictation: the browser's speech recognition writes into the draft ──
+  // Chrome and Safari have it; Chrome sends the audio to its own speech service, so it needs the internet.
+  const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+  const MIC_LANG_KEY = 'prolibu-ui.micLang';
+  const MIC_LANGS = [{ value: '', label: `Browser language (${navigator.language || 'en-US'})` }, { value: 'es-CO', label: 'Español' }, { value: 'en-US', label: 'English' }, { value: 'pt-BR', label: 'Português' }];
+  const MIC_ERRORS = {
+    'not-allowed': ['The microphone is blocked', 'Allow the microphone for this page in the site settings of the browser.'],
+    'service-not-allowed': ['The browser does not allow dictation here', 'Check the microphone and speech settings of the browser.'],
+    'audio-capture': ['No microphone was found', 'Connect one and try again.'],
+    network: ['Dictation needs the internet', 'The browser turns the audio into text with its own speech service.'],
+    'language-not-supported': ['The browser cannot dictate in this language', 'Pick another dictation language in the + menu.'],
+  };
+  const mic = { rec: null, on: false, topic: null, domain: null, base: '', from: 0, seen: 0, error: null };
+  const micLang = () => { try { const v = localStorage.getItem(MIC_LANG_KEY) || ''; return MIC_LANGS.some((l) => l.value === v) ? v : ''; } catch { return mic.lang || ''; } };
+  function setMicLang(v) { mic.lang = v; try { if (v) localStorage.setItem(MIC_LANG_KEY, v); else localStorage.removeItem(MIC_LANG_KEY); } catch { /* storage blocked: the choice lasts this visit */ } }
+  const draftArea = () => { const el = $('aiDraft'); return el && el.shadowRoot ? el.shadowRoot.querySelector('textarea') : null; };
+  // The message box grows with its text, up to about eight lines.
+  const DRAFT_MAX_PX = 184;
+  const DRAFT_HINT = 'Message… Enter to send';
+  function fitDraft() {
+    const ta = draftArea();
+    if (!ta) return;
+    ta.style.height = 'auto';
+    ta.style.height = `${Math.min(ta.scrollHeight, DRAFT_MAX_PX)}px`;
+    ta.style.overflowY = ta.scrollHeight > DRAFT_MAX_PX ? 'auto' : 'hidden';
+  }
+  // Send is off while there is nothing to send (no text and no uploaded image).
+  function paintSend() {
+    const b = $('aiSend');
+    if (b) b.disabled = b.hasAttribute('data-off') || (!(ai.draft || '').trim() && !ai.attach.some((a) => a.status === 'ready'));
+  }
+  function setDraftText(text) {
+    ai.draft = text;
+    paintSend();
+    const el = $('aiDraft');
+    if (!el) return;
+    el.value = text;
+    const ta = draftArea();
+    if (ta) { ta.value = text; fitDraft(); ta.scrollTop = ta.scrollHeight; }
+  }
+  function paintMic() {
+    const b = $('aiMic');
+    if (!b) return;
+    const lang = (MIC_LANGS.find((l) => l.value === micLang()) || MIC_LANGS[0]).label;
+    b.selected = mic.on;
+    b.setAttribute('label', mic.on ? 'Stop dictating' : 'Dictate');
+    b.classList.toggle('listening', mic.on);
+    if ($('aiDraft')) $('aiDraft').setAttribute('placeholder', mic.on ? 'Listening…' : DRAFT_HINT);
+    if ($('aiMicTip')) $('aiMicTip').setAttribute('content', mic.on ? `Listening: ${lang}. Click to stop.` : `Dictate: ${lang}. The browser's speech service turns your voice into text.`);
+  }
+  // Ends dictation at once and ignores whatever the browser still reports (send, another topic, panel closed).
+  function micDrop() {
+    const r = mic.rec;
+    mic.rec = null; mic.on = false;
+    if (r) { try { r.abort(); } catch { /* already ended */ } }
+    paintMic();
+  }
+  // The button: stop listening, and keep the words the browser was still working on.
+  function micStop() {
+    mic.on = false;
+    paintMic();
+    try { if (mic.rec) mic.rec.stop(); } catch { mic.rec = null; }
+  }
+  function micStart() {
+    if (!SpeechRec) return;
+    if (mic.rec) micDrop();
+    let rec;
+    try {
+      rec = new SpeechRec();
+      rec.lang = micLang() || navigator.language || 'en-US';
+      rec.continuous = true; rec.interimResults = true;
+    } catch (err) { toast('Dictation did not start', 'error', err.message); return; }
+    const head = (ai.draft || '').replace(/\s+$/, '');
+    Object.assign(mic, { topic: ai.topic, domain: ai.domain, base: head, from: 0, seen: 0, error: null });
+    rec.onresult = (e) => {
+      if (mic.rec !== rec) return;
+      mic.seen = e.results.length;
+      let said = '';
+      for (let i = mic.from; i < e.results.length; i += 1) said += e.results[i][0].transcript;
+      said = said.trim();
+      setDraftText(mic.base && said && !/\s$/.test(mic.base) ? `${mic.base} ${said}` : mic.base + said);
+    };
+    rec.onerror = (e) => { if (mic.rec === rec) mic.error = e.error; };
+    rec.onend = () => {
+      if (mic.rec !== rec) return;
+      mic.rec = null; mic.on = false;
+      paintMic();
+      const why = MIC_ERRORS[mic.error];
+      if (why) toast(why[0], 'error', why[1]);
+    };
+    try { rec.start(); } catch (err) { toast('Dictation did not start', 'error', err.message); return; }
+    mic.rec = rec; mic.on = true;
+    paintMic();
+    const ta = draftArea();
+    if (ta) ta.focus();
+  }
+
   async function sendAi() {
+    if (mic.rec) micDrop();
+    audio();
     const text = (ai.draft || '').trim();
     if (ai.busy) return;
     if (ai.attach.some((a) => a.status === 'uploading')) { toast('Wait until the images finish uploading', 'warning'); return; }
@@ -1121,15 +1759,15 @@
     ai.busy = true;
     const before = ai.live;
     const sentAttach = ai.attach;
-    ai.live = { user: { text, who: ai.who, at: Date.now(), srcs: ready.map((a) => a.url) }, text: '', tools: [], requests: [], running: true, optimistic: true };
+    ai.live = { user: { text, who: ai.who, at: Date.now(), srcs: ready.map((a) => a.url) }, text: '', tools: [], steps: [], requests: [], running: true, optimistic: true };
     ai.attach = [];
-    ai.stick = true;
+    ai.follow = true;
     renderAi();
     try {
-      await api(`/api/accounts/${enc(ai.domain)}/ai/topics/${ai.topic}/messages`, { method: 'POST', body: { text, attachments: ready.map((a) => a.file), permissionMode: ai.mode || defaultMode(current()), scopeEdits: ai.scope !== false, model: ai.model || '', effort: ai.effort || '' } });
+      await api(`/api/accounts/${enc(ai.domain)}/ai/topics/${ai.topic}/messages`, { method: 'POST', body: { text, attachments: ready.map((a) => a.file), permissionMode: ai.mode || defaultMode(current()), model: ai.model || '', effort: ai.effort || '' } });
       ai.draft = '';
       setTimeout(() => sentAttach.forEach((a) => URL.revokeObjectURL(a.url)), 60000);
-      $('aiDraft').value = '';
+      setDraftText('');
     } catch (err) {
       if (ai.live && ai.live.optimistic) ai.live = before;
       ai.attach = sentAttach.concat(ai.attach);
@@ -1144,12 +1782,40 @@
     catch (err) { toast(err.message, 'error'); }
   }
 
+  // What the status says while the agent works: colloquial, one every few seconds.
+  const WORKING_WORDS = ['Camellando…', 'Trabajándole…', 'Echándole cabeza…', 'Metiéndole la ficha…', 'Haciendo la vuelta…', 'Cocinando la jugada…', 'Atando cabos…', 'Moviendo fichas…', 'Desenredando el ovillo…', 'Sacando la tarea…', 'Clavándole el diente…', 'Chingándole…', 'Arriando el ganado…', 'Echándole ganas…', 'Dándole machete…', 'Sudando la camiseta…', 'Poniéndole el pecho…', 'Dándole pedal…', 'Rompiéndome el coco…', 'Quemándome las pestañas…', 'Apretando tuercas…', 'Afinando la puntería…', 'Armando el rompecabezas…', 'Pelando el cobre…', 'Meneando el caldo…', 'Ordeñando los datos…', 'Echando lápiz…', 'Volando bajito…', 'Haciendo el mandao…'];
+  const WAITING_WORD = 'Esperando tu respuesta…';
+  const WORD_EVERY_MS = 3500;
+  // The turn is stopped on a question or a permission request the person has not answered.
+  const isWaiting = (L) => Boolean(L && L.running && (L.requests || []).some((r) => !r.answered));
+  function workingWord() {
+    const L = ai.live;
+    if (!L) return WORKING_WORDS[0];
+    if (isWaiting(L)) return WAITING_WORD;
+    if (L.wordSeed === undefined) { L.wordSeed = Math.floor(Math.random() * WORKING_WORDS.length); L.wordFrom = Date.now(); }
+    const step = Math.floor((Date.now() - L.wordFrom) / WORD_EVERY_MS);
+    return WORKING_WORDS[(L.wordSeed + step) % WORKING_WORDS.length];
+  }
+  // Animations restart when the panel redraws: a negative delay keeps them where they were.
+  const phase = (...ms) => `animation-delay: ${ms.map((m) => `-${Date.now() % m}ms`).join(', ')}`;
+  setInterval(() => {
+    const el = document.querySelector('#aiPanel .status .word');
+    if (!el || !(ai.live && ai.live.running)) return;
+    const next = workingWord();
+    if (el.textContent === next) return;
+    el.classList.add('swap');
+    setTimeout(() => { el.textContent = next; el.classList.remove('swap'); }, 280);
+  }, 500);
+
   function renderAi() {
     const panel = $('aiPanel');
+    panel.classList.remove('working', 'waiting'); // only the open topic's live turn lights it
+    if (mic.rec && (!ai.open || ai.topic !== mic.topic || ai.domain !== mic.domain)) micDrop();
     if (!ai.open) return;
     const acc = current();
     if (!acc) { panel.innerHTML = aiHead({ title: 'AI' }) + '<div class="ai-body"><co-empty-state icon="hand-pointing" heading="Pick an account" description="Conversations live inside each account folder."></co-empty-state></div>'; bindAiHead(); return; }
     if (ai.domain !== acc.domain) { stopPolling(); ai.domain = acc.domain; if (!(readRoute().domain === acc.domain && readRoute().topic)) { ai.topic = null; } ai.data = null; ai.live = null; ai.topics = []; ai.usage = null; loadTopics(acc.domain).then(renderAi).catch((err) => toast(err.message, 'error')); loadUsage(acc.domain).then(renderAi); writeRoute(); }
+    if (mic.rec && ai.topic !== mic.topic) micDrop();
     if (!ai.topic) {
       const items = ai.topics.map((t) => `<co-list-item data-slug="${esc(t.slug)}" icon="${t.status === 'closed' ? 'check-circle' : 'chat-circle-text'}" label="${esc(t.title)}" description="${esc(`${t.status} · ${t.turns || 0} turn${t.turns === 1 ? '' : 's'}${t.participants && t.participants.length ? ` · ${t.participants[t.participants.length - 1]}` : ''}${t.updatedAt ? ` · ${when(t.updatedAt)}` : ''}`)}"></co-list-item>`).join('');
       const totals = ai.usage && ai.usage.total && ai.usage.total.turns ? usageText(ai.usage.total) : '';
@@ -1165,80 +1831,123 @@
     const d = ai.data;
     const L = ai.live;
     const running = Boolean(L && L.running);
+    panel.classList.toggle('working', running);
+    panel.classList.toggle('waiting', isWaiting(L));
     const closed = Boolean(d && d.status === 'closed');
     const msgs = d ? d.messages.map((m) => m.role === 'user'
-      ? `<div class="msg user"><co-avatar class="who" size="xs" text="${esc(initials(m.who))}" name="${esc(m.who || '')}"></co-avatar><div class="bubble">${imagesHtml((m.attachments || []).map((a) => attUrl(a.file)))}${esc(m.text)}<div class="meta"><span>${esc(m.who || '')}</span><span>${esc(when(m.at))}</span></div></div></div>`
-      : `<div class="msg"><co-avatar class="who" size="xs" type="icon" icon="sparkle"></co-avatar><div class="bubble">${m.text ? `<div class="md">${renderMd(m.text)}</div>` : ''}${toolsHtml(m.tools || [], m.id)}${errorHtml(m.error || (!m.text && !(m.tools || []).length && m.usage && !m.usage.output ? { kind: 'empty', message: '' } : null))}<div class="meta">${m.model ? `<span>${esc(shortModel(m.model))}</span>` : ''}${m.usage ? `<span>${esc(`${fmtTokens(m.usage.input || 0)} in · ${fmtTokens(m.usage.output || 0)} out${m.usage.cacheRead ? ` · ${fmtTokens(m.usage.cacheRead)} cached` : ''}`)}</span>` : ''}</div></div></div>`).join('') : '';
-    const liveUser = L && L.user ? `<div class="msg user"><co-avatar class="who" size="xs" text="${esc(initials(L.user.who))}" name="${esc(L.user.who || '')}"></co-avatar><div class="bubble">${imagesHtml(L.user.srcs || [])}${esc(L.user.text)}<div class="meta"><span>${esc(L.user.who || '')}</span><span>${esc(L.optimistic ? 'Sending…' : when(new Date(L.user.at || Date.now()).toISOString()))}</span></div></div></div>` : '';
-    const liveHtml = L ? liveUser + `<div class="msg"><co-avatar class="who" size="xs" type="icon" icon="sparkle"></co-avatar><div class="bubble">${L.text ? `<div class="md">${renderMd(L.text)}</div>` : ''}${toolsHtml(L.tools, 'live')}${errorHtml(L.error)}${L.requests.filter((r) => !r.answered).map(askHtml).join('')}${running ? '<div class="status"><co-progress-bar indeterminate thickness="2" style="width:72px"></co-progress-bar>Thinking…</div>' : ''}</div></div>` : '';
-    const actions = d ? `<co-tooltip content="Update summary.md and subject.md with the agent" placement="bottom"><co-icon-button id="aiSummarize" icon="note-pencil" label="Update summary" variant="ghost" size="xs"${running || closed ? ' disabled' : ''}></co-icon-button></co-tooltip><co-tooltip content="${closed ? 'Reopen the topic' : 'Close the topic'}" placement="bottom"><co-icon-button id="aiClose" icon="${closed ? 'arrow-counter-clockwise' : 'archive'}" label="${closed ? 'Reopen the topic' : 'Close the topic'}" variant="ghost" size="xs"></co-icon-button></co-tooltip>` : '';
-    const context = d ? `<co-chip size="small"${closed ? ' label="closed"' : ' color="success" label="open"'}></co-chip><span class="txt" title="${esc(d.participants.join(', '))}">${esc(d.participants.join(', ') || 'no one yet')}</span>` : '';
+      ? `<div class="msg user"><co-avatar class="who" size="xs" type="icon" icon="user"></co-avatar><div class="bubble">${imagesHtml((m.attachments || []).map((a) => attUrl(a.file)))}${esc(m.text)}<div class="meta"><span>${esc(when(m.at))}</span></div></div></div>`
+      : `<div class="msg"><co-avatar class="who" size="xs" type="icon" icon="sparkle"></co-avatar><div class="bubble">${replyHtml(m)}${errorHtml(m.error || (!m.text && !(m.tools || []).length && m.usage && !m.usage.output ? { kind: 'empty', message: '' } : null))}<div class="meta">${m.model ? `<span>${esc(shortModel(m.model))}</span>` : ''}${m.usage ? `<span>${esc(`${fmtTokens(m.usage.input || 0)} in · ${fmtTokens(m.usage.output || 0)} out${m.usage.cacheRead ? ` · ${fmtTokens(m.usage.cacheRead)} cached` : ''}`)}</span>` : ''}</div></div></div>`).join('') : '';
+    const liveUser = L && L.user ? `<div class="msg user"><co-avatar class="who" size="xs" type="icon" icon="user"></co-avatar><div class="bubble">${imagesHtml(L.user.srcs || [])}${esc(L.user.text)}<div class="meta"><span>${esc(L.optimistic ? 'Sending…' : when(new Date(L.user.at || Date.now()).toISOString()))}</span></div></div></div>` : '';
+    const liveHtml = L ? liveUser + `<div class="msg"><co-avatar class="who" size="xs" type="icon" icon="sparkle"></co-avatar><div class="bubble">${timelineHtml(L.steps || [], 'live', running)}${errorHtml(L.error)}${L.requests.filter((r) => !r.answered).map(askHtml).join('')}${running ? `<div class="status" role="status"><span class="spark" aria-hidden="true"><i class="glow" style="${phase(3000, 2400)}"></i><i class="big" style="${phase(3000, 2400)}"></i><i class="small" style="${phase(3000, 2400)}"></i></span><span class="word" style="${phase(3600)}">${esc(workingWord())}</span></div>` : ''}</div></div>` : '';
+    const sound = soundEnabled();
+    const actions = d ? `<co-tooltip content="${sound ? 'Sounds when a reply ends or the agent waits for you: on' : 'Sounds when a reply ends or the agent waits for you: off'}" placement="bottom"><co-icon-button id="aiSound" icon="${sound ? 'speaker-high' : 'speaker-slash'}" label="${sound ? 'Turn the sounds off' : 'Turn the sounds on'}" variant="ghost" size="xs"></co-icon-button></co-tooltip><co-tooltip content="Update summary.md and subject.md with the agent" placement="bottom"><co-icon-button id="aiSummarize" icon="note-pencil" label="Update summary" variant="ghost" size="xs"${running || closed ? ' disabled' : ''}></co-icon-button></co-tooltip><co-tooltip content="${closed ? 'Reopen the topic' : 'Close the topic'}" placement="bottom"><co-icon-button id="aiClose" icon="${closed ? 'arrow-counter-clockwise' : 'archive'}" label="${closed ? 'Reopen the topic' : 'Close the topic'}" variant="ghost" size="xs"></co-icon-button></co-tooltip>` : '';
+    const badge = closed ? '<co-chip size="small" label="closed"></co-chip>' : '';
+    const hint = d ? esc(`${d.title}${d.participants.length ? ` · with ${d.participants.join(', ')}` : ''}`) : '';
     const sessionText = ai.init ? `${shortModel(ai.init.model) || 'Claude'}${ai.init.skills ? ` · ${ai.init.skills} skills` : ''}` : (closed ? 'Topic closed' : 'New session on your first message');
     const mode = ai.mode || defaultMode(acc);
     const oldBody = $('aiBody');
-    const wasAtBottom = !oldBody || oldBody.scrollHeight - oldBody.scrollTop - oldBody.clientHeight < 80;
     const prevTop = oldBody ? oldBody.scrollTop : 0;
-    const stick = ai.stick || wasAtBottom || ai.scrolledTopic !== ai.topic;
-    panel.innerHTML = aiHead({ title: d ? esc(d.title) : esc(ai.topic), back: true, actions, context }) + `
+    // Follow the end of the chat unless the reader scrolled up on purpose (see the listeners below).
+    if (ai.scrolledTopic !== ai.topic) ai.follow = true;
+    const stick = ai.follow !== false;
+    const usage = topicUsage(d);
+    const models = modelList();
+    const modelNow = models.find((m) => m.value === (ai.model || 'default')) || models[0];
+    const effortNow = EFFORTS.find((e) => e.value === (ai.effort || 'default')) || EFFORTS[0];
+    const modeNow = MODES.find((m) => m.value === mode) || MODES[0];
+    const chip = `${modelNow.label === 'Default' && ai.init && ai.init.model ? shortModel(ai.init.model) : modelNow.label.replace(/^Default · /, '')}${effortNow.value === 'default' ? '' : ` · ${effortNow.label}`}`;
+    const DRAFT = '\u0000draft\u0000';
+    // The composer as text, without the draft: while it does not change, the one on screen stays (focus, caret, open menu, dictation).
+    const footSig = `<div class="composer" id="aiComposer">
+        ${closed ? '' : attachRowHtml()}
+        <div class="write">
+          <co-textarea id="aiDraft" rows="1" size="sm" variant="flat" resize="none" placeholder="${closed ? 'Reopen the topic to continue' : DRAFT_HINT}" value="${DRAFT}"${closed ? ' disabled' : ''}></co-textarea>
+          ${SpeechRec && !closed ? '<co-tooltip id="aiMicTip" content="Dictate" placement="top"><co-icon-button id="aiMic" icon="microphone" label="Dictate" variant="ghost" size="xs"></co-icon-button></co-tooltip>' : ''}
+        </div>
+        <div class="bar">
+          <co-menu id="aiPlus" placement="top-start">
+            <co-icon-button slot="trigger" icon="plus" label="Add" title="Attach images${SpeechRec ? ', dictation language' : ''}" variant="ghost" size="xs"${closed ? ' disabled' : ''}></co-icon-button>
+            <co-menu-item id="aiAttach" icon="image" label="Attach images" caption="Or paste or drop them on the box"${ai.attach.length >= MAX_IMAGES ? ' disabled' : ''}></co-menu-item>
+            ${SpeechRec ? `<co-menu-divider></co-menu-divider><co-menu-item icon="translate" label="Dictation language">${MIC_LANGS.map((l) => `<co-menu-item data-mic-lang="${l.value}" label="${esc(l.label)}" leading-check${l.value === micLang() ? ' selected' : ''}></co-menu-item>`).join('')}</co-menu-item>` : ''}
+          </co-menu>
+          <co-menu id="aiModelMenu" placement="top-start">
+            <co-button slot="trigger" variant="ghost" size="xs" icon-right="caret-down" label="${esc(chip)}" title="Model and effort of this topic"${closed ? ' disabled' : ''}></co-button>
+            ${models.map((m) => `<co-menu-item data-model="${esc(m.value)}" label="${esc(m.label)}" dense leading-check${m.value === modelNow.value ? ' selected' : ''}></co-menu-item>`).join('')}
+            <co-menu-divider></co-menu-divider>
+            <co-menu-item label="Effort: ${esc(effortNow.label)}" dense leading-check>${EFFORTS.map((e) => `<co-menu-item data-effort="${e.value}" label="${esc(e.label)}" dense leading-check${e.value === effortNow.value ? ' selected' : ''}></co-menu-item>`).join('')}</co-menu-item>
+          </co-menu>
+          <span class="grow"></span>
+          ${usage && usage.turns ? `<co-tooltip content="${esc(`This topic: ${usageText(usage)}. The price is an estimate at API rates.${ai.init ? ` Session: ${sessionText}.` : ''}`)}" placement="top" class="cost-tip"><span class="cost">${esc(usage.costUsd ? `~$${usage.costUsd.toFixed(2)}` : `${usage.turns} turn${usage.turns === 1 ? '' : 's'}`)}</span></co-tooltip>` : ''}
+          <co-menu id="aiModeMenu" placement="top-end">
+            <co-button slot="trigger" variant="ghost" size="xs" icon-left="${modeNow.icon}" label="${esc(modeNow.label)}" title="Permissions: ${esc(modeNow.help)}"${closed ? ' disabled' : ''}></co-button>
+            ${MODES.map((m) => `<co-menu-item data-mode="${m.value}" icon="${m.icon}" label="${esc(m.label)}" caption="${esc(m.help)}"${m.value === modeNow.value ? ' selected trailing-check' : ''}></co-menu-item>`).join('')}
+          </co-menu>
+          ${running ? '<co-icon-button id="aiStop" icon="stop" label="Stop" variant="outlined" size="xs"></co-icon-button>' : `<co-icon-button id="aiSend" icon="arrow-up" label="Send" variant="filled" size="xs"${ai.busy || closed ? ' data-off' : ''}></co-icon-button>`}
+        </div>
+      </div>`;
+    const footKey = `${ai.domain}/${ai.topic}`;
+    const oldFoot = $('aiFoot');
+    const sameFoot = Boolean(oldFoot && oldBody && oldFoot.footKey === footKey);
+    const menuOpen = sameFoot && [...oldFoot.querySelectorAll('co-menu')].some((m) => m.open);
+    const keepFoot = sameFoot && (oldFoot.footSig === footSig || menuOpen);
+    // An open menu is not torn down under the pointer: the composer is rebuilt when it closes.
+    ai.footStale = keepFoot && oldFoot.footSig !== footSig;
+    const headHtml = aiHead({ title: d ? esc(d.title) : esc(ai.topic), back: true, actions, badge, hint });
+    const bodyHtml = `
       <div class="ai-body" id="aiBody">
         ${d ? '' : skeletons()}
         ${d && d.summary && d.summary.trim() ? `<details><summary class="small muted">Summary from earlier sessions</summary><div class="md">${renderMd(d.summary)}</div></details>` : ''}
         ${msgs}${liveHtml}
+        ${d ? '<div class="jump" id="aiJump" hidden><co-tooltip content="Go to the latest" placement="top"><co-icon-button id="aiJumpBtn" icon="arrow-down" label="Go to the latest" variant="outlined" size="sm"></co-icon-button></co-tooltip></div>' : ''}
         ${d && !d.messages.length && !L ? '<co-empty-state icon="chat-circle-text" heading="Start the conversation" description="Say what you want to do on this account. The agent follows the repo skills and asks before anything risky."></co-empty-state>' : ''}
-      </div>
-      <div class="ai-foot">
-        <div class="settings">
-          <co-select id="aiModel" size="sm" label="Model" options='${esc(modelOptions())}' value="${esc(ai.model || 'default')}"${closed ? ' disabled' : ''}></co-select>
-          <co-select id="aiEffort" size="sm" label="Effort" options='${esc(EFFORT_OPTIONS)}' value="${esc(ai.effort || 'default')}"${closed ? ' disabled' : ''}></co-select>
-          <co-select id="aiMode" size="sm" label="Permissions" options='${esc(MODE_OPTIONS)}' value="${esc(mode)}"${closed ? ' disabled' : ''}></co-select>
-        </div>
-        <div class="settings-line">
-          <span class="txt" title="${esc((MODES.find((m) => m.value === mode) || {}).help || '')}">${esc((MODES.find((m) => m.value === mode) || {}).help || '')}</span>
-          <co-tooltip content="Edits are limited to accounts/${esc(acc.domain)}/ while this is on" placement="top"><co-switch id="aiScope" label="Only this account"${ai.scope === false ? '' : ' checked'}${closed ? ' disabled' : ''}></co-switch></co-tooltip>
-        </div>
-        ${closed ? '' : attachRowHtml()}
-        <div class="composer" id="aiComposer">
-          <co-textarea id="aiDraft" rows="2" size="sm" placeholder="${closed ? 'Reopen the topic to continue' : 'Message… Enter sends, Shift+Enter breaks the line, ⌘V pastes a screenshot'}" value="${esc(ai.draft || '')}"${closed ? ' disabled' : ''}></co-textarea>
-          <div class="actions"><co-tooltip content="Attach images (or paste or drop them)" placement="top"><co-icon-button id="aiAttach" icon="image" label="Attach images" variant="ghost" size="xs"${closed || ai.attach.length >= MAX_IMAGES ? ' disabled' : ''}></co-icon-button></co-tooltip>
-          ${running ? '<co-icon-button id="aiStop" icon="stop" label="Stop" variant="outlined" size="xs"></co-icon-button>' : `<co-icon-button id="aiSend" icon="paper-plane-right" label="Send" variant="filled" size="xs"${ai.busy || closed ? ' disabled' : ''}></co-icon-button>`}</div>
-        </div>
-        <div class="footline"><span title="The live session of this topic">${esc(sessionText)}</span><span title="Tokens of this topic; the price is an estimate at API rates">${esc(usageText(topicUsage(d)))}</span></div>
       </div>`;
+    if (keepFoot) {
+      panel.querySelector('.ai-head').outerHTML = headHtml;
+      oldBody.outerHTML = bodyHtml;
+    } else {
+      const ta = sameFoot && document.activeElement && document.activeElement.id === 'aiDraft' ? draftArea() : null;
+      const caret = ta ? [ta.selectionStart, ta.selectionEnd] : null;
+      panel.innerHTML = `${headHtml}${bodyHtml}<div class="ai-foot" id="aiFoot">${footSig.replace(DRAFT, () => esc(ai.draft || ''))}</div>`;
+      Object.assign($('aiFoot'), { footKey, footSig });
+      bindFoot(closed, caret);
+    }
     bindAiHead();
     const body = $('aiBody');
+    const down = () => { if (ai.follow !== false) body.scrollTop = body.scrollHeight; };
     if (stick) {
       // Cobalt components and images finish rendering after this, growing the list: scroll again then.
-      const down = () => { body.scrollTop = body.scrollHeight; };
       down(); requestAnimationFrame(down); setTimeout(down, 120); setTimeout(down, 400);
-      if (d) { ai.scrolledTopic = ai.topic; ai.stick = false; }
+      if (d) ai.scrolledTopic = ai.topic;
     } else body.scrollTop = prevTop;
+    // Keep the end in view while anything in the chat grows (streamed text, tools, images).
+    if (ai.resizeObs) ai.resizeObs.disconnect();
+    if (window.ResizeObserver) {
+      ai.resizeObs = new ResizeObserver(() => { down(); if (ai.jumpCheck) ai.jumpCheck(); });
+      // The list's items, and the list itself (the composer below it changes height too).
+      [body, ...body.children].forEach((el) => ai.resizeObs.observe(el));
+    }
+    // Only a gesture of the reader stops (or restarts) following; scrolls made here do not count.
+    let gestureAt = 0;
+    const gesture = () => { gestureAt = Date.now(); };
+    ['wheel', 'touchmove', 'pointerdown'].forEach((t) => body.addEventListener(t, gesture, { passive: true }));
+    body.addEventListener('keydown', gesture);
+    // The "go to the latest" button shows while the reader is away from the end.
+    const jump = $('aiJump');
+    const atEnd = () => body.scrollHeight - body.scrollTop - body.clientHeight < 80;
+    const showJump = () => { if (jump) jump.hidden = ai.follow !== false || atEnd(); };
+    body.addEventListener('scroll', () => {
+      if (Date.now() - gestureAt <= 1500) ai.follow = atEnd(); // back at the end: follow again
+      showJump();
+    }, { passive: true });
+    ai.jumpCheck = showJump;
+    showJump();
+    if ($('aiJumpBtn')) $('aiJumpBtn').addEventListener('click', () => { ai.follow = true; body.scrollTo({ top: body.scrollHeight, behavior: 'smooth' }); showJump(); });
     if ($('aiSummarize')) $('aiSummarize').addEventListener('click', () => { if ($('aiSummarize').disabled) return; ai.draft = `Update the topic files now: write accounts/${ai.domain}/ai/${ai.topic}/summary.md (what we are doing, current state, open questions; under 300 words) and accounts/${ai.domain}/ai/${ai.topic}/subject.md (title, goal, decisions as a dated list). Then reply with one line.`; sendAi(); });
+    if ($('aiSound')) $('aiSound').addEventListener('click', () => { const on = !soundEnabled(); ai.soundOff = false; setSound(on); if (on) chime('done'); renderAi(); });
     if ($('aiClose')) $('aiClose').addEventListener('click', async () => {
       if (!closed && !(await askConfirm({ heading: 'Close this topic?', text: 'The live session ends and the topic is marked closed. Everything stays in the account folder; you can reopen it later.', label: 'Close topic' }))) return;
       try { await api(`/api/accounts/${enc(ai.domain)}/ai/topics/${ai.topic}`, { method: 'POST', body: { status: closed ? 'open' : 'closed' } }); await loadTopic(); await loadTopics(ai.domain); renderAi(); } catch (err) { toast(err.message, 'error'); }
     });
-    $('aiModel').addEventListener('coChange', (e) => { ai.model = e.detail === 'default' ? null : e.detail; api(`/api/accounts/${enc(ai.domain)}/ai/topics/${ai.topic}`, { method: 'POST', body: { model: ai.model || '' } }).catch((err) => toast(err.message, 'error')); });
-    $('aiEffort').addEventListener('coChange', (e) => { ai.effort = e.detail === 'default' ? null : e.detail; api(`/api/accounts/${enc(ai.domain)}/ai/topics/${ai.topic}`, { method: 'POST', body: { effort: ai.effort || '' } }).catch((err) => toast(err.message, 'error')); if (ai.init) toast('Effort applies to the next message', 'neutral', 'The live session restarts with the topic context.'); });
-    $('aiMode').addEventListener('coChange', (e) => { ai.mode = e.detail; api(`/api/accounts/${enc(ai.domain)}/ai/topics/${ai.topic}`, { method: 'POST', body: { permissionMode: ai.mode } }).catch((err) => toast(err.message, 'error')); renderAi(); });
-    $('aiScope').addEventListener('coChange', (e) => { ai.scope = Boolean(e.detail); api(`/api/accounts/${enc(ai.domain)}/ai/topics/${ai.topic}`, { method: 'POST', body: { scopeEdits: ai.scope } }).catch((err) => toast(err.message, 'error')); });
-    const draft = $('aiDraft');
-    draft.addEventListener('coInput', (e) => { ai.draft = e.detail; });
-    draft.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendAi(); } });
-    if ($('aiSend')) $('aiSend').addEventListener('click', sendAi);
-    if ($('aiAttach')) $('aiAttach').addEventListener('click', () => { if (!$('aiAttach').disabled) pickImages(); });
-    panel.querySelectorAll('co-icon-button[data-remove]').forEach((b) => b.addEventListener('click', () => removeImage(b.dataset.remove)));
-    const composer = $('aiComposer');
-    if (composer && !closed) {
-      composer.addEventListener('paste', (e) => {
-        const files = [...((e.clipboardData && e.clipboardData.items) || [])].filter((it) => it.kind === 'file' && /^image\//.test(it.type)).map((it) => it.getAsFile()).filter(Boolean);
-        if (files.length) { e.preventDefault(); addImages(files); }
-      });
-      const hasFiles = (e) => [...((e.dataTransfer && e.dataTransfer.types) || [])].includes('Files');
-      composer.addEventListener('dragover', (e) => { if (hasFiles(e)) { e.preventDefault(); composer.classList.add('dragging'); } });
-      composer.addEventListener('dragleave', () => composer.classList.remove('dragging'));
-      composer.addEventListener('drop', (e) => { if (!hasFiles(e)) return; e.preventDefault(); composer.classList.remove('dragging'); addImages(e.dataTransfer.files); });
-    }
-    if ($('aiStop')) $('aiStop').addEventListener('click', () => api(`/api/accounts/${enc(ai.domain)}/ai/topics/${ai.topic}/stop`, { method: 'POST', body: {} }).catch((err) => toast(err.message, 'error')));
     body.querySelectorAll('.tool[data-key]').forEach((el) => el.addEventListener('click', () => { ai.openTools[el.dataset.key] = !ai.openTools[el.dataset.key]; renderAi(); }));
     body.querySelectorAll('[data-answer]').forEach((el) => el.addEventListener('click', () => {
       const [id, behavior, label, question] = [el.dataset.answer, el.dataset.behavior, el.dataset.label, el.dataset.question];
@@ -1246,6 +1955,55 @@
       renderAi();
       answerAi(id, behavior, label !== undefined ? { [question]: label } : undefined);
     }));
+  }
+
+// The composer's listeners. It is rebuilt only when something in it changes (see renderAi).
+  function bindFoot(closed, caret) {
+    const foot = $('aiFoot');
+    const save = (body) => api(`/api/accounts/${enc(ai.domain)}/ai/topics/${ai.topic}`, { method: 'POST', body }).catch((err) => toast(err.message, 'error'));
+    const pick = (attr, fn) => foot.querySelectorAll(`co-menu-item[data-${attr}]`).forEach((el) => el.addEventListener('coSelect', () => { fn(el.getAttribute(`data-${attr}`)); renderAi(); }));
+    foot.querySelectorAll('co-menu').forEach((m) => m.addEventListener('coClose', () => setTimeout(() => { if (ai.footStale) renderAi(); }, 0)));
+    // Every choice is saved with the topic: each chat keeps its own model, effort and permissions.
+    pick('model', (v) => { ai.model = v === 'default' ? null : v; save({ model: ai.model || '' }); });
+    pick('effort', (v) => {
+      const next = v === 'default' ? null : v;
+      if (next === (ai.effort || null)) return;
+      ai.effort = next; save({ effort: ai.effort || '' });
+      if (ai.init) toast('Effort applies to the next message', 'neutral', 'The live session restarts with the topic context.');
+    });
+    pick('mode', (v) => { ai.mode = v; save({ permissionMode: ai.mode }); });
+    pick('mic-lang', (v) => { const was = Boolean(mic.rec && mic.on); setMicLang(v); if (was) { micDrop(); micStart(); } });
+    const draft = $('aiDraft');
+    draft.addEventListener('coInput', (e) => { ai.draft = e.detail; if (mic.rec) { mic.base = e.detail; mic.from = mic.seen; } fitDraft(); paintSend(); });
+    draft.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); sendAi(); } });
+    // The box is sized once Cobalt has drawn it; typing goes on where it was if the composer was rebuilt mid-sentence.
+    customElements.whenDefined('co-textarea').then(() => (draft.componentOnReady ? draft.componentOnReady() : null)).then(() => {
+      if (!draft.isConnected) return;
+      fitDraft();
+      const ta = draftArea();
+      if (caret && ta) { ta.focus(); try { ta.setSelectionRange(caret[0], caret[1]); } catch { /* not a text selection */ } }
+    });
+    if (ai.footObs) ai.footObs.disconnect();
+    if (window.ResizeObserver) {
+      let width = 0;
+      ai.footObs = new ResizeObserver((entries) => { const w = Math.round(entries[0].contentRect.width); if (w !== width) { width = w; fitDraft(); } });
+      ai.footObs.observe(foot);
+    }
+    if ($('aiMic')) { $('aiMic').addEventListener('click', () => (mic.on ? micStop() : micStart())); paintMic(); }
+    if ($('aiSend')) { $('aiSend').addEventListener('click', sendAi); paintSend(); }
+    if ($('aiStop')) $('aiStop').addEventListener('click', () => api(`/api/accounts/${enc(ai.domain)}/ai/topics/${ai.topic}/stop`, { method: 'POST', body: {} }).catch((err) => toast(err.message, 'error')));
+    $('aiAttach').addEventListener('coSelect', () => { if (ai.attach.length < MAX_IMAGES) pickImages(); });
+    foot.querySelectorAll('co-icon-button[data-remove]').forEach((b) => b.addEventListener('click', () => removeImage(b.dataset.remove)));
+    const composer = $('aiComposer');
+    if (closed) return;
+    composer.addEventListener('paste', (e) => {
+      const files = [...((e.clipboardData && e.clipboardData.items) || [])].filter((it) => it.kind === 'file' && /^image\//.test(it.type)).map((it) => it.getAsFile()).filter(Boolean);
+      if (files.length) { e.preventDefault(); addImages(files); }
+    });
+    const hasFiles = (e) => [...((e.dataTransfer && e.dataTransfer.types) || [])].includes('Files');
+    composer.addEventListener('dragover', (e) => { if (hasFiles(e)) { e.preventDefault(); composer.classList.add('dragging'); } });
+    composer.addEventListener('dragleave', () => composer.classList.remove('dragging'));
+    composer.addEventListener('drop', (e) => { if (!hasFiles(e)) return; e.preventDefault(); composer.classList.remove('dragging'); addImages(e.dataTransfer.files); });
   }
 
   function topicUsage(d) {
@@ -1258,39 +2016,100 @@
     if (!u || !u.turns) return '';
     return `${u.turns} turn${u.turns === 1 ? '' : 's'} · ${fmtTokens(u.input)} in · ${fmtTokens(u.output)} out${u.cacheRead ? ` · ${fmtTokens(u.cacheRead)} cached` : ''}${u.costUsd ? ` · ~$${u.costUsd.toFixed(2)}` : ''}`;
   }
-  // Who this machine is logged in as, with the subscription windows when the runtime reported them.
+  // How much of the Claude plan is used: one meter per window, read from the plan itself
+  // (ai.limits.usage). Without that reading, the limits the conversation reported, or just the login.
+  const fmtPct = (p) => `${Number.isInteger(p) || p >= 100 ? Math.round(p) : p.toFixed(1)}%`;
+  const resetMs = (v) => (typeof v === 'string' ? Date.parse(v) : v && v < 1e12 ? v * 1000 : v) || 0;
   function identityLine() {
     const a = ai.account;
     if (!a) return '';
     if (!a.loggedIn) return `<div class="ai-line"><co-helper-text status="warning" message="${esc(`Claude Code is not logged in on this machine${a.error ? ` (${a.error})` : ''}: run claude and /login, then reopen the panel.`)}"></co-helper-text></div>`;
-    const who = [a.email, a.plan || a.subscriptionType].filter(Boolean).join(' · ');
-    const limits = Object.entries(a.rateLimits || {}).filter(([, v]) => v && typeof v.utilization === 'number').sort(([k1], [k2]) => (k1 === 'five_hour' ? -1 : k2 === 'five_hour' ? 1 : k1.localeCompare(k2)));
-    const chips = limits.map(([k, v]) => { const pct = Math.round(Math.min(1, v.utilization) * 100); const short = { five_hour: '5h', seven_day: '7d', seven_day_opus: '7d Opus', seven_day_sonnet: '7d Sonnet', seven_day_overage_included: '7d+', overage: 'extra' }[k] || k; return `<co-tooltip content="${esc(`${LIMIT_LABEL[k] || k}: ${pct}% used${v.resetsAt ? `, resets ${fmtTime(v.resetsAt)}` : ''}`)}" placement="bottom"><co-chip size="small" variant="outlined"${v.status === 'rejected' ? ' color="error"' : pct >= 80 ? ' color="warning"' : ''} label="${esc(`${short} ${pct}%`)}"></co-chip></co-tooltip>`; }).join('');
-    return `<div class="ai-line"><co-icon name="user-circle" size="14"></co-icon><span class="txt" title="Claude Code login on this machine${a.organization ? ` · ${esc(a.organization)}` : ''}">${esc(who || 'logged in')}</span>${chips ? `<span class="chips">${chips}</span>` : ''}</div>`;
+    const u = ai.limits && ai.limits.usage;
+    const told = (ai.limits && ai.limits.rateLimits) || a.rateLimits || {};
+    const who = [a.email, a.plan || a.subscriptionType || (u && u.subscriptionType)].filter(Boolean).join(' · ');
+    const login = `Claude Code login on this machine: ${[who, a.organization].filter(Boolean).join(' · ') || 'logged in'}`;
+    const stopped = (k) => { const t = told[k]; return Boolean(t && t.status === 'rejected' && (!t.resetsAt || resetMs(t.resetsAt) > Date.now())); };
+    let meters = '';
+    if (u && u.windows && u.windows.length) {
+      const read = new Date(u.at).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+      meters = u.windows.map((w) => {
+        const hit = w.pct >= 100 || stopped(w.key);
+        const tip = `${w.label}: ${hit ? 'limit reached' : `${fmtPct(w.pct)} used`}${w.resetsAt ? `, resets ${fmtTime(resetMs(w.resetsAt))}` : ''}. Read at ${read}.`;
+        return `<co-tooltip content="${esc(tip)}" placement="bottom"><span class="meter"><span>${esc(w.short)}</span><co-progress-bar value="${Math.min(100, w.pct)}" thickness="4" status="${hit ? 'error' : w.pct >= 80 ? 'warning' : 'default'}"></co-progress-bar><span class="v">${fmtPct(w.pct)}</span></span></co-tooltip>`;
+      }).join('');
+    } else {
+      meters = Object.entries(told).filter(([, v]) => v && typeof v.utilization === 'number').sort(([k1], [k2]) => (k1 === 'five_hour' ? -1 : k2 === 'five_hour' ? 1 : k1.localeCompare(k2))).map(([k, v]) => {
+        const pct = Math.round(Math.min(1, v.utilization) * 100);
+        const short = { five_hour: '5h', seven_day: '7d', seven_day_opus: 'Opus', seven_day_sonnet: 'Sonnet', seven_day_overage_included: '7d+', overage: 'Extra' }[k] || k;
+        return `<co-tooltip content="${esc(`${LIMIT_LABEL[k] || k}: ${pct}% used${v.resetsAt ? `, resets ${fmtTime(v.resetsAt)}` : ''}`)}" placement="bottom"><co-chip size="small" variant="outlined"${v.status === 'rejected' ? ' color="error"' : pct >= 80 ? ' color="warning"' : ''} label="${esc(`${short} ${pct}%`)}"></co-chip></co-tooltip>`;
+      }).join('');
+    }
+    if (!meters) return `<div class="ai-line" id="aiLimits"><co-icon name="user-circle" size="14"></co-icon><span class="txt" title="${esc(login)}">${esc(who || 'logged in')}</span></div>`;
+    return `<div class="ai-line" id="aiLimits"><co-tooltip content="${esc(login)}" placement="bottom"><span class="k">Usage</span></co-tooltip><span class="meters">${meters}</span></div>`;
   }
 
-  function toolsHtml(tools, keyPrefix) {
+  // A reply as a timeline: text, reasoning and tool calls in the order they happened, on a rail.
+  // steps: [{ k: 'text', text } | { k: 'think', text } | { k: 'tool', tool }]. Tool calls in a row share one box.
+  function timelineHtml(steps, keyPrefix, live) {
+    const segs = [];
+    for (const st of steps) {
+      const last = segs[segs.length - 1];
+      if (st.k === 'tool') { if (last && last.k === 'tools') last.tools.push(st.tool); else segs.push({ k: 'tools', tools: [st.tool] }); }
+      else if (st.text && st.text.trim()) segs.push(st);
+    }
+    if (!segs.length) return '';
+    if (segs.length === 1 && segs[0].k === 'text') return `<div class="md">${renderMd(segs[0].text)}</div>`;
+    const beat = `style="--d: -${Date.now() % 1400}ms"`;
+    return `<div class="tl">${segs.map((sg, i) => {
+      const k = `${keyPrefix}-s${i}`;
+      const now = live && i === segs.length - 1;
+      if (sg.k === 'text') return `<div class="step text"><div class="md">${renderMd(sg.text)}</div></div>`;
+      if (sg.k === 'think') {
+        const open = ai.openTools[k];
+        const lines = sg.text.trim().split('\n').filter((l) => l.trim());
+        return `<div class="step think${now ? ' now' : ''}" ${beat}><div class="tools"><div class="tool think" data-key="${k}"><co-icon name="brain" size="14"></co-icon><span class="n">${now ? 'Thinking…' : 'Thought'}</span><span class="i">${esc((now ? lines[lines.length - 1] : lines[0]) || '')}</span><co-icon class="st" name="${open ? 'caret-up' : 'caret-down'}" size="13"></co-icon></div>${open ? `<div class="think-out">${esc(sg.text.trim())}</div>` : ''}</div></div>`;
+      }
+      const busy = live && sg.tools.some((t) => t.result === undefined);
+      return `<div class="step tools-step ${busy ? 'now' : sg.tools.some((t) => t.isError) ? 'err' : 'ok'}" ${beat}>${toolsHtml(sg.tools, k, live)}</div>`;
+    }).join('')}</div>`;
+  }
+  // A stored reply: the timeline when its order was kept, text and then tools for older turns.
+  function replyHtml(m) {
+    if (Array.isArray(m.steps) && m.steps.length) {
+      const steps = [];
+      let pos = 0;
+      for (const st of m.steps) {
+        if (st.k === 'text') { steps.push({ k: 'text', text: String(m.text || '').slice(pos, pos + st.n) }); pos += st.n; }
+        else if (st.k === 'think') steps.push({ k: 'think', text: String(st.text || '') });
+        else if (st.k === 'tool' && m.tools && m.tools[st.i]) steps.push({ k: 'tool', tool: m.tools[st.i] });
+      }
+      return timelineHtml(steps, m.id, false);
+    }
+    return `${m.text ? `<div class="md">${renderMd(m.text)}</div>` : ''}${toolsHtml(m.tools || [], m.id)}`;
+  }
+
+  function toolsHtml(tools, keyPrefix, isLive = false) {
     if (!tools.length) return '';
     // Consecutive reads collapse into one row ("Read · 7 files") that opens on click.
     const groups = [];
     for (const t of tools) {
       const last = groups[groups.length - 1];
-      if (last && GROUPABLE.has(t.name) && last.name === t.name && last.items.length >= 1 && last.items.every((x) => x.result !== undefined || keyPrefix !== 'live')) last.items.push(t);
+      if (last && GROUPABLE.has(t.name) && last.name === t.name && last.items.length >= 1 && Boolean(last.items[0].sub) === Boolean(t.sub) && last.items.every((x) => x.result !== undefined || !isLive)) last.items.push(t);
       else groups.push({ name: t.name, items: [t] });
     }
     const row = (t, k) => {
       const v = toolView(t);
       const open = ai.openTools[k];
-      const live = keyPrefix === 'live' && t.result === undefined;
+      const live = isLive && t.result === undefined;
       const status = live ? 'circle-dashed' : (t.isError ? 'warning-circle' : 'check');
-      return `<div class="tool${t.isError ? ' err' : ''}${live ? ' live' : ''}" data-key="${k}" title="${esc(v.text)}"><co-icon name="${v.icon}" size="14"></co-icon><span class="n">${esc(v.name)}</span><span class="i">${esc(v.text)}</span><co-icon class="st" name="${status}" size="13"></co-icon></div>${open ? `<pre class="log tool-out">${esc(typeof t.input === 'string' ? t.input : JSON.stringify(t.input, null, 2))}${t.result !== undefined ? `\n\n→ ${esc(String(t.result))}` : ''}</pre>` : ''}`;
+      return `<div class="tool${t.isError ? ' err' : ''}${live ? ' live' : ''}${t.sub ? ' sub' : ''}" data-key="${k}" title="${esc(v.text)}"${live ? ` style="--d: -${Date.now() % 1100}ms"` : ''}><co-icon name="${v.icon}" size="14"></co-icon><span class="n">${esc(v.name)}</span><span class="i">${esc(v.text)}</span><co-icon class="st" name="${status}" size="13"></co-icon></div>${open ? `<pre class="log tool-out">${esc(typeof t.input === 'string' ? t.input : JSON.stringify(t.input, null, 2))}${t.result !== undefined ? `\n\n→ ${esc(String(t.result))}` : ''}</pre>` : ''}`;
     };
     return `<div class="tools">${groups.map((g, gi) => {
       if (g.items.length === 1) return row(g.items[0], `${keyPrefix}-${gi}`);
       const k = `${keyPrefix}-g${gi}`;
       const open = ai.openTools[k];
       const err = g.items.some((x) => x.isError);
-      return `<div class="tool group${err ? ' err' : ''}" data-key="${k}"><co-icon name="${TOOL_ICON[g.name] || 'wrench'}" size="14"></co-icon><span class="n">${esc(g.name)}</span><span class="i">${g.items.length} ${g.name === 'Read' ? 'files' : 'calls'}${open ? '' : ' · ' + esc(g.items.map((x) => toolView(x).text.split('/').pop()).slice(0, 3).join(', '))}</span><co-icon class="st" name="${open ? 'caret-up' : 'caret-down'}" size="13"></co-icon></div>${open ? `<div class="tools nested">${g.items.map((t, ti) => row(t, `${k}-${ti}`)).join('')}</div>` : ''}`;
+      return `<div class="tool group${err ? ' err' : ''}${g.items[0].sub ? ' sub' : ''}" data-key="${k}"><co-icon name="${TOOL_ICON[g.name] || 'wrench'}" size="14"></co-icon><span class="n">${esc(g.name)}</span><span class="i">${g.items.length} ${g.name === 'Read' ? 'files' : 'calls'}${open ? '' : ' · ' + esc(g.items.map((x) => toolView(x).text.split('/').pop()).slice(0, 3).join(', '))}</span><co-icon class="st" name="${open ? 'caret-up' : 'caret-down'}" size="13"></co-icon></div>${open ? `<div class="tools nested">${g.items.map((t, ti) => row(t, `${k}-${ti}`)).join('')}</div>` : ''}`;
     }).join('')}</div>`;
   }
 
@@ -1304,7 +2123,7 @@
     return `<div class="ask"><div class="h"><co-icon name="shield-warning" size="16"></co-icon>Claude wants to use ${esc(r.tool)}</div><pre class="log">${esc(String(detail))}</pre>${r.reason ? `<div class="small muted">${esc(r.reason)}</div>` : ''}<div class="opts"><co-button variant="success" size="sm" icon-left="check" label="Allow" data-answer="${esc(r.id)}" data-behavior="allow"></co-button><co-button variant="stroke" size="sm" icon-left="x" label="Deny" data-answer="${esc(r.id)}" data-behavior="deny"></co-button></div></div>`;
   }
 
-  const aiHead = ({ title, back = false, actions = '', context = '' }) => `<div class="ai-head"><div class="ai-head-row">${back ? '<co-icon-button id="aiBack" icon="arrow-left" label="Back to topics" variant="ghost" size="xs"></co-icon-button>' : '<span class="lead"><co-icon name="sparkle" size="18"></co-icon></span>'}<div class="t" title="${title}">${title}</div><div class="acts">${actions}<co-icon-button id="aiHide" icon="x" label="Close the AI panel" variant="ghost" size="xs"></co-icon-button></div></div>${context ? `<div class="ai-line">${context}</div>` : ''}${identityLine()}</div>`;
+  const aiHead = ({ title, back = false, actions = '', badge = '', hint = '' }) => `<div class="ai-head"><div class="ai-head-row">${back ? '<co-icon-button id="aiBack" icon="arrow-left" label="Back to topics" variant="ghost" size="xs"></co-icon-button>' : '<span class="lead"><co-icon name="sparkle" size="18"></co-icon></span>'}<div class="t" title="${hint || title}">${title}</div>${badge}<div class="acts">${actions}<co-icon-button id="aiHide" icon="x" label="Close the AI panel" variant="ghost" size="xs"></co-icon-button></div></div>${identityLine()}</div>`;
   function bindAiHead() {
     if ($('aiHide')) $('aiHide').addEventListener('click', () => setAiOpen(false));
     if ($('aiBack')) $('aiBack').addEventListener('click', () => { stopPolling(); ai.topic = null; ai.data = null; ai.live = null; writeRoute(); loadTopics(ai.domain).then(renderAi); });
@@ -1355,10 +2174,11 @@
   topicModal.addEventListener('coClose', () => closeModal('topicModal'));
 
   if (!token) {
-    $('detail').innerHTML = '<div class="panel empty"><co-empty-state icon="link" heading="Open the page from the terminal link" description="The link the terminal printed carries a one-time token this page needs."></co-empty-state></div>';
+    $('detail').innerHTML = '<div class="panel empty"><co-empty-state icon="link" heading="Open the link from the terminal" description="npm run ui prints a link. Open it once in this browser and the page remembers it."></co-empty-state></div>';
   } else {
     checkServer();
     scheduleConnCheck();
+    initChatResize();
     loadAccounts().catch((err) => { $('detail').innerHTML = `<div class="panel section"><co-helper-text status="error" message="${esc(err.message)}"></co-helper-text></div>`; });
   }
 })();

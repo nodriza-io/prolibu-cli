@@ -95,7 +95,7 @@ function createSession(opts) {
         const ti = hookInput.tool_input || {};
         const file = ti.file_path || ti.notebook_path;
         if (insideAccount(rootDir, domain, file)) return {};
-        return { hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'deny', permissionDecisionReason: `Edits are limited to accounts/${domain}/ in this topic (turn the scope switch off in the panel to allow ${file}).` } };
+        return { hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'deny', permissionDecisionReason: `Edits are limited to accounts/${domain}/ in this topic, and ${file} is outside it.` } };
       }],
     }],
   };
@@ -110,7 +110,12 @@ function createSession(opts) {
         settingSources: ['project'],
         systemPrompt: { type: 'preset', preset: 'claude_code', append: systemAppend(opts) },
         permissionMode: state.permissionMode,
+        // Lets the person switch to "Never ask" later in the same session; the SDK refuses that
+        // switch otherwise. It changes nothing by itself: the chosen mode still decides.
+        allowDangerouslySkipPermissions: true,
         includePartialMessages: true,
+        // The model's thinking arrives as a summary, for the timeline (the default sends none).
+        thinking: { type: 'adaptive', display: 'summarized' },
         abortController: abort,
         canUseTool,
         hooks,
@@ -122,6 +127,7 @@ function createSession(opts) {
     // login problem, an API error) arrives only as a whole assistant message. Track which replies
     // streamed so the others are not lost.
     const streamed = new Set();
+    const thought = new Set(); // replies whose thinking streamed
     let streaming = null;
     try {
       for await (const msg of q) {
@@ -141,9 +147,13 @@ function createSession(opts) {
           const ev = msg.event || {};
           if (ev.type === 'message_start' && ev.message) streaming = ev.message.id || null;
           if (ev.type === 'content_block_delta' && ev.delta && ev.delta.type === 'text_delta' && !msg.parent_tool_use_id) { if (streaming) streamed.add(streaming); emit({ type: 'assistant.delta', text: ev.delta.text }); }
+          // The model's reasoning, when the runtime shares it: a step of the page's timeline.
+          if (ev.type === 'content_block_delta' && ev.delta && ev.delta.type === 'thinking_delta' && ev.delta.thinking && !msg.parent_tool_use_id) { if (streaming) thought.add(streaming); emit({ type: 'assistant.thinking', text: ev.delta.thinking }); }
         } else if (msg.type === 'assistant') {
           const content = (msg.message && Array.isArray(msg.message.content)) ? msg.message.content : [];
           const text = content.filter((b) => b.type === 'text').map((b) => b.text || '').join('');
+          const thinking = content.filter((b) => b.type === 'thinking').map((b) => b.thinking || '').join('\n');
+          if (!msg.error && thinking.trim() && !msg.parent_tool_use_id && !thought.has(msg.message && msg.message.id)) emit({ type: 'assistant.thinking', text: thinking });
           if (msg.error) emit({ type: 'agent.error', kind: String(msg.error), message: text || String(msg.error) });
           else if (text && !msg.parent_tool_use_id && !streamed.has(msg.message && msg.message.id)) emit({ type: 'assistant.delta', text });
           for (const b of content) {
@@ -197,7 +207,9 @@ function createSession(opts) {
     },
     async setPermissionMode(mode) {
       state.permissionMode = mode;
-      if (q && q.setPermissionMode) { try { await q.setPermissionMode(mode); } catch { /* not live yet */ } }
+      if (q && q.setPermissionMode && started) {
+        await q.setPermissionMode(mode); // a refusal reaches the manager, which restarts the session in this mode
+      }
     },
     setScopeEdits(on) { state.scopeEdits = Boolean(on); },
     async setModel(model) {
@@ -209,4 +221,56 @@ function createSession(opts) {
   };
 }
 
-module.exports = { createSession, systemAppend, insideAccount, cleanEnv };
+// The plan's usage windows (what /usage shows), as the page draws them: percent used, 0 to 100.
+function normalizeUsage(raw, now = Date.now()) {
+  if (!raw || typeof raw !== 'object') return null;
+  const rl = raw.rate_limits && typeof raw.rate_limits === 'object' ? raw.rate_limits : {};
+  const windows = [];
+  const add = (key, short, label, w) => {
+    if (!w || typeof w !== 'object' || windows.some((x) => x.short === short)) return;
+    const pct = typeof w.utilization_precise === 'number' ? w.utilization_precise : w.utilization;
+    if (typeof pct !== 'number' || !Number.isFinite(pct)) return;
+    windows.push({ key, short, label, pct: Math.max(0, Math.round(pct * 10) / 10), resetsAt: typeof w.resets_at === 'string' ? w.resets_at : null });
+  };
+  add('five_hour', '5h', '5-hour window', rl.five_hour);
+  add('seven_day', '7d', '7-day window', rl.seven_day);
+  add('seven_day_opus', 'Opus', '7-day window of Opus', rl.seven_day_opus);
+  add('seven_day_sonnet', 'Sonnet', '7-day window of Sonnet', rl.seven_day_sonnet);
+  for (const m of Array.isArray(rl.model_scoped) ? rl.model_scoped : []) {
+    const name = m && typeof m.display_name === 'string' ? m.display_name.trim().slice(0, 24) : '';
+    if (name) add(`model:${name}`, name, `7-day window of ${name}`, m);
+  }
+  if (rl.extra_usage && rl.extra_usage.is_enabled) add('overage', 'Extra', 'Extra usage this month', rl.extra_usage);
+  return { at: now, available: Boolean(raw.rate_limits_available), subscriptionType: typeof raw.subscription_type === 'string' ? raw.subscription_type : null, windows };
+}
+
+// Asks a short-lived runtime for those windows. No message is sent, so it spends no tokens.
+// The SDK marks the call experimental: a missing method, a failure or a timeout gives null,
+// and the page then shows only the limits the conversation stream reports.
+const USAGE_CALL = 'usage_EXPERIMENTAL_MAY_CHANGE_DO_NOT_RELY_ON_THIS_API_YET';
+async function fetchUsage({ rootDir, timeoutMs = 15000 }) {
+  const { query } = await import('@anthropic-ai/claude-agent-sdk');
+  const abort = new AbortController();
+  let release = () => {};
+  let timer = null;
+  // An input that never says anything and ends when released.
+  const idle = { [Symbol.asyncIterator]: () => ({ next: () => new Promise((r) => { release = () => r({ done: true, value: undefined }); }) }) };
+  const q = query({ prompt: idle, options: { cwd: rootDir, env: cleanEnv(), settingSources: [], abortController: abort } });
+  (async () => { try { for await (const msg of q) void msg; } catch { /* aborted below */ } })();
+  try {
+    if (typeof q[USAGE_CALL] !== 'function') return null;
+    const raw = await Promise.race([
+      q[USAGE_CALL]({ skipBehaviors: true }),
+      new Promise((_, reject) => { timer = setTimeout(() => reject(new Error('The usage call timed out.')), timeoutMs); }),
+    ]);
+    return normalizeUsage(raw);
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timer);
+    release();
+    abort.abort();
+  }
+}
+
+module.exports = { createSession, systemAppend, insideAccount, cleanEnv, normalizeUsage, fetchUsage };

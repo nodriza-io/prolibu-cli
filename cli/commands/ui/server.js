@@ -231,6 +231,7 @@ function makeRoutes(rootDir, baseUrlFor, ai) {
     ['POST', /^\/api\/accounts\/([^/]+)\/ai\/topics\/([a-z0-9-]+)\/stop$/, async (m) => { account(m[1]); return ai.stop(m[1], m[2]); }],
     ['POST', /^\/api\/accounts\/([^/]+)\/ai\/topics\/([a-z0-9-]+)\/end$/, async (m) => { account(m[1]); return ai.close(m[1], m[2]); }],
     ['GET', /^\/api\/ai\/account$/, async () => ai.account()],
+    ['GET', /^\/api\/ai\/limits$/, async () => ai.limits()],
     ['GET', /^\/api\/ai\/templates$/, async () => ({ templates: require('./ai/templates') })],
     ['GET', /^\/api\/accounts\/([^/]+)\/ai\/usage$/, async (m) => { account(m[1]); return topics.usage(rootDir, m[1]); }],
     ['GET', /^\/api\/jobs\/([0-9]+)$/, async (m) => {
@@ -241,8 +242,9 @@ function makeRoutes(rootDir, baseUrlFor, ai) {
   ];
 }
 
-function createServer({ rootDir, token, baseUrlFor, runtimeFactory, authStatus }) {
-  const ai = createManager({ rootDir, runtimeFactory: runtimeFactory || require('./ai/claudeRuntime').createSession, authStatus });
+function createServer({ rootDir, token, baseUrlFor, runtimeFactory, authStatus, usageProbe, usageMinMs }) {
+  // A scripted runtime (the tests) gets no usage probe unless it brings one.
+  const ai = createManager({ rootDir, runtimeFactory: runtimeFactory || require('./ai/claudeRuntime').createSession, authStatus, usageProbe: usageProbe || (runtimeFactory ? null : require('./ai/claudeRuntime').fetchUsage), usageMinMs });
   const routes = makeRoutes(rootDir, baseUrlFor, ai);
   const server = http.createServer(async (req, res) => {
     try {
@@ -359,6 +361,9 @@ async function start(flags = {}) {
   // page; before, it ended the process and the page only saw "Failed to fetch".
   const report = (kind) => (err) => console.error(chalk.red(`\n⚠ ${kind}: ${err && err.stack ? err.stack.split('\n').slice(0, 4).join('\n') : err}`) + chalk.gray('\n   The server keeps running.'));
   process.on('uncaughtException', report('Unexpected error'));
+  // The SDK warns on every "Never ask" session that canUseTool is skipped: that is the point of the mode.
+  process.removeAllListeners('warning');
+  process.on('warning', (w) => { if (w && w.code !== 'CLAUDE_SDK_CAN_USE_TOOL_SHADOWED') console.warn(`${w.name}: ${w.message}`); });
   process.on('unhandledRejection', report('Unhandled promise rejection'));
   if (flags.open !== false) openBrowser(url);
   else console.log(chalk.gray('   Open the link above in your browser.'));

@@ -123,9 +123,16 @@ npm run ui:terminal                       # the same as a menu in the terminal
 
 Both are a view over the accounts under `accounts/`. The page keeps the account, tab, AI panel
 and topic in the URL hash (`#<domain>/<tab>/ai/<topic>`), so refresh, back and forward restore
-where you were. The web page runs on
-`http://127.0.0.1:4848` (or a free port), answers only this computer, and its API needs the
-one-time token in the link the terminal prints. It is built with Cobalt, Prolibu's design
+where you were. With no account in the address it opens on a home: the accounts on the left,
+and on the right a welcome band over what the page does (the title in the top bar goes back
+to it). The moving backdrop of that band is drawn with WebGL by the page itself, with no
+library and no network; it stops while it is off screen and is a still picture when the
+system asks for reduced motion. The web page
+runs on `http://127.0.0.1:4848` (or a free port), answers only this computer, and its API
+needs the token in the link the terminal prints. The browser keeps that token after the first
+visit and takes it out of the address, so the plain address works from then on. If the server
+stops, a red bar across the top says so and the page reconnects by itself when it is back.
+It is built with Cobalt, Prolibu's design
 system, served from `node_modules` (`@prolibu-suite/cobalt-core`, `cobalt-tokens`, the Phosphor
 icons and the Geist font come with `npm install`), so it works without an account and offline;
 it follows the system's light or dark theme. The terminal menu needs a terminal (it refuses
@@ -176,18 +183,29 @@ to run from a pipe or a script; agents use the flag commands below).
   Each topic keeps one live session while the page is open; reopening a topic (or opening it
   on another machine) seeds a new session with `subject.md`, `summary.md` and the last turns.
   The agent is told which account it is on, follows `AGENTS.md` and the `prolibu-*` skills, and
-  by default may only edit files under `accounts/<domain>/` (a switch in the panel lifts that).
-  Permission mode per topic, saved with the topic: **auto** (Claude Code's classifier decides and
+  may only edit files under `accounts/<domain>/`.
+  The message box is laid out like the Claude Code box in VS Code: the text with a microphone
+  button, and under it one toolbar with **+** (attach images, dictation language), the model and
+  effort menu, the permissions menu and Send (Enter sends, Shift+Enter breaks the line). The
+  microphone dictates into the box through the browser's own speech recognition (Chrome, Edge
+  and Safari; hidden where the browser has none): Chrome and Edge send the audio to their
+  vendor's speech service, so it needs the internet. Every choice is saved with its topic, so
+  each chat keeps its own model, effort and permissions.
+  Permission mode per topic: **auto** (Claude Code's classifier decides and
   asks only when unsure; the default on test accounts), "edit files freely, ask for commands",
   "ask before every tool" (the default on production), "plan only", or "never ask". Tool calls
   that Claude Code auto-approves (read-only commands such as `ls`) run without a prompt, as in
   the terminal. Per topic you also pick the **model** (the catalog the runtime reports) and the
   **effort** level; a model change applies to the live session, an effort change restarts it with
-  the topic context. The panel footer shows the Claude login of this machine (e-mail, plan,
-  organisation), the usage of the subscription windows (5-hour, 7-day) as reported during the
-  turns, and the token totals of the topic and of the account (with a cost estimate at API
-  prices, informative only on a subscription). The account's API key is redacted from everything
-  that is saved.
+  the topic context. Under the title, one line shows how much of the Claude plan is used: a meter
+  per window the plan has (5-hour, 7-day, per model), read from the plan itself every 20 seconds
+  while a reply runs, when it ends, and every 90 seconds while the panel is open. Reading it
+  sends no message and spends no tokens; it uses a call the Agent SDK marks as experimental, so
+  if a future SDK drops it the line falls back to the limits reported during the turns. The
+  Claude login of this machine (e-mail, plan, organisation) is in the tooltip of that line. The
+  toolbar shows the topic's cost estimate at API prices (informative only on a subscription),
+  with its token totals in the tooltip; the list of topics shows the totals of the account.
+  The account's API key is redacted from everything that is saved.
 - **Brand kit**: the `prolibu-brand-assets` skill builds `accounts/<domain>/assets/` (brand.json,
   logos/, colors/, fonts/, images/, guidelines/) from the client's website and brand manual, and
   generates what other skills load: `colors/cobalt.css` for Cobalt sites, `fonts/fonts.css`, and

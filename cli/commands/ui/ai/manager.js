@@ -11,6 +11,8 @@ const topics = require('./topics');
 const BUFFER_MAX = 4000;
 const POLL_WAIT_MS = 20000;
 const SEED_TURNS = 10;
+const THINK_MAX = 20000; // characters of one reasoning step kept while the turn runs
+const USAGE_MIN_MS = 10000; // the plan windows are asked again no sooner than this
 
 // `claude auth status --json`: who this machine is logged in as. Cached a few minutes.
 function claudeAuthStatus() {
@@ -34,11 +36,12 @@ function claudePlan() {
   return {};
 }
 
-function createManager({ rootDir, runtimeFactory, authStatus = claudeAuthStatus }) {
+function createManager({ rootDir, runtimeFactory, authStatus = claudeAuthStatus, usageProbe = null, usageMinMs = USAGE_MIN_MS }) {
   const live = new Map();
   const limits = {}; // rateLimitType → latest info (the Claude account's windows, shared by every topic)
   let models = null; // last catalog the runtime reported
   let claudeAccount = null; // last accountInfo() the runtime reported
+  const usage = { at: 0, value: null, pending: null }; // the plan's usage windows, from usageProbe
   let authCache = { at: 0, value: null }; // `${domain}/${slug}` → { domain, slug, runtime, session, events, seq, waiters, turn, who, secret }
   const key = (domain, slug) => `${domain}/${slug}`;
   const who = topics.currentUser(rootDir);
@@ -75,9 +78,16 @@ function createManager({ rootDir, runtimeFactory, authStatus = claudeAuthStatus 
     } else if (event.type === 'agent.error' && t) {
       t.error = { kind: event.kind || 'error', message: event.message || '' };
     } else if (event.type === 'assistant.delta' && t) {
+      // steps: the order things happened in (text, reasoning, tool calls), for the page's timeline.
       t.text += event.text;
+      const last = t.steps[t.steps.length - 1];
+      if (last && last.k === 'text') last.n += event.text.length; else t.steps.push({ k: 'text', n: event.text.length });
+    } else if (event.type === 'assistant.thinking' && t) {
+      const last = t.steps[t.steps.length - 1];
+      if (last && last.k === 'think') { if (last.text.length < THINK_MAX) last.text += event.text; } else t.steps.push({ k: 'think', text: String(event.text || '') });
     } else if (event.type === 'tool.use' && t) {
-      t.tools.push({ id: event.id, name: event.name, input: event.input, result: undefined, isError: false });
+      t.steps.push({ k: 'tool', i: t.tools.length });
+      t.tools.push({ id: event.id, name: event.name, input: event.input, result: undefined, isError: false, sub: Boolean(event.parent) });
     } else if (event.type === 'tool.result' && t) {
       const tool = t.tools.find((x) => x.id === event.id);
       if (tool) { tool.result = event.text; tool.isError = event.isError; }
@@ -91,7 +101,7 @@ function createManager({ rootDir, runtimeFactory, authStatus = claudeAuthStatus 
         const tools = t.tools.map((x) => ({ ...x, decision: (t.requests.find((r) => r.tool === x.name && r.decision) || {}).decision }));
         const stored = topics.appendMessage({
           rootDir, domain: entry.domain, slug: entry.slug, session: entry.session, secret: entry.secret,
-          message: { role: 'assistant', text: t.text, error: t.error || undefined, tools, usage: event.usage ? { ...event.usage, costUsd: event.costUsd, durationMs: event.durationMs } : undefined },
+          message: { role: 'assistant', text: t.text, steps: t.steps, error: t.error || undefined, tools, usage: event.usage ? { ...event.usage, costUsd: event.costUsd, durationMs: event.durationMs } : undefined },
         });
         event.messageId = stored.id;
         entry.turn = null;
@@ -152,11 +162,23 @@ function createManager({ rootDir, runtimeFactory, authStatus = claudeAuthStatus 
       }
       if (model !== undefined && (model || null) !== (entry.model || null)) { entry.model = model || null; await entry.runtime.setModel(entry.model || undefined); }
       if (entry.runtime.state.running) throw Object.assign(new Error('Wait for the current reply to finish (or stop it).'), { status: 409 });
-      if (permissionMode && permissionMode !== entry.permissionMode) { entry.permissionMode = permissionMode; await entry.runtime.setPermissionMode(permissionMode); }
+      if (permissionMode && permissionMode !== entry.permissionMode) {
+        try {
+          await entry.runtime.setPermissionMode(permissionMode);
+          entry.permissionMode = permissionMode;
+        } catch {
+          // The live session refused the switch: start a new one in that mode, keeping the conversation.
+          const carry = { seq: entry.seq, events: entry.events };
+          entry.runtime.stop();
+          live.delete(key(domain, slug));
+          entry = ensure(domain, slug, { permissionMode, scopeEdits, model, effort }, carry);
+          record(entry, { type: 'session.restarted', reason: 'permissionMode' });
+        }
+      }
       if (typeof scopeEdits === 'boolean' && scopeEdits !== entry.scopeEdits) { entry.scopeEdits = scopeEdits; entry.runtime.setScopeEdits(scopeEdits); }
       const attached = images.map((im) => ({ file: im.file, mediaType: im.mediaType }));
       topics.appendMessage({ rootDir, domain, slug, session: entry.session, secret: entry.secret, message: { role: 'user', who, text: clean, attachments: attached } });
-      entry.turn = { text: '', tools: [], requests: [] };
+      entry.turn = { text: '', tools: [], requests: [], steps: [] };
       record(entry, { type: 'turn.start', who, text: topics.redact(clean, entry.secret), attachments: attached });
       entry.runtime.send(clean, images.map((im) => ({ mediaType: im.mediaType, data: im.data })));
       return { seq: entry.seq };
@@ -196,6 +218,17 @@ function createManager({ rootDir, runtimeFactory, authStatus = claudeAuthStatus 
         organization: (claudeAccount && claudeAccount.organization) || auth.orgName || plan.organization || null, subscriptionType: auth.subscriptionType || (claudeAccount && claudeAccount.subscriptionType) || null, plan: plan.plan || null, rateLimitTier: plan.rateLimitTier || null,
         error: auth.error || null, rateLimits: limits, models, who: who,
       };
+    },
+    // The plan's usage windows, read again when the last reading is older than usageMinMs (one
+    // probe at a time). A failed reading, or one without windows, keeps the previous one.
+    async limits() {
+      if (usageProbe && !usage.pending && Date.now() - usage.at >= usageMinMs) {
+        usage.pending = Promise.resolve().then(() => usageProbe({ rootDir })).then((v) => {
+          if (v && (v.windows.length || !v.available || !usage.value)) usage.value = v;
+        }, () => {}).then(() => { usage.at = Date.now(); usage.pending = null; });
+      }
+      if (usage.pending) await usage.pending;
+      return { usage: usage.value, rateLimits: limits };
     },
     close(domain, slug) {
       const entry = live.get(key(domain, slug));

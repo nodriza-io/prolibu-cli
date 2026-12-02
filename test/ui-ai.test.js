@@ -22,6 +22,7 @@ function fakeRuntime(opts) {
     get state() { return { running, closed, started: true, permissionMode: opts.permissionMode, scopeEdits: opts.scopeEdits }; },
     send(text, images = []) {
       opts.lastImages = images;
+      opts.ran = true;
       running = true;
       setTimeout(async () => {
         emit({ type: 'session.init', sessionId: 'fake-1', model: opts.model || 'fake-model', apiKeySource: 'none', tools: 3, skills: 2, version: '0' });
@@ -34,6 +35,7 @@ function fakeRuntime(opts) {
           return;
         }
         emit({ type: 'rate_limit', info: { status: 'allowed', rateLimitType: 'five_hour', utilization: 0.42, resetsAt: 1800000000 } });
+        emit({ type: 'assistant.thinking', text: `Plan: read the profile (${SECRET}).` });
         emit({ type: 'assistant.delta', text: 'Hello. ' });
         emit({ type: 'tool.use', id: 't1', name: 'Read', input: { file_path: `accounts/${DOMAIN}/profile.json` } });
         emit({ type: 'tool.result', id: 't1', text: `{"apiKey": "${SECRET}"}`, isError: false });
@@ -49,7 +51,8 @@ function fakeRuntime(opts) {
       }, 10);
     },
     answer(id, decision) { const r = pending.get(id); if (!r) return false; pending.delete(id); r(decision); return true; },
-    async setPermissionMode(mode) { opts.permissionMode = mode; },
+    // Like the SDK, a live session may refuse a switch: here "plan" is refused once a turn ran.
+    async setPermissionMode(mode) { if (mode === 'plan' && opts.ran) throw new Error('refused'); opts.permissionMode = mode; },
     async setModel(model) { opts.model = model; },
     setScopeEdits(on) { opts.scopeEdits = on; },
     async interrupt() { for (const [, r] of pending) r({ behavior: 'deny' }); pending.clear(); },
@@ -82,6 +85,20 @@ describe('AI topics storage', () => {
     expect(list.map((t) => t.slug).sort()).toEqual(['branding', 'branding-2']);
     expect(list.find((t) => t.slug === 'branding-2').resources).toEqual(['sites/maps']);
     expect(() => topics.createTopic({ rootDir: root, domain: DOMAIN, title: '  ' })).toThrow(/title/);
+  });
+
+  it('keeps the order of a reply only when it had more than text and the lengths add up', () => {
+    const session = topics.startSession({ rootDir: root, domain: DOMAIN, slug: 'branding-2', who: 'ana@x.com', provider: 'claude' });
+    const add = (message) => topics.appendMessage({ rootDir: root, domain: DOMAIN, slug: 'branding-2', session, secret: SECRET, message: { role: 'assistant', ...message } });
+    expect(add({ text: 'Only text.', steps: [{ k: 'text', n: 10 }] }).steps).toBeUndefined();
+    const tools = [{ name: 'Bash', input: { command: 'ls' }, result: 'a', sub: true }];
+    const kept = add({ text: 'One. Two.', tools, steps: [{ k: 'text', n: 5 }, { k: 'tool', i: 0 }, { k: 'tool', i: 7 }, { k: 'text', n: 4 }] });
+    expect(kept.steps).toEqual([{ k: 'text', n: 5 }, { k: 'tool', i: 0 }, { k: 'text', n: 4 }]);
+    expect(kept.tools[0].sub).toBe(true);
+    // The key split across two pieces is redacted in the whole text: the lengths no longer match.
+    const half = Math.floor(SECRET.length / 2);
+    const text = `a ${SECRET} b`;
+    expect(add({ text, tools, steps: [{ k: 'text', n: 2 + half }, { k: 'tool', i: 0 }, { k: 'text', n: text.length - 2 - half }] }).steps).toBeUndefined();
   });
 
   it('stores messages per session, redacts the key and regenerates the transcript', () => {
@@ -186,6 +203,13 @@ describe('AI routes with a scripted runtime', () => {
     expect(topic.data.messages.map((m) => m.role)).toEqual(['user', 'assistant']);
     expect(topic.data.messages[1].text).toBe('Hello. Done (key was [redacted]).');
     expect(topic.data.messages[1].tools[0].name).toBe('Read');
+    // The order of the reply is kept for the timeline: reasoning, text, the tool call, text.
+    const steps = topic.data.messages[1].steps;
+    expect(steps.map((x) => x.k)).toEqual(['think', 'text', 'tool', 'text']);
+    expect(steps[0].text).toBe('Plan: read the profile ([redacted]).');
+    expect(steps[1].n).toBe('Hello. '.length);
+    expect(steps[2].i).toBe(0);
+    expect(steps[1].n + steps[3].n).toBe(topic.data.messages[1].text.length);
     expect(topic.data.messages[1].usage.costUsd).toBe(0.01);
     expect(topic.data.live.active).toBe(true);
     expect(topic.data.live.init.model).toBe('fake-model');
@@ -350,5 +374,69 @@ describe('AI routes with a scripted runtime', () => {
     expect(topic.data.messages[0].attachments).toEqual([{ file: att.file, mediaType: 'image/png' }]);
     expect(fs.readFileSync(path.join(root, 'accounts', DOMAIN, 'ai', slug, 'transcript.md'), 'utf8')).toContain(`![image](attachments/${att.file})`);
     server.ai.close(DOMAIN, slug);
+  });
+
+  it('a mode the live session refuses starts a new session in that mode, keeping the conversation', async () => {
+    const slug = (await call(`/api/accounts/${DOMAIN}/ai/topics`, { method: 'POST', body: { title: 'Mode switch' } })).data.slug;
+    const n = created.length;
+    await call(`/api/accounts/${DOMAIN}/ai/topics/${slug}/messages`, { method: 'POST', body: { text: 'hit the limit', permissionMode: 'default' } });
+    await waitFor(slug, 'turn.done');
+    const seq = (await call(`/api/accounts/${DOMAIN}/ai/topics/${slug}/events?after=0&wait=0`)).data.next;
+    expect((await call(`/api/accounts/${DOMAIN}/ai/topics/${slug}/messages`, { method: 'POST', body: { text: 'hit the limit again', permissionMode: 'plan' } })).status).toBe(202);
+    expect(created.length).toBe(n + 2);
+    expect(created[n + 1].opts.permissionMode).toBe('plan');
+    expect(created[n + 1].opts.seed.map((m) => m.text)).toContain('hit the limit');
+    const { events } = await waitFor(slug, 'turn.done', seq);
+    expect(events.some((e) => e.type === 'session.restarted' && e.reason === 'permissionMode')).toBe(true);
+    server.ai.close(DOMAIN, slug);
+  });
+});
+
+describe('Plan usage windows', () => {
+  const { normalizeUsage } = require('../cli/commands/ui/ai/claudeRuntime');
+  const { createManager } = require('../cli/commands/ui/ai/manager');
+
+  it('turns the /usage data into windows in percent, skipping the empty ones', () => {
+    const u = normalizeUsage({
+      subscription_type: 'max', rate_limits_available: true,
+      rate_limits: {
+        five_hour: null,
+        seven_day: { utilization: 33, utilization_precise: 32.74, resets_at: '2026-12-08T04:00:00+00:00' },
+        seven_day_opus: { utilization: null, resets_at: null },
+        model_scoped: [{ display_name: 'Fable', utilization: 46, resets_at: '2026-12-08T04:00:00+00:00' }, { display_name: 'Fable', utilization: 99, resets_at: null }, { utilization: 5 }],
+        extra_usage: { is_enabled: false, utilization: 10 },
+      },
+    }, 1000);
+    expect(u).toEqual({ at: 1000, available: true, subscriptionType: 'max', windows: [
+      { key: 'seven_day', short: '7d', label: '7-day window', pct: 32.7, resetsAt: '2026-12-08T04:00:00+00:00' },
+      { key: 'model:Fable', short: 'Fable', label: '7-day window of Fable', pct: 46, resetsAt: '2026-12-08T04:00:00+00:00' },
+    ] });
+    expect(normalizeUsage({ subscription_type: null, rate_limits_available: false, rate_limits: null })).toMatchObject({ available: false, windows: [] });
+    expect(normalizeUsage(null)).toBeNull();
+  });
+
+  it('reads the windows one probe at a time, not more often than the minimum, and keeps the last good reading', async () => {
+    const answers = [{ at: 1, available: true, windows: [{ key: 'seven_day', pct: 10 }] }, null, { at: 3, available: true, windows: [] }, { at: 4, available: true, windows: [{ key: 'seven_day', pct: 12 }] }];
+    let calls = 0;
+    const usageProbe = async () => { calls += 1; await sleep(20); const v = answers.shift(); if (v === null) throw new Error('no network'); return v; };
+    const manager = createManager({ rootDir: os.tmpdir(), runtimeFactory: () => ({}), authStatus: async () => ({ loggedIn: true }), usageProbe, usageMinMs: 60 });
+    const [a, b] = await Promise.all([manager.limits(), manager.limits()]);
+    expect(calls).toBe(1);
+    expect(a.usage.windows[0].pct).toBe(10);
+    expect(b).toEqual(a);
+    expect((await manager.limits()).usage.at).toBe(1); // too soon: no new probe
+    expect(calls).toBe(1);
+    await sleep(70);
+    expect((await manager.limits()).usage.at).toBe(1); // the probe failed
+    await sleep(70);
+    expect((await manager.limits()).usage.at).toBe(1); // a reading without windows does not erase them
+    await sleep(70);
+    expect((await manager.limits()).usage.windows[0].pct).toBe(12);
+    expect(calls).toBe(4);
+  });
+
+  it('answers without a probe', async () => {
+    const manager = createManager({ rootDir: os.tmpdir(), runtimeFactory: () => ({}), authStatus: async () => ({ loggedIn: true }) });
+    expect(await manager.limits()).toEqual({ usage: null, rateLimits: {} });
   });
 });

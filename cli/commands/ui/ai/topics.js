@@ -22,6 +22,7 @@ const PERMISSION_MODES = ['auto', 'acceptEdits', 'default', 'plan', 'bypassPermi
 const EFFORTS = ['low', 'medium', 'high', 'xhigh', 'max'];
 const MODEL_RE = /^[a-z0-9][a-z0-9.:_-]{1,79}$/i;
 const MAX_TOOL_TEXT = 1200;
+const MAX_THINK_TEXT = 2000;
 
 function aiDir(rootDir, domain) {
   return path.join(rootDir, 'accounts', domain, 'ai');
@@ -275,8 +276,11 @@ function appendMessage({ rootDir, domain, slug, session, message, secret }) {
       result: t.result === undefined ? undefined : clip(redact(typeof t.result === 'string' ? t.result : JSON.stringify(t.result), secret), MAX_TOOL_TEXT),
       isError: Boolean(t.isError),
       decision: t.decision,
+      sub: t.sub ? true : undefined,
     }));
   }
+  const steps = storedSteps(message, m, secret);
+  if (steps) m.steps = steps;
   if (message.usage) m.usage = message.usage;
   if (Array.isArray(message.attachments) && message.attachments.length) m.attachments = message.attachments.filter((a) => a && ATTACH_RE.test(a.file)).map((a) => ({ file: a.file, mediaType: a.mediaType }));
   if (message.error && message.error.kind) m.error = { kind: String(message.error.kind).slice(0, 40), message: clip(redact(String(message.error.message || ''), secret), MAX_TOOL_TEXT) };
@@ -292,6 +296,25 @@ function appendMessage({ rootDir, domain, slug, session, message, secret }) {
   }
   regenerateTranscript(rootDir, domain, slug);
   return m;
+}
+
+// The order of a reply (text, reasoning, tool calls) for the page's timeline. Text steps are
+// lengths into the stored text, tool steps are indexes into the stored tools. Kept only when the
+// reply had more than text, and only when the lengths still add up to the text as it was stored.
+function storedSteps(message, m, secret) {
+  const steps = Array.isArray(message.steps) ? message.steps : [];
+  if (!steps.some((s) => s && (s.k === 'tool' || s.k === 'think'))) return null;
+  const out = [];
+  let total = 0;
+  for (const s of steps) {
+    if (!s) continue;
+    if (s.k === 'text' && Number.isInteger(s.n) && s.n > 0) { out.push({ k: 'text', n: s.n }); total += s.n; }
+    else if (s.k === 'tool' && m.tools && m.tools[s.i]) out.push({ k: 'tool', i: s.i });
+    else if (s.k === 'think' && String(s.text || '').trim()) out.push({ k: 'think', text: clip(redact(String(s.text), secret), MAX_THINK_TEXT) });
+  }
+  // A redaction across two pieces or a clipped text changes the lengths: the page then shows text and tools the plain way.
+  if (total !== m.text.length) return null;
+  return out;
 }
 
 function setProviderSession(session, providerSessionId, model) {
