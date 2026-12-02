@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><title>TÍTULO DEL DOCUMENTO</title>
+<link rel="stylesheet" href="assets/prolibu-doc.css">
+<link rel="stylesheet" href="assets/prolibu-cliente.css">
+<link rel="stylesheet" href="assets/prolibu-web.css">
+<!-- Short name of the document, shown at the top right from page 2 on. For an internal document also override @bottom-center. -->
+<style>@page { @top-right { content: "NOMBRE CORTO"; } } @page :first { @top-right { content: none; } }</style>
+</head><body class="cliente web">
+<!-- Blocks are optional: keep only the ones the approved outline needs (references/content.md). -->
+
+<!-- Cover in the prolibu.com style: shards (assets/fragmentos.svg), white title, facts card at the bottom. -->
+<header class="portada"><div class="portada-in">
+  <div class="portada-top"><img src="assets/logo-type-claro.svg" alt="Prolibu"><div class="eyebrow">Documento confidencial</div></div>
+  <div class="portada-centro">
+    <div class="eyebrow">Cliente · Tema</div>
+    <h1>Título del <b>documento.</b></h1>
+    <p class="sub">Una o dos frases: de qué trata, para quién es y qué se espera del lector.</p>
+  </div>
+  <div class="ficha">
+    <div><span>Cliente</span><strong>Nombre</strong></div>
+    <div><span>Fecha</span><strong>1 dic 2026</strong></div>
+    <div><span>Referencia</span><strong>Documento o proyecto</strong></div>
+    <div><span>Versión</span><strong>1</strong></div>
+  </div>
+</div></header>
+
+<h2>Introducción</h2>
+<p>Contexto y cómo leer el documento.</p>
+
+<h2>Resumen</h2>
+<table>
+  <thead><tr><th style="width:8%">#</th><th style="width:32%">Tema</th><th>Lo que proponemos</th></tr></thead>
+  <tbody>
+    <tr><td>1</td><td>Tema</td><td>La propuesta en una frase, con <b>lo importante</b> resaltado.</td></tr>
+  </tbody>
+</table>
+
+<!-- Repeat per topic. The panel is only for answering something the client said. -->
+<h2 class="seccion"><span class="num">01</span>Nombre del tema</h2>
+<div class="etiqueta">Comentario 1 de 1 · Sección de referencia</div>
+<div class="panel"><div class="etiqueta">Su comentario, en resumen</div>
+  <p>Lo que planteó el cliente, fiel a lo que dijo.</p></div>
+<div class="etiqueta">Nuestra respuesta</div>
+<p>Respuesta directa y solución propuesta.</p>
+<ul>
+  <li><b>Caso o regla</b>: qué pasa.</li>
+</ul>
+<table>
+  <thead><tr><th style="width:52%">Para definir con ustedes</th><th>Nuestra recomendación</th></tr></thead>
+  <tbody>
+    <tr><td>¿Pregunta concreta que el cliente debe decidir?</td><td>Recomendación y su razón.</td></tr>
+  </tbody>
+</table>
+
+<h2>Alcance</h2>
+<table>
+  <thead><tr><th style="width:50%">Incluye</th><th>No incluye</th></tr></thead>
+  <tbody><tr><td>Entrega concreta.</td><td>Lo que queda por fuera.</td></tr></tbody>
+</table>
+
+<h2>Próximos pasos</h2>
+<table>
+  <thead><tr><th style="width:50%">Paso</th><th style="width:28%">Responsable</th><th>Fecha</th></tr></thead>
+  <tbody><tr><td>Acción concreta.</td><td>Persona o equipo</td><td>Fecha o «por definir»</td></tr></tbody>
+</table>
+
+<h2>Temas propuestos para la reunión</h2>
+<table>
+  <thead><tr><th style="width:30%">Tema</th><th style="width:14%">Tiempo</th><th>Qué decidimos</th></tr></thead>
+  <tbody><tr><td>Tema</td><td>15 min</td><td>Decisión uno · decisión dos</td></tr></tbody>
+</table>
+
+</body></html>

@@ -1,0 +1,100 @@
+/* Prolibu document styles. Tokens taken from prolibu.com (Nov 2026). */
+@font-face{font-family:Geist;src:url(fonts/Geist-Regular.woff2) format("woff2");font-weight:400}
+@font-face{font-family:Geist;src:url(fonts/Geist-Medium.woff2) format("woff2");font-weight:500}
+@font-face{font-family:Geist;src:url(fonts/Geist-SemiBold.woff2) format("woff2");font-weight:600}
+@font-face{font-family:Geist;src:url(fonts/Geist-Bold.woff2) format("woff2");font-weight:700}
+@font-face{font-family:"Geist Mono";src:url(fonts/GeistMono-Regular.woff2) format("woff2");font-weight:400}
+@font-face{font-family:"Geist Mono";src:url(fonts/GeistMono-Medium.woff2) format("woff2");font-weight:500}
+
+:root {
+  --tinta: #1f1c1b;      /* text, rules */
+  --crema: #f7f6f0;      /* footer band, callouts, text on dark */
+  --crema-2: #f3f2ec;    /* inline code background */
+  --linea: #e5e5e5;      /* hairlines */
+  --gris: #9b958a;       /* mono labels */
+  --gris-texto: #585858; /* secondary text */
+  --azul: #2563eb;       /* accent */
+  --verde: #02a270;      /* done / ok */
+  --amarillo: #fdbf00;   /* in progress / warning */
+  --rosa: #f32a73;       /* brand accent, use sparingly */
+  --rojo: #d92d20;       /* stop / error */
+  --hero: linear-gradient(158deg, #0a0a0a 0%, #0d1a3d 38%, #1d4bc4 82%, #2563eb 100%);
+  --lado: 22mm;          /* horizontal page padding */
+}
+
+* { box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+html, body { margin: 0; }
+body { font-family: Geist, sans-serif; color: var(--tinta); background: #fff; font-size: 10pt; line-height: 1.5; -webkit-font-smoothing: antialiased; }
+b, strong { font-weight: 600; }
+p { margin: 0 0 2.6mm; }
+
+/* One-page documents: wrap everything in .page so the footer sticks to the bottom. */
+.page { height: 278.6mm; overflow: hidden; display: flex; flex-direction: column; }
+.page .body { flex: 1; }
+
+/* Header band */
+.hero { background: var(--hero); color: var(--crema); padding: 12mm var(--lado) 10mm; }
+.hero-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 9mm; }
+.logo { height: 5mm; width: auto; display: block; }
+.eyebrow { font-family: "Geist Mono", monospace; font-size: 7.4pt; letter-spacing: 1.4px; text-transform: uppercase; opacity: .78; }
+h1 { font-weight: 400; font-size: 24pt; line-height: 1.12; letter-spacing: -.9px; margin: 2.5mm 0 2.5mm; }
+h1 b { font-weight: 700; }
+.sub { font-size: 9.8pt; opacity: .82; margin: 0; }
+
+.body { padding: 8mm var(--lado) 0; }
+h2 { font-size: 11pt; font-weight: 600; letter-spacing: -.2px; margin: 4.4mm 0 1.4mm; }
+h3 { font-size: 10.6pt; font-weight: 600; margin: 7mm 0 1.6mm; padding-top: 3mm; border-top: 1px solid var(--tinta); }
+
+/* Letter variant: bigger text, narrower measure */
+.carta { font-size: 11.4pt; line-height: 1.62; }
+.carta .body { padding-top: 14mm; }
+.carta .body p { margin-bottom: 4.8mm; max-width: 162mm; }
+.carta h1 { font-size: 27pt; letter-spacing: -1px; }
+.carta .hero { padding: 15mm 24mm; } .carta .hero-top { margin-bottom: 16mm; }
+.carta { --lado: 24mm; }
+.saludo { font-weight: 500; }
+.firma { margin-top: 10mm; }
+.firma b { display: block; } .firma i { font-style: normal; color: var(--gris-texto); }
+
+/* Callout */
+.box { background: var(--crema); border-left: 3px solid var(--azul); padding: 3.6mm 5mm; margin: 0 0 4mm; break-inside: avoid; }
+.box.aviso { border-left-color: var(--amarillo); }
+
+/* Facts strip: 3 or 4 short facts */
+.facts { display: flex; border-top: 1px solid var(--tinta); border-bottom: 1px solid var(--linea); margin: 0 0 5mm; }
+.carta .facts { margin: 8mm 0; max-width: 168mm; }
+.facts div { flex: 1; padding: 3mm 4mm 3.2mm 0; }
+.facts div + div { border-left: 1px solid var(--linea); padding-left: 4mm; }
+.facts span { display: block; font-family: "Geist Mono", monospace; font-size: 6.9pt; letter-spacing: 1.2px; text-transform: uppercase; color: var(--gris); margin-bottom: .9mm; }
+.facts strong { font-size: 1em; line-height: 1.3; display: flex; align-items: center; }
+
+/* Status dots */
+.dot { display: inline-block; flex: none; width: 2.1mm; height: 2.1mm; border-radius: 50%; margin-right: 1.8mm; background: var(--gris); }
+.ok .dot, .dot.ok { background: var(--verde); }
+.pend .dot, .dot.pend { background: var(--amarillo); }
+.mal .dot, .dot.mal { background: var(--rojo); }
+
+/* Tables */
+table { width: 100%; border-collapse: collapse; margin: 1mm 0; border-top: 1px solid var(--tinta); }
+th { font-family: "Geist Mono", monospace; font-weight: 400; font-size: 6.9pt; letter-spacing: 1.2px; text-transform: uppercase; color: var(--gris); }
+th, td { text-align: left; padding: 1.8mm 3mm 1.8mm 0; border-bottom: 1px solid var(--linea); vertical-align: top; }
+td.s { font-weight: 600; white-space: nowrap; }
+
+ul { margin: 0 0 1mm; padding-left: 4.5mm; } li { margin-bottom: 1mm; } li::marker { color: var(--gris); }
+
+/* Numbered steps (procedures) */
+.step { break-inside: avoid; margin-top: 5mm; }
+.step h2 { font-size: 11.4pt; margin: 0 0 1.4mm; display: flex; align-items: baseline; gap: 3mm; }
+.num { font-family: "Geist Mono", monospace; font-size: 8pt; font-weight: 500; color: var(--azul); letter-spacing: 1px; }
+pre { font-family: "Geist Mono", monospace; font-size: 7.5pt; line-height: 1.5; background: var(--tinta); color: var(--crema); padding: 3mm 4mm; border-radius: 1.5mm; margin: 1.6mm 0 2.2mm; white-space: pre-wrap; word-break: break-all; break-inside: avoid; }
+code { font-family: "Geist Mono", monospace; font-size: .86em; background: var(--crema-2); padding: .2mm 1.2mm; border-radius: 1mm; }
+.seguir { color: var(--verde); font-weight: 600; } .parar { color: var(--rojo); font-weight: 600; }
+
+/* Checklist */
+.check { list-style: none; padding-left: 0; } .check li { padding-left: 6mm; position: relative; }
+.check li::before { content: ""; position: absolute; left: 0; top: 1mm; width: 3mm; height: 3mm; border: 1px solid var(--tinta); border-radius: .6mm; }
+
+/* Footer band (one-page documents) */
+.foot { background: var(--crema); padding: 4.2mm var(--lado); font-size: 8pt; color: var(--gris-texto); }
+.foot.mono { display: flex; justify-content: space-between; font-family: "Geist Mono", monospace; font-size: 6.8pt; letter-spacing: .6px; color: var(--gris); }
+.foot .refs { font-family: "Geist Mono", monospace; font-size: 6.7pt; letter-spacing: .5px; color: var(--gris); margin-top: 1mm; }
