@@ -9,7 +9,8 @@ const accountApi = require('../api/accountClient');
 const CLI = path.join(__dirname, '..', 'prolibu');
 
 const run = (cmd, opts = {}) => execSync(cmd, {
-  stdio: 'pipe', timeout: 30000, env: { ...process.env, FORCE_COLOR: '0' }, ...opts,
+  // No update check: a test run must not fetch, fast-forward this checkout or run npm install.
+  stdio: 'pipe', timeout: 30000, env: { ...process.env, FORCE_COLOR: '0', PROLIBU_SKIP_CHECKS: '1' }, ...opts,
 }).toString();
 
 const git = (dir, args) => execFileSync('git', ['-C', dir, ...args], { stdio: 'pipe' }).toString().trim();

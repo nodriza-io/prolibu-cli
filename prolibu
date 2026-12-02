@@ -1,9 +1,6 @@
 #!/usr/bin/env node
 
-const { parseFlags } = require('./cli/core/flags');
-
 const argv = process.argv;
-const flags = parseFlags(argv);
 const args = argv.slice(2);
 const HELP = new Set(['--help', '-h', 'help']);
 // `./prolibu --help` (or -h, help) prints the same help as `./prolibu` alone.
@@ -50,6 +47,18 @@ const command = HELP.has(args[1]) ? undefined : args[1]; // create, dev, prod, i
     console.log('For more information: https://github.com/nodriza-io/prolibu-cli');
     return;
   }
+
+  // The interface first checks that this copy of the CLI and its packages are current. It runs
+  // before any dependency is loaded: node_modules may be missing or stale.
+  if (objectType === 'ui' || objectType === 'menu') {
+    const check = await require('./cli/core/selfCheck').run();
+    if (check.restarted || check.failed) {
+      process.exitCode = check.failed ? 1 : check.status;
+      return;
+    }
+  }
+  const { parseFlags } = require('./cli/core/flags');
+  const flags = parseFlags(argv);
 
   // Route to object-specific handlers
   if (objectType === 'ui' || objectType === 'menu') {

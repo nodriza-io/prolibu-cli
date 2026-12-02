@@ -119,7 +119,21 @@ npm run ui                                # local web page, opens your browser
 npm run ui:terminal                       # the same as a menu in the terminal
 ./prolibu ui --web --port 5050 --no-open  # choose the port, do not open the browser
 ./prolibu ui --domain dev10.prolibu.com   # terminal menu, straight into one account
+./prolibu ui --web --no-checks            # start without the version and packages check
 ```
+
+Every start first checks this copy of the CLI, so nobody has to remember `git pull` and
+`npm install`:
+
+- **Version.** It fetches the remote branch. When this copy is behind and nothing local is in
+  the way (no uncommitted change to a tracked file, no local commit), it is fast-forwarded and
+  the command starts again on the new code. With local work it only says how many commits
+  behind it is. Without a connection the check is skipped.
+- **Packages.** It compares `node_modules` with `package-lock.json` and runs `npm install` when
+  a package is missing or at another version (a page that looks wrong after an update is
+  usually an older Cobalt in `node_modules`).
+
+`--no-checks` or `PROLIBU_SKIP_CHECKS=1` skips both.
 
 Both are a view over the accounts under `accounts/`. The page keeps the account, tab, AI panel
 and topic in the URL hash (`#<domain>/<tab>/ai/<topic>`), so refresh, back and forward restore
