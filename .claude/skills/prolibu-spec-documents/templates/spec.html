@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><title>TÍTULO DE LA ESPECIFICACIÓN</title>
+<link rel="stylesheet" href="assets/prolibu-doc.css">
+<link rel="stylesheet" href="assets/prolibu-cliente.css">
+<link rel="stylesheet" href="assets/prolibu-web.css">
+<!-- Internal specification. Short name at the top right from page 2 on. -->
+<style>@page { @top-right { content: "NOMBRE CORTO"; } @bottom-center { content: "DOCUMENTO INTERNO"; } } @page :first { @top-right { content: none; } }</style>
+</head><body class="cliente espec web">
+<!-- Keep only the blocks the approved outline needs (references/content.md) and renumber them.
+     After removing a section, fix every "Sección NN" in Pendientes and in the scope. -->
+
+<!-- Cover in the prolibu.com style: shards (assets/fragmentos.svg), white title, facts card at the bottom. -->
+<header class="portada"><div class="portada-in">
+  <div class="portada-top"><img src="assets/logo-type-claro.svg" alt="Prolibu"><div class="eyebrow">Documento interno</div></div>
+  <div class="portada-centro">
+    <div class="eyebrow">Especificación interna · Tipo</div>
+    <h1>Título de la <b>especificación.</b></h1>
+    <p class="sub">Qué se va a construir o configurar y qué problema resuelve.</p>
+  </div>
+  <div class="ficha">
+    <div><span>Proyecto</span><strong>Nombre</strong></div>
+    <div><span>Fecha</span><strong>1 dic 2026</strong></div>
+    <div><span>Versión</span><strong>1</strong></div>
+    <div><span>Estado</span><strong>Borrador</strong></div><!-- Borrador -> Propuesto (to present to the client: also switch "Documento interno" to "Documento confidencial" here and in @bottom-center) -> Aprobado -->
+  </div>
+</div></header>
+
+
+<!-- Scope = only what this document defines. No summary block, no "Incluye / No incluye" table, no client context. -->
+<h2 class="seccion"><span class="num">01</span>Alcance</h2>
+<p>Este documento define cómo funcionará NOMBRE DEL FLUJO en Prolibu:</p>
+<ul>
+  <li>Tema que cubre el documento.</li>
+  <li>Otro tema.</li>
+</ul>
+
+<h2 class="seccion"><span class="num">02</span>Solución propuesta</h2>
+<!-- Never mention the backend code, branches or commits in the document: the Estado column uses product words. -->
+<table>
+  <thead><tr><th style="width:26%">Necesidad</th><th style="width:22%">Ruta</th><th style="width:29%">Por qué y qué no cubre</th><th>Estado</th></tr></thead>
+  <tbody><tr><td>Necesidad</td><td>Configuración, conexión, Script…</td><td>Razón y límite.</td><td>Lo hace Prolibu, se configura, requiere Script, requiere desarrollo o por validar</td></tr></tbody>
+</table>
+
+<h2 class="seccion"><span class="num">03</span>Flujo</h2>
+<!-- Up to 4 boxes per .ruta; add another .ruta for longer flows. -->
+<div class="ruta">
+  <div><div class="etiqueta">Origen</div>Qué lo inicia</div>
+  <div><div class="etiqueta">Proceso</div>Qué se valida o transforma</div>
+  <div><div class="etiqueta">Destino</div>Qué queda al final</div>
+</div>
+<table>
+  <thead><tr><th style="width:8%">Paso</th><th style="width:20%">Quién o sistema</th><th style="width:36%">Qué pasa</th><th>Resultado y siguiente paso</th></tr></thead>
+  <tbody><tr><td>1</td><td>Sistema o perfil</td><td>Acción y condición.</td><td>Resultado.</td></tr></tbody>
+</table>
+
+<h2 class="seccion"><span class="num">04</span>Identidad y mapeo de datos</h2>
+<p>Cómo se reconoce el mismo registro y qué pasa con los existentes y los duplicados.</p>
+<table>
+  <thead><tr><th style="width:22%">Campo en Prolibu</th><th style="width:22%">Campo externo</th><th style="width:14%">Dirección</th><th style="width:14%">Dueño</th><th>Formato, vacío y regla</th></tr></thead>
+  <tbody><tr><td><code>Objeto.campo</code></td><td><code>campo_externo</code></td><td>Entrada, salida o dos vías</td><td>Sistema</td><td>Transformación, valor por defecto y qué hace un vacío.</td></tr></tbody>
+</table>
+
+<h2 class="seccion"><span class="num">05</span>Estados</h2>
+<!-- One table per object and stage field (Contact.stage, Deal.stage...). Never mix stage, priority and Proposal.status.
+     Only the agreed stages, in the order they were given. No "Base" column comparing with the account's default stages. -->
+<h3>Objeto · <code>Objeto.stage</code></h3>
+<!-- Optional board like the site's "Lead Pipeline" mockup: one .col per stage, dot color by type
+     (no class = blue, amarillo = in progress, gris = paused, verde = won, rojo = lost, rosa = other). -->
+<div class="ventana"><div class="ventana-barra">Objeto · Objeto.stage</div><div class="tablero">
+  <div class="col"><div class="col-titulo"><i></i>Etapa inicial</div><div class="tarjeta"><b>Cuándo</b>Qué pasa.</div></div>
+  <div class="col"><div class="col-titulo"><i class="verde"></i>Ganado</div><div class="tarjeta"><b>Cuándo</b>Qué pasa.</div></div>
+</div></div>
+<!-- Integrations only: add an "Equivalente externo" column (pipeline and stage on the other side). -->
+<table>
+  <thead><tr><th style="width:7%">#</th><th style="width:20%">Estado</th><th style="width:35%">Significado</th><th style="width:18%">Tipo</th><th>Datos que pide</th></tr></thead>
+  <tbody><tr><td>1</td><td>Nombre</td><td>Cuándo se usa.</td><td>Inicial, intermedia, ganado o perdido</td><td>Ninguno, o motivo y fecha</td></tr></tbody>
+</table>
+<h3>Cambios de estado</h3>
+<table>
+  <thead><tr><th style="width:20%">Desde</th><th style="width:20%">Hasta</th><th style="width:22%">Quién o qué lo cambia</th><th>Condición y efecto</th></tr></thead>
+  <tbody><tr><td>Estado</td><td>Estado</td><td>Perfil o automatización</td><td>Qué exige, qué dispara y cómo se controla.</td></tr></tbody>
+</table>
+
+<!-- Optional: only if the user asks for it. In flows and CRM setup the data a stage needs goes in the Estados table. -->
+<h2 class="seccion"><span class="num">06</span>Campos</h2>
+<table>
+  <thead><tr><th style="width:32%">Campo</th><th style="width:17%">Nombre visible</th><th style="width:17%">Tipo y opciones</th><th style="width:16%">Obligatorio</th><th>Quién lo ve y edita</th></tr></thead>
+  <tbody><tr><td><code>Objeto.customFields.campo</code></td><td>Nombre</td><td>Texto, lista…</td><td>Siempre o en qué etapa</td><td>Perfiles</td></tr></tbody>
+</table>
+
+<h2 class="seccion"><span class="num">07</span>Permisos y asignación</h2>
+<table>
+  <thead><tr><th style="width:22%">Perfil</th><th style="width:26%">Qué registros ve</th><th style="width:28%">Qué puede hacer</th><th>Cómo se le asignan</th></tr></thead>
+  <tbody><tr><td>Perfil</td><td>Todos, los de su workspace o los suyos</td><td>Acciones por objeto</td><td>Regla</td></tr></tbody>
+</table>
+
+<h2 class="seccion"><span class="num">08</span>Reglas</h2>
+<table>
+  <thead><tr><th style="width:10%">ID</th><th style="width:36%">Cuándo</th><th style="width:32%">Qué debe pasar</th><th>Excepción</th></tr></thead>
+  <tbody><tr><td class="id">R-01</td><td>Condición.</td><td>Resultado.</td><td>Excepción o «ninguna».</td></tr></tbody>
+</table>
+
+<h2 class="seccion"><span class="num">09</span>Errores y operación</h2>
+<table>
+  <thead><tr><th style="width:10%">ID</th><th style="width:26%">Qué falla</th><th style="width:34%">Qué hace el sistema</th><th>Quién se entera y cómo se recupera</th></tr></thead>
+  <tbody><tr><td class="id">E-01</td><td>Falla.</td><td>Bloquea, reintenta o continúa.</td><td>Responsable, aviso y forma de repetirlo.</td></tr></tbody>
+</table>
+<p>Frecuencia, volumen, límites, tipo de acceso, quién lo entrega, registros y cómo se apaga. Sin credenciales.</p>
+
+<!-- Optional: integrations with an initial load, or migrations. Otherwise drop it and renumber. -->
+<h2 class="seccion"><span class="num">10</span>Datos existentes y carga inicial</h2>
+<p>Qué registros cambian o se cargan, desde cuándo, cuántos son, cómo se comprueban y cómo se revierte.</p>
+
+<h2 class="seccion"><span class="num">11</span>Pruebas de aceptación</h2>
+<table>
+  <thead><tr><th style="width:10%">ID</th><th style="width:14%">Cubre</th><th style="width:38%">Datos y acción</th><th>Resultado esperado</th></tr></thead>
+  <tbody><tr><td class="id">P-01</td><td>R-01</td><td>Datos de ejemplo y qué se hace.</td><td>Resultado que se puede comprobar.</td></tr></tbody>
+</table>
+
+<h2 class="seccion"><span class="num">12</span>Salida a producción</h2>
+<table>
+  <thead><tr><th style="width:8%">Paso</th><th style="width:34%">Acción</th><th style="width:20%">Responsable</th><th>Comprobación y vuelta atrás</th></tr></thead>
+  <tbody><tr><td>1</td><td>Acción.</td><td>Persona o «por definir»</td><td>Cómo se comprueba y cómo se revierte.</td></tr></tbody>
+</table>
+
+<h2 class="seccion"><span class="num">13</span>Pendientes y decisiones</h2>
+<table>
+  <thead><tr><th style="width:10%">ID</th><th style="width:30%">Pregunta</th><th style="width:26%">Recomendación</th><th style="width:16%">Responde</th><th>Qué bloquea</th></tr></thead>
+  <tbody><tr><td class="id">D-01</td><td>¿Pregunta concreta?</td><td>Propuesta y su razón.</td><td>Persona o «por definir»</td><td>Sección, regla o «no bloquea»</td></tr></tbody>
+</table>
+
+</body></html>

@@ -48,6 +48,7 @@ working from memory or from the guide.
 | Duplicate contacts and companies: find, merge, archive stale contacts | [`prolibu-data-cleanup`](.claude/skills/prolibu-data-cleanup/SKILL.md) |
 | Read-only access review: roles, record rules, workspaces, who can see a record | [`prolibu-access-review`](.claude/skills/prolibu-access-review/SKILL.md) |
 | Proposal and document designs, fonts, custom views, presentation views | [`prolibu-document-design`](.claude/skills/prolibu-document-design/SKILL.md) |
+| Specification PDF of a CRM flow, CRM setup or integration (interview or meeting notes → outline → branded PDF), or a working document for a client | [`prolibu-spec-documents`](.claude/skills/prolibu-spec-documents/SKILL.md) |
 | Brand kit of an account (`assets/`): logo, colors, fonts, images from the website or the brand manual | [`prolibu-brand-assets`](.claude/skills/prolibu-brand-assets/SKILL.md) |
 | Configure the account to match the brand: primary color, logo sized for retina, favicon, sign-in background, font; a workspace's logo and color (from the brand kit, with backup and restore) | [`prolibu-account-branding`](.claude/skills/prolibu-account-branding/SKILL.md) |
 | Academy: courses and programs, enrollment, progress, certificates | [`prolibu-academy`](.claude/skills/prolibu-academy/SKILL.md) |

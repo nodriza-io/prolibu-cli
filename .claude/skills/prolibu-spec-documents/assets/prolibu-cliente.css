@@ -1,0 +1,60 @@
+/* Client working documents (white cover, numbered sections). Load AFTER prolibu-doc.css. */
+@page {
+  size: Letter; margin: 24mm 18mm 20mm;
+  @top-left { content: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxMTkuOCIgaGVpZ2h0PSIxNCIgdmlld0JveD0iMCAwIDIyMi41IDI2Ij48ZyB0cmFuc2Zvcm09InNjYWxlKDAuOTczOCkgdHJhbnNsYXRlKC0wIC0wKSI+PHBhdGggZmlsbD0iIzAxMDEwMSIgZD0iTTEzLjQsMjYuN0M1LjksMjYuOC0uMSwyMC43LDAsMTMuMi0uMSw1LjgsNS44LS4xLDEzLjIsMGM3LjYtLjEsMTMuNiw1LjksMTMuNCwxMy40LjEsNy41LTUuOCwxMy40LTEzLjMsMTMuM1pNMTMuMywzLjVjLTUuMi0uMS05LjUsNC4yLTkuNCw5LjgsMCw1LjcsNC4yLDkuOSw5LjUsOS45czkuNS00LjEsOS41LTkuOGMuMS01LjUtNC40LTkuOS05LjYtOS44WiIvPgogIDxwYXRoIGZpbGw9IiMwMTAxMDEiIGQ9Ik01NC42LDIybDE4LjQtOC41LTE4LjQtOC41Yy0uOS0uNS0xLjItLjctMS4yLTEuNVYxLjNjMC0uNS4yLS44LjUtLjhzLjMsMCwuNy4ybDIzLjYsMTEuM2MxLjYuOCwxLjksMSwxLjksMS40cy0uMy43LTEuOSwxLjVsLTIzLjYsMTEuMmMtLjMuMS0uNS4yLS43LjItLjMsMC0uNS0uMy0uNS0uOHYtMmMwLS44LjItMS4xLDEuMi0xLjVaIi8+CiAgPHBhdGggZmlsbD0iIzAxMDEwMSIgZD0iTTM0LjksMjYuN2MtLjUsMC0uNy0uMi0uNy0uN1YuN2MwLS41LjItLjcuNy0uN2gyLjVjLjUsMCwuNy4yLjcuN3YyNS4zYzAsLjUtLjIuNy0uNy43aC0yLjVaIi8+CiAgPHBhdGggZmlsbD0iIzAxMDEwMSIgZD0iTTQyLjcsMjYuN2MtLjUsMC0uNy0uMi0uNy0uN1YuN2MwLS41LjItLjcuNy0uN2gyLjVjLjUsMCwuNy4yLjcuN3YyNS4zYzAsLjUtLjIuNy0uNy43aC0yLjVaIi8+PC9nPjxnIHRyYW5zZm9ybT0idHJhbnNsYXRlKDk0LjAgNC4xKSBzY2FsZSgxLjAwMDApIj48cGF0aCBmaWxsPSIjMDEwMTAxIiBkPSJNMy41LDE3YzAsLjQtLjIuNi0uNi42SC42Yy0uNCwwLS42LS4yLS42LS42Vi45QzAsLjUuMi4zLjYuM2g1LjNjNC45LDAsNy4zLDIsNy4zLDZzLTIuNiw2LjItNy41LDYuMmgtMS45Yy0uMiwwLS4zLDAtLjMuM3Y0LjJaTTMuNSw4LjljMCwuMiwwLC4zLjMuM2gyYzIuNSwwLDMuOS0uOSwzLjktMi45cy0xLjMtMi44LTMuOS0yLjhoLTJjLS4yLDAtLjMsMC0uMy4zdjUuMVoiLz4KICA8cGF0aCBmaWxsPSIjMDEwMTAxIiBkPSJNMjAuNSwxNy41Yy0uNCwwLS42LS4yLS42LS42Vi45YzAtLjQuMi0uNi42LS42aDUuMmM1LDAsNy40LDEuOCw3LjQsNS42cy0xLjIsMy43LTMuMSw0LjZsNCw2LjNjLjEuMi4yLjQuMi41LDAsLjItLjIuMy0uNi4zaC0yLjRjLS42LDAtLjgtLjEtMS4yLS43bC00LjItN2MwLS4xLS4xLS4zLS4xLS40LDAtLjIuMS0uMi40LS4zLDIuMS0uMiwzLjUtMS4yLDMuNS0zcy0xLjQtMi44LTMuOS0yLjhoLTEuOWMtLjIsMC0uMywwLS4zLjN2MTMuM2MwLC40LS4yLjYtLjYuNmgtMi4yWiIvPgogIDxwYXRoIGZpbGw9IiMwMTAxMDEiIGQ9Ik01OSw4LjljMCw1LjEtMy45LDktOS4xLDguOS01LjEsMC05LjEtMy44LTktOC44QzQwLjcsMy45LDQ0LjcsMCw0OS45LDBjNS4yLDAsOS4xLDMuOCw5LjEsOC45Wk01NS40LDguOWMwLTMuNC0yLjQtNS43LTUuNS01LjdzLTUuNSwyLjQtNS41LDUuNywyLjQsNS43LDUuNSw1LjcsNS41LTIuNCw1LjUtNS43WiIvPgogIDxwYXRoIGZpbGw9IiMwMTAxMDEiIGQ9Ik03Ni4yLDE0LjNjLjQsMCwuNi4yLjYuNnYyYzAsLjQtLjIuNi0uNi42aC0xMGMtLjQsMC0uNi0uMi0uNi0uNlYuOWMwLS40LjItLjYuNi0uNmgyLjJjLjQsMCwuNi4yLjYuNnYxMy4xYzAsLjIsMCwuMy4zLjNoNi44WiIvPgogIDxwYXRoIGZpbGw9IiMwMTAxMDEiIGQ9Ik04NCwxNy41Yy0uNCwwLS42LS4yLS42LS42Vi45YzAtLjQuMi0uNi42LS42aDIuMmMuNCwwLC42LjIuNi42djE2LjFjMCwuNC0uMi42LS42LjZoLTIuMloiLz4KICA8cGF0aCBmaWxsPSIjMDEwMTAxIiBkPSJNOTkuOC4zYzQuMiwwLDYuNSwxLjQsNi41LDQuN3MtLjksMy0yLjMsMy42YzEuOC41LDIuOSwxLjgsMi45LDMuNywwLDMuNS0yLjMsNS4yLTcsNS4yaC01LjhjLS40LDAtLjYtLjItLjYtLjZWLjljMC0uNC4yLS42LjYtLjZoNS43Wk05Nyw3YzAsLjIsMCwuMy4zLjNoMi41YzIuMSwwLDMtLjYsMy0ycy0xLTEuOS0zLjItMS45aC0yLjNjLS4yLDAtLjMsMC0uMy4zdjMuM1pNMTAwLDEwLjRoLTIuN2MtLjMsMC0uMywwLS4zLjN2My40YzAsLjIsMCwuMy4zLjNoMi42YzIuNCwwLDMuNC0uNiwzLjQtMi4xcy0xLjEtMi0zLjMtMloiLz4KICA8cGF0aCBmaWxsPSIjMDEwMTAxIiBkPSJNMTEzLjUsMTAuMlYuOWMwLS40LjItLjYuNi0uNmgyLjJjLjQsMCwuNi4yLjYuNnY5LjFjMCwzLDEuNCw0LjcsNCw0LjdzNC0xLjcsNC00LjdWLjljMC0uNC4yLS42LjYtLjZoMi4yYy40LDAsLjYuMi42LjZ2OS4zYzAsNS4xLTMuMiw3LjctNy42LDcuN3MtNy4zLTIuNS03LjMtNy42WiIvPjwvZz48L3N2Zz4K"); vertical-align: middle; }
+  @top-right { content: "PROLIBU"; font: 7pt "Geist Mono", monospace; letter-spacing: .8px; color: #888; vertical-align: middle; }
+  @bottom-left { content: "prolibu.com"; font: 7.5pt Geist, sans-serif; color: #888; }
+  @bottom-center { content: "DOCUMENTO CONFIDENCIAL"; font: 7pt "Geist Mono", monospace; letter-spacing: .8px; color: #888; }
+  @bottom-right { content: counter(page) " / " counter(pages); font: 7.5pt "Geist Mono", monospace; color: #888; }
+}
+@page :first { @top-left { content: none; } @top-right { content: none; } }
+
+.cliente { font-size: 10pt; line-height: 1.5; letter-spacing: -.015em; }
+.cliente b, .cliente strong { font-weight: 500; }
+.cliente p, .cliente li { color: var(--gris-texto); orphans: 3; widows: 3; }
+.cliente p b, .cliente li b, .cliente td b { color: var(--tinta); }
+.cliente .logo { height: 6mm; margin-bottom: 7mm; }
+.cliente .eyebrow { color: var(--azul); opacity: 1; letter-spacing: .8px; }
+.cliente h1 { font-size: 28pt; letter-spacing: -.03em; margin: 3mm 0; }
+.cliente .sub { font-size: 12pt; line-height: 1.45; color: var(--gris-texto); opacity: 1; max-width: 160mm; margin-bottom: 7mm; }
+.cliente h2 { font-size: 15pt; font-weight: 500; letter-spacing: -.03em; margin: 8mm 0 2.5mm; break-after: avoid; }
+.cliente h3 { font-size: 11pt; font-weight: 500; border: 0; padding: 0; margin: 5mm 0 1.5mm; break-after: avoid; }
+
+/* Cover data: 3 or 4 short facts */
+.ficha { display: flex; border: 1px solid var(--linea); border-radius: 3mm; margin-bottom: 8mm; break-inside: avoid; }
+.ficha div { flex: 1; padding: 3mm 3.5mm; }
+.ficha div + div { border-left: 1px solid var(--linea); }
+.ficha span, .etiqueta { display: block; font-family: "Geist Mono", monospace; font-size: 6.9pt; letter-spacing: .8px; text-transform: uppercase; color: #777; }
+.ficha span { margin-bottom: 1mm; }
+.ficha strong { font-size: 10pt; }
+
+/* Numbered section */
+.cliente h2.seccion { display: flex; align-items: baseline; gap: 3mm; border-bottom: 1px solid #d5d4d1; padding-bottom: 2mm; margin-top: 10mm; }
+.cliente h2.seccion .num { font-size: 10pt; font-weight: 400; }
+.etiqueta { margin: 3.5mm 0 1.5mm; break-after: avoid; }
+
+/* Soft panel: what the client said, or a note */
+.panel { background: var(--crema); border: 1px solid var(--linea); border-radius: 3mm; padding: 3.5mm 4.5mm; margin: 2.5mm 0 4mm; break-inside: avoid; }
+.panel .etiqueta { margin-top: 0; }
+.panel p { color: var(--tinta); margin: 0; }
+
+.cliente table { border-top: 0; margin: 3mm 0 5mm; }
+.cliente thead { display: table-header-group; }
+.cliente tr { break-inside: avoid; }
+.cliente th { border-bottom-color: #cfcecb; color: #777; letter-spacing: .8px; }
+.cliente td { color: var(--gris-texto); font-size: 9.3pt; line-height: 1.4; padding: 2.2mm 4mm 2.2mm 0; }
+.cliente td:first-child, .cliente td.s { color: var(--tinta); }
+.cliente td.s { font-weight: 500; }
+.cliente ol { margin: 0 0 3mm; padding-left: 5.5mm; }
+.salto { break-before: page; }
+
+/* Internal specifications: denser tables, technical names that can wrap, flow strip */
+.espec table { table-layout: fixed; }
+.espec td, .espec th { overflow-wrap: anywhere; }
+.espec td { font-size: 8.6pt; padding: 1.8mm 3mm 1.8mm 0; }
+.espec td.id { font-family: "Geist Mono", monospace; font-size: 7.6pt; color: var(--azul); white-space: nowrap; }
+.espec code { color: var(--tinta); overflow-wrap: anywhere; }
+.ruta { display: flex; gap: 6mm; margin: 3mm 0 5mm; break-inside: avoid; }
+.ruta > div { flex: 1; min-width: 0; position: relative; border: 1px solid #d5d4d1; border-radius: 3mm; padding: 3mm; font-size: 8.8pt; line-height: 1.35; }
+.ruta > div + div::before { content: "→"; position: absolute; left: -5mm; top: 50%; transform: translateY(-50%); color: var(--azul); }
+.ruta .etiqueta { margin: 0 0 1mm; }

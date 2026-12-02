@@ -38,6 +38,11 @@ module.exports = [
     firstMessage: 'I want to promote configuration from this account to another one. Ask me the target account, then compare with the prolibu-config-promotion skill and show me the differences before applying anything.',
   },
   {
+    id: 'spec-document', icon: 'file-text', title: 'Documento de especificación',
+    description: 'A branded PDF that specifies a CRM flow, the CRM setup or an integration of this account, from an interview or meeting notes. Writes nothing on the account.',
+    firstMessage: 'Help me write a specification document for this account with the prolibu-spec-documents skill. Start by asking, one short round at a time: what the document is for, what must happen (I may paste or attach meeting notes; read all of them first) and who will read it. Check how Prolibu really does each thing with the other skills, read only, and never change the account. Show me the outline and wait for my yes before writing; then create it with doc.js new, write it, run check and render, open every page, and give me the PDF path, what stayed pending and where each key fact came from. Never put keys, ids or personal data in the document. Answer in my language; if you do not know it yet, use Spanish.',
+  },
+  {
     id: 'sync-connections', icon: 'arrows-clockwise', title: 'Conexiones de sync',
     description: 'Set up, change or review a HubSpot, Shopify, WooCommerce or VTEX connection: credential, objects, prices, fields, test, import and errors.',
     firstMessage: 'Work on a sync connection of this account with the prolibu-sync-connections skill. First show me which connectors this account offers and which connections it has, then ask me what I want: set up a new one (HubSpot, Shopify, WooCommerce or VTEX), change one, or find out why something does not sync. For a new connection, tell me exactly which keys to put in accounts/<domain>/.prolibu-secrets/<connector>.json and which permissions they need, and wait until I say they are there; do not ask me to paste keys in this chat because it is saved. Before each change (credential, connection, objects and price list, account switch, test, custom fields, import) show me what will change and wait for my yes, then read it back. Tell me before you read anything live from the external system. Answer in my language; if you do not know it yet, use Spanish.',
