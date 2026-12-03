@@ -434,11 +434,13 @@ describe('Prolibu CLI - Sites', () => {
     siteCode = `site-test-${timestamp}`;
     siteFolder = path.join(__dirname, '..', 'accounts', config.domain, 'sites', siteCode);
     
+    // --template keeps the command non-interactive: without it, create prompts for one.
     const cmd = `./site create \
       --domain ${config.domain} \
       --prefix ${siteCode} \
       --repo ${config.repo} \
       --siteType Static \
+      --template vanilla \
       --apikey ${config.apiKey}`;
     try {
       execSync(cmd, { stdio: 'inherit' });
