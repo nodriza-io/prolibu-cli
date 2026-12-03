@@ -123,8 +123,8 @@ accounts with a sync to an external CRM, what you create also reaches it: ask fi
 - **The script's key expires.** Account tokens expire (about 30 days by default). Classic
   symptom: *every proposal shows the first one's data* → the endpoint answers `reason: 'error'`
   and the iframe falls back to the deal. Test the script's key first (401 "token expired"). Use a
-  key that does not expire and can only read proposals; when you change it, change production
-  **and** `-dev`, without printing it.
+  key that does not expire and can only read proposals; when you change it, change it in **every
+  copy you keep** (the real one and any test clone), without printing it.
 
 ### Scripts with lifecycle hooks
 
@@ -167,13 +167,13 @@ accounts with a sync to an external CRM, what you create also reaches it: ask fi
   browser keeps the old JS (a hard reload does not fix it inside an iframe). **Put the version in
   the file name** (`app-v23.js`, `styles-v23.css`) and update `index.html`, which is served fresh.
 - Tests that load the JS read the file name from `index.html` instead of a fixed `app.js`.
-- `-dev` first; keep a backup of the published archive; production only on explicit order.
+- A test clone first; keep a backup of the published archive; the real one only on explicit order.
 
 ## Symptoms
 
 | Symptom | Cause | Fix |
 | --- | --- | --- |
-| Every proposal shows the first one's data | The endpoint script's key expired → `reason: 'error'` → fallback to the deal | A non-expiring, read-only key in production and `-dev` |
+| Every proposal shows the first one's data | The endpoint script's key expired → `reason: 'error'` → fallback to the deal | A non-expiring, read-only key in every copy that runs |
 | The app's preview says "not found" but another tab loads | The host URL has no deal | Read it from the host's requests (above) |
 | Deployed and the old JS still runs | The redirect drops `?v=` | Version in the file name |
 | "Ver en Prolibu" gives 404 | Link to `/deals/edit/<id>` | `/ui/spa/suite/deals/<id>` |

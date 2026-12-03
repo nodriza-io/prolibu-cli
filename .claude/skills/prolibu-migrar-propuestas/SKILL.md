@@ -52,9 +52,9 @@ Detailed recipes, per-piece changes and the symptom table are in
    `objectAssigned: "Proposal"`. The account restarts its schema for about 30 s (503).
 6. **Change each piece** as `references/migration.md` says: internal sites, iframes and plugins
    inside the proposal, endpoints, hooked scripts, scheduled scripts, reports, links.
-7. **Deploy to the `-dev` site or script first**, with the version in the file names of a site's
-   assets (`app-v24.js`), then test. Production only with the user's explicit order, following
-   `prolibu-sites` / `prolibu-scripts`.
+7. **Deploy to a test clone first** — a folder named `<name>-dev`, which is a site or script of
+   its own — with the version in the file names of a site's assets (`app-v24.js`), then test. The
+   real one only with the user's explicit order, following `prolibu-sites` / `prolibu-scripts`.
 8. **Verify** with the checklist below and delete the test data.
 
 ## How the model behaves (what migrated code relies on)
