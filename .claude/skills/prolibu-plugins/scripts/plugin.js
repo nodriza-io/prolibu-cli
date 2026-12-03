@@ -222,7 +222,7 @@ async function publish(client, ctx, prefix, flags) {
   if (preview.goesLive && !flags.goLive) {
     throw new UsageError('The prod plugin is inactive or new, and publishing turns it on for the account. Ask the user, then add --go-live.');
   }
-  const result = await ctx.runCli(['plugin', 'prod', '--domain', client.domain, '--prefix', prefix]);
+  const result = await ctx.runCli(['plugin', 'deploy', '--domain', client.domain, '--prefix', prefix]);
   const after = await getDoc(client, prefix);
   const problems = [];
   if (result.code !== 0) problems.push(`the CLI exited ${result.code}`);

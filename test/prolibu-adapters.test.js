@@ -252,7 +252,7 @@ describe('outbound hook script', () => {
         setVariable: async () => ({ variables: [] }),
         setTimeout, clearTimeout, setInterval, clearInterval, setImmediate, URLSearchParams,
         axios: require('axios'),
-        localDomain: D, env: 'dev', scriptCode: `${P}-dev`,
+        localDomain: D, env: 'dev', scriptCode: P,
         variables: [{ key: 'acme-base-url', value: origin }, { key: 'acme-api-key', value: FAKE_KEY }],
         lifecycleHooks: ['Contact'], eventName, eventData, output: null,
         process: undefined, require: undefined, global: undefined, module: undefined,

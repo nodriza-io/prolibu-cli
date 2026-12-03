@@ -273,7 +273,7 @@ describe('publish', () => {
       state.liveBundle = localBundle();
     };
     expect(await run(['publish', D, P, '--version', v, '--confirmed'])).toBe(0);
-    expect(cliCalls).toEqual([['plugin', 'prod', '--domain', D, '--prefix', P]]);
+    expect(cliCalls).toEqual([['plugin', 'deploy', '--domain', D, '--prefix', P]]);
     expect(json().published).toMatchObject({ pluginCode: P, version: '1.2.0', package: PKG_OLD, bundleMatchesBuild: true });
     const pubCall = calls.find((c) => c.path.startsWith('/plugins/'));
     expect(pubCall.auth).toBe(false);

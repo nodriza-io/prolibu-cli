@@ -102,7 +102,7 @@ is unique among non-empty values: a second contact with the same `refId` fails t
   the script lists the object in `lifecycleHooks` (`prolibu-scripts`).
 - The user stores the vendor's settings as script variables in the app (`<vendor>-base-url`,
   `<vendor>-api-key`, …). Leave `variables` out of `config.json` so a deploy does not wipe them.
-- Every active script that lists the object runs. The CLI's dev and production copies share
-  `config.json`, so both run on each save, and two copies create two vendor records. Keep only
-  one active against a given vendor account.
+- Every active script that lists the object runs. A clone you kept to test against carries the
+  same `config.json`, so both run on each save and create two vendor records. Keep only one of
+  them active against a given vendor account.
 - Try it on a QA record against the vendor's sandbox before production.

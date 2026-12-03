@@ -104,6 +104,7 @@ describe('sync modules', () => {
     write(path.join(pkgDir, 'css', 'style.css'), 'body{}');
     mock.zips.file1 = await zipFolder(pkgDir);
     mock.seed('site', { siteCode: 'landing', siteName: 'Landing', siteType: 'Static', active: true, package: 'file1' });
+    // Legacy naming an older CLI left on real accounts: it must read as a site of its own.
     mock.seed('site', { siteCode: 'portal-dev', siteName: 'portal - Dev', siteType: 'SPA', active: true });
     write(path.join(acc, 'objects', 'Cob', 'Vehicle.json'), JSON.stringify({ _id: 'old', modelName: 'Vehicle', active: true, plate: { type: 'String' }, createdAt: 'x' }));
     write(path.join(acc, 'objects', 'Cob', 'Pet.json'), JSON.stringify({ modelName: 'Pet', active: true, name: { type: 'String' } }));

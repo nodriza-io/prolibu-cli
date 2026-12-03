@@ -83,9 +83,10 @@ so a build error leaves it with placeholder code.
 
 ## Local tests of a script
 
-`lib/utils/test.js` exports `loadGlobalVariables(env)`, which fakes the sandbox globals in
-jest from `config.json`: `env`, `scriptCode`, `localDomain`, `variables`, `lifecycleHooks`,
-`axios`. Use it to unit-test your `lib/` code; a deploy and a real run remain the proof.
+`lib/utils/test.js` exports `loadGlobalVariables()`, which fakes the sandbox globals in jest
+from `config.json`: `scriptCode` (the folder name, from `SCRIPT_PREFIX`), `env` (derived the way
+the platform does it), `localDomain`, `variables`, `lifecycleHooks`, `axios`. Use it to
+unit-test your `lib/` code; a deploy and a real run remain the proof.
 
 ## The repo's libraries
 

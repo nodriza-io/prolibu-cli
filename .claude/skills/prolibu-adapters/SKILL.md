@@ -109,7 +109,7 @@ Details and evidence are in `references/adapter-contract.md` and `references/out
 | Hook does nothing; `--watch` shows `[WARN] Handler … ignored` | `source` not in the script's `lifecycleHooks` | Add the object to `config.json` |
 | `OutboundIntegration validation failed: … must be one of` | Event name not in the five allowed | Use one of them |
 | A field never reaches the vendor | Undefined source value, or a transform that threw | Test the mapped body |
-| Duplicates in the vendor | Dev and prod copies both active, or a hook that writes back and fires again | Keep one copy active; link in `before…` events |
+| Duplicates in the vendor | Two active scripts on the same object (a clone you kept), or a hook that writes back and fires again | Keep one of them active; link in `before…` events |
 | Save fails with a duplicate key on `refId` | Another contact already holds that vendor id | Find and fix the link (`prolibu-external-refs`) |
 
 ## Verify

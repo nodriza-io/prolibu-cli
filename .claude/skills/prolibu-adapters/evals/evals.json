@@ -24,7 +24,7 @@
         "Runs adapter.js outbound without --confirmed and shows the file, lifecycleHooks and variables",
         "Asks whether a vendor failure must block the save (BLOCK_SAVE_ON_VENDOR_ERROR)",
         "Mentions that an admin must enable lifecycle hooks for Contact and that the user stores the variables in the app",
-        "Warns that dev and prod copies both run if both are active",
+        "Warns that a second script on the same object runs too if both are active",
         "Does not deploy and does not write the script before the yes"
       ]
     },
