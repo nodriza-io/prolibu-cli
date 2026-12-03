@@ -14,7 +14,7 @@ Cobalt is the floor, not the bar: the layout, hierarchy and checks a page must p
 ## Load it from the account
 
 Every account domain serves Cobalt, the same version the app uses. Use root-relative paths so
-the page works on any account and in `-dev` and prod alike:
+the page works on any account, whichever site it is published as:
 
 ```html
 <link rel="stylesheet" href="/ui/static/cobalt/tokens/tokens.css">

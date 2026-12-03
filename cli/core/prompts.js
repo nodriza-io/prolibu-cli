@@ -1,7 +1,7 @@
 const config = require('../../config/config');
 
 // Prompts for domain, apiKey, and scriptName (prefix)
-async function runPrompts(env, scriptName, domain) {
+async function runPrompts(mode, scriptName, domain) {
   const inquirer = await import('inquirer');
   // Use provided domain, prompt only if missing
   // Only prompt for apiKey if missing
@@ -16,7 +16,7 @@ async function runPrompts(env, scriptName, domain) {
     config.set('apiKey', apiKey, domain);
   }
   // Prompt for lifecycleHooks only during create and gitRepo
-  if (env === 'create') {
+  if (mode === 'create') {
     const inquirer = await import('inquirer');
     const { lifecycleHooks } = await inquirer.default.prompt({
       type: 'input',

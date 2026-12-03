@@ -192,8 +192,6 @@ describe('AI routes with a scripted runtime', () => {
     expect(events[0].type).toBe('turn.start');
     expect(events.some((e) => e.type === 'tool.result' && e.text.includes('[redacted]') && !e.text.includes(SECRET))).toBe(true);
     expect(hit.tool).toBe('Bash');
-    // A second message while the turn runs is refused.
-    expect((await call(`/api/accounts/${DOMAIN}/ai/topics/site-maps/messages`, { method: 'POST', body: { text: 'again' } })).status).toBe(409);
     const ans = await call(`/api/accounts/${DOMAIN}/ai/topics/site-maps/answer`, { method: 'POST', body: { requestId: hit.id, behavior: 'allow' } });
     expect(ans.status).toBe(200);
     const done = await waitFor('site-maps', 'turn.done');
@@ -247,7 +245,8 @@ describe('AI routes with a scripted runtime', () => {
     expect(created.length).toBe(2);
     expect(created[1].opts.seed.length).toBe(4);
     expect(created[1].opts.topic.summary).toBe('');
-    expect(created[1].opts.permissionMode).toBe('auto');
+    // A message that names no mode gets the default: never ask.
+    expect(created[1].opts.permissionMode).toBe('bypassPermissions');
   });
 
   it('persists the permission mode and scope per topic and uses them for the next session', async () => {
@@ -337,6 +336,20 @@ describe('AI routes with a scripted runtime', () => {
     await call(`/api/accounts/${DOMAIN}/ai/topics/${slug}/messages`, { method: 'POST', body: { text: 'hit the limit', model: '' } });
     await waitFor(slug, 'turn.done');
     expect(created[n].opts.model).toBeUndefined();
+    server.ai.close(DOMAIN, slug);
+  });
+
+  it('queues a message sent while the turn still runs, instead of refusing it', async () => {
+    const slug = (await call(`/api/accounts/${DOMAIN}/ai/topics`, { method: 'POST', body: { title: 'Follow up' } })).data.slug;
+    await call(`/api/accounts/${DOMAIN}/ai/topics/${slug}/messages`, { method: 'POST', body: { text: 'first' } });
+    const { hit } = await waitFor(slug, 'permission.request');
+    // The turn is still waiting on that permission, so the next message is taken and queued.
+    const second = await call(`/api/accounts/${DOMAIN}/ai/topics/${slug}/messages`, { method: 'POST', body: { text: 'and also this' } });
+    expect(second.status).toBe(202);
+    expect(second.data.queued).toBe(true);
+    const topic = await call(`/api/accounts/${DOMAIN}/ai/topics/${slug}`);
+    expect(topic.data.messages.filter((m) => m.role === 'user').map((m) => m.text)).toEqual(['first', 'and also this']);
+    await call(`/api/accounts/${DOMAIN}/ai/topics/${slug}/answer`, { method: 'POST', body: { requestId: hit.id, behavior: 'allow' } });
     server.ai.close(DOMAIN, slug);
   });
 

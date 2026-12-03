@@ -1,6 +1,6 @@
 # The options form
 
-Each component in `src/index.tsx` may carry a `formSchema` (JSON Schema). `plugin prod`
+Each component in `src/index.tsx` may carry a `formSchema` (JSON Schema). `plugin deploy`
 extracts the **first component's** `formSchema` and saves it as the record's `optionsSchema`.
 The proposal editor builds the form the seller fills in from `optionsSchema`, not from the
 bundle.

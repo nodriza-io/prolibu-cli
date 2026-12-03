@@ -1,6 +1,6 @@
 ---
 name: prolibu-sites
-description: Build, check, publish, roll back and fix a hosted Site on a Prolibu account — a plain HTML page or a React/Vue app served at https://<domain>/site/<siteCode>/, on the same origin as the app. Covers the folder layout, Static vs SPA, checking a build before upload (index.html, relative paths, size, secrets), publishing the dev and prod copies with a preview and a read-back of what visitors get, putting the previous version back, the sign-in gate and turning a site off, the session in localStorage (never a password form), and calling the API or an Endpoint from the page. Use it whenever someone wants a landing page, portal, dashboard, internal tool or single-page app on a Prolibu domain, or wants a custom report page or a page with totals or a table over many records (it routes the figures to a Prolibu report and reads its rows in one streamed call), or reports a site answering 403 AccessDenied, a blank page or 404 assets, "Malicious content detected", "must contain an index.html", a login that does not work, or a page that does not see the signed-in user. Spanish triggers: "sitio", "publicar un sitio", "página en Prolibu", "SPA", "portal", "login del sitio", "site dev", "volver a la versión anterior del sitio", "despublicar", "sitio de reportes", "reporte a medida", "página con todos los negocios".
+description: Build, check, publish, roll back and fix a hosted Site on a Prolibu account — a plain HTML page or a React/Vue app served at https://<domain>/site/<siteCode>/, on the same origin as the app. Covers the folder layout, Static vs SPA, checking a build before upload (index.html, relative paths, size, secrets), publishing it with a preview and a read-back of what visitors get, putting the previous version back, the sign-in gate and turning a site off, the session in localStorage (never a password form), and calling the API or an Endpoint from the page. Use it whenever someone wants a landing page, portal, dashboard, internal tool or single-page app on a Prolibu domain, or wants a custom report page or a page with totals or a table over many records (it routes the figures to a Prolibu report and reads its rows in one streamed call), or reports a site answering 403 AccessDenied, a blank page or 404 assets, "Malicious content detected", "must contain an index.html", a login that does not work, or a page that does not see the signed-in user. Spanish triggers: "sitio", "publicar un sitio", "página en Prolibu", "SPA", "portal", "login del sitio", "publicar sitio", "volver a la versión anterior del sitio", "despublicar", "sitio de reportes", "reporte a medida", "página con todos los negocios".
 ---
 
 # Prolibu Sites
@@ -9,8 +9,9 @@ description: Build, check, publish, roll back and fix a hosted Site on a Prolibu
 
 A Site is a zip of static files that the platform serves at
 `https://<domain>/site/<siteCode>/`, on the **same origin as the app**. This CLI keeps each
-site in `accounts/<domain>/sites/<prefix>/`. The test copy is the Site `<prefix>-dev`, the
-real one is `<prefix>`.
+site in `accounts/<domain>/sites/<name>/`, and **one folder is one Site**: the folder name is
+the `siteCode`, verbatim. To keep a copy to try things on, clone the folder under another name
+(`my-site-dev`) and publish that; it is an independent Site, not a copy of anything.
 
 **Each upload replaces every file, and the server deletes the live files before it checks
 the new zip.** A zip without `index.html` at its root, or published by a user other than the
@@ -56,7 +57,7 @@ reads the key itself). Answer in the user's language, in plain words.
    by an agent.
 
    ```
-   accounts/<domain>/sites/<prefix>/
+   accounts/<domain>/sites/<name>/
      config.json        {"siteType": "Static"}   or "SPA" for an app with routes
      public/index.html  plain site: everything in public/ is published
      public/prolibu-session.js   copied from assets/, when the page needs the user
@@ -92,7 +93,7 @@ reads the key itself). Answer in the user's language, in plain words.
    `<meta name="referrer" content="no-referrer">`: the platform sends neither header.
 3. **Look at it, then preview.** Run `node .claude/skills/_shared/ui-review.js <domain> <folder>`
    (headless Chrome, real data, nothing written), fix every finding, and open each screenshot
-   before going on. Then `preview <domain> <prefix>-dev <folder>` runs every check and says
+   before going on. Then `preview <domain> <name> <folder>` runs every check and says
    what will be created or replaced (the live package's size and checksum). Fix every
    blocker (missing or nested `index.html`, absolute `/assets/…` paths, `.env`, keys or
    secrets in any file, an API key of this account, a zip over the account's upload limit,
@@ -100,21 +101,27 @@ reads the key itself). Answer in the user's language, in plain words.
    warnings to the user (password fields, `/v2/auth/login`, source maps, a stale build, and
    the Cobalt ones: fix those before publishing).
    Show the plain summary and **stop**; wait for a yes. **One yes covers one write:** the
-   publish, the gate and the prod publish each get their own preview, their own question and
-   their own yes, even when the user asked for all of them at the start. Never run a
-   `settings` or a second `publish` in the turn that ran a `publish`.
-4. **Publish the test copy** after the yes: `publish … --version <v> --confirmed`. A new
-   site is created first (type from `--site-type` or `config.json`). Before replacing, the
-   script downloads the live package to a temp folder and prints its path (`backup.path`).
-   Then it uploads, checks that the stored package matches, and fetches the public URL as
-   an anonymous visitor: `live.servesNewVersion` and each asset's status. A brand-new code
-   can answer 404 for up to 60 s (the server caches misses); the script waits.
+   publish and the gate each get their own preview, their own question and their own yes,
+   even when the user asked for both at the start. Never run a `settings` or a second
+   `publish` in the turn that ran a `publish`.
+4. **Publish** after the yes: `publish … --version <v> --confirmed`. A new site is created
+   first (type from `--site-type` or `config.json`). Before replacing, the script downloads
+   the live package to a temp folder and prints its path (`backup.path`). Then it uploads,
+   checks that the stored package matches, and fetches the public URL as an anonymous
+   visitor: `live.servesNewVersion` and each asset's status. A brand-new code can answer 404
+   for up to 60 s (the server caches misses); the script waits.
+   **On a production-looking domain `publish` also needs `--prod`**, given only after the
+   user said yes to publishing there. A yes to another question is not that yes.
 5. **Open the `publicUrl`** in the browser where the user is signed in, and let them try it.
 6. **Gate it, if only signed-in users may open it.** `settings-preview <domain> <code> --gate on`,
-   yes, then `settings … --version <v> --confirmed`. It takes up to 60 s. Assets (JS, images)
-   stay public either way. The gate is per site: set it on `-dev` and on prod.
-7. **Publish for real** only when the user asks for it, after its own yes: preview and
-   publish `<prefix>` with `--prod`. A yes to another question is not a yes to prod.
+   yes, then `settings … --version <v> --confirmed` (also `--prod` on a production domain). It
+   takes up to 60 s. Assets (JS, images) stay public either way. The gate is per site: a clone
+   kept for testing needs its own.
+
+**Trying it out on a clone is optional.** There is no second copy to publish to and no
+dev-then-prod ladder. When a site is customer-facing and the user wants a dress rehearsal,
+offer to clone the folder under another name and publish that first. What always applies is
+[`../_shared/WRITE-FLOW.md`](../_shared/WRITE-FLOW.md) and the `--prod` gate above.
 
 ## Pages that read many records
 
@@ -178,7 +185,7 @@ Details and the full path table are in `references/serving-and-session.md`.
 | --- | --- |
 | Page for the account's users (the normal case) | Gate (`--gate on`) and/or the helper's redirect to `/v2/auth/signin`. That page does password, Google, Microsoft and Okta sign-in, MFA, lockout and reset. |
 | Anonymous visitors (landing, public form) | No session. Server work goes through a public Endpoint (`prolibu-endpoints`). |
-| Local `--watch` server | No session on localhost. Test on the published `-dev` URL instead. |
+| Local `--watch` server | No session on localhost. Test on the published site's URL instead. |
 | Site hosted outside Prolibu | No session. Out of scope here; never embed an API key. |
 
 Never build an email and password form in a published site: it skips SSO and MFA and
@@ -203,14 +210,14 @@ teaches users to type their password into pages.
 ## Don't
 
 - Run `site create`, `site sync`, `site import` or `--watch`: they prompt or wait for keys.
-  Publish with `site.js`, not `./prolibu site dev|prod` (no checks, no backup, default
+  Publish with `site.js`, not `./prolibu site deploy` (no checks, no backup, default
   profile only).
 - Ask for a password, put a token in a URL, or remove `localStorage.apiKey`.
 - Embed an API key or secret in any site file; use an Endpoint.
 - Open `profile*.json` or copy the key into a shell variable or curl; read data through
   `node .claude/skills/_shared/prolibu-api.js <domain> GET '/v2/...'`.
 - Style a page with your own palette, fonts or plain `<button>`/`<input>`; use Cobalt.
-- Publish to a site another user created, or publish prod without its own yes (`--prod`).
+- Publish to a site another user created, or publish on a production account without its own yes (`--prod`).
 - Retry a 403 with another profile.
 
 ## Writing to an account

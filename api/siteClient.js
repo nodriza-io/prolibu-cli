@@ -148,14 +148,13 @@ async function ensureSiteExists(domain, apiKey, siteCode, siteName, siteType) {
 }
 
 /**
- * Creates a site for the specified environment (uses ensureSiteExists to avoid duplicates)
+ * Creates a site on the platform (uses ensureSiteExists to avoid duplicates)
  */
-async function createSite(sitePrefix, env, domain, siteType, gitRepo) {
+async function createSite(sitePrefix, domain, siteType, gitRepo) {
   const config = require('../config/config');
-  const siteCode = env === 'prod' ? sitePrefix : `${sitePrefix}-${env}`;
+  const siteCode = sitePrefix;
   const apiKey = config.get('apiKey', domain);
-  const envLabel = env === 'dev' ? 'Dev' : 'Prod';
-  const siteNameLabel = `${sitePrefix} - ${envLabel}`;
+  const siteNameLabel = sitePrefix;
   
   // Check if site already exists, create only if not found
   const url = `https://${domain}/v2/site/${siteCode}`;
@@ -240,10 +239,9 @@ function ensureDeps(siteFolder) {
   }
 }
 
-async function runDevSite(sitePrefix, env, domain, apiKey, watch = false, port = 3030, extensions = 'html,css,js') {
-  const siteCode = env === 'prod' ? sitePrefix : `${sitePrefix}-${env}`;
-  const envLabel = env === 'dev' ? 'Dev' : 'Prod';
-  const siteNameLabel = `${sitePrefix} - ${envLabel}`;
+async function runDevSite(sitePrefix, domain, apiKey, watch = false, port = 3030, extensions = 'html,css,js') {
+  const siteCode = sitePrefix;
+  const siteNameLabel = sitePrefix;
   
   const siteFolder = path.join(process.cwd(), 'accounts', domain, 'sites', sitePrefix);
   const publicFolder = path.join(siteFolder, 'public');
@@ -560,7 +558,7 @@ async function runDevSite(sitePrefix, env, domain, apiKey, watch = false, port =
     if (siteType === 'SPA') {
       console.log(`    ${chalk.dim('🔀 SPA mode:')} ${chalk.cyan('All routes fallback to index.html')}`);
     }    console.log('');
-    console.log(`    ${chalk.dim('Press')} ${chalk.bold.cyan('p')} ${chalk.dim('to publish to')} ${chalk.bold(envLabel)} ${chalk.dim('or')} ${chalk.bold.red('x')} ${chalk.dim('to exit')}`);
+    console.log(`    ${chalk.dim('Press')} ${chalk.bold.cyan('p')} ${chalk.dim('to publish')} ${chalk.bold(siteCode)} ${chalk.dim('or')} ${chalk.bold.red('x')} ${chalk.dim('to exit')}`);
     console.log('');
 
     // Watch folder for file change logging
@@ -695,7 +693,7 @@ async function runDevSite(sitePrefix, env, domain, apiKey, watch = false, port =
       // p or P to publish
       if (str === 'p' || str === 'P') {
         console.log('');
-        console.log(chalk.yellow(`📦 Publishing to ${envLabel}...`));
+        console.log(chalk.yellow(`📦 Publishing ${siteCode}...`));
         console.log('');
         
         try {

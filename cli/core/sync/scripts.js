@@ -1,8 +1,9 @@
-// Scripts: accounts/<domain>/scripts/<prefix>/ ↔ the Script records <prefix> (production copy)
-// and <prefix>-dev (development copy). Push mirrors ./prolibu script sync (bundle index.js with
-// esbuild, replace variables, lifecycle hooks, readme, git and code). Pull writes what the
-// platform holds: config.json, README.md and dist/bundle.js; index.js is created only when
-// the folder has none, from the bundled code, because the platform keeps no sources.
+// Scripts: accounts/<domain>/scripts/<name>/ ↔ the Script record whose scriptCode is <name>.
+// One folder, one record: to keep a copy for testing, clone the folder under another name.
+// Push mirrors ./prolibu script sync (bundle index.js with esbuild, replace variables, lifecycle
+// hooks, readme, git and code). Pull writes what the platform holds: config.json, README.md and
+// dist/bundle.js; index.js is created only when the folder has none, from the bundled code,
+// because the platform keeps no sources.
 const fs = require('fs');
 const path = require('path');
 const c = require('./common');
@@ -46,14 +47,14 @@ async function listRemote(ctx) {
 
 async function compare(ctx) {
   const rows = new Map();
-  for (const [name, local] of localScripts(ctx)) rows.set(name, { name, local, prod: null, dev: null });
+  for (const [name, local] of localScripts(ctx)) rows.set(name, { name, local, remote: null });
   const notes = [];
   if (ctx.apiKey) {
     for (const s of await listRemote(ctx)) {
       if (!s.scriptCode) continue;
-      const { prefix, env } = c.splitCode(s.scriptCode);
-      if (!rows.has(prefix)) rows.set(prefix, { name: prefix, local: null, prod: null, dev: null });
-      rows.get(prefix)[env] = remoteView(s);
+      const name = s.scriptCode;
+      if (!rows.has(name)) rows.set(name, { name, local: null, remote: null });
+      rows.get(name).remote = remoteView(s);
     }
   } else {
     notes.push('No API key: only the local folder is shown.');
@@ -61,9 +62,9 @@ async function compare(ctx) {
   return { rows: [...rows.values()].sort(c.byName), notes };
 }
 
-async function pushOne(ctx, prefix, env, log) {
-  const folder = path.join(scriptsDir(ctx), prefix);
-  const code = c.codeFor(prefix, env);
+async function pushOne(ctx, name, log) {
+  const folder = path.join(scriptsDir(ctx), name);
+  const code = name;
   const entry = path.join(folder, 'index.js');
   if (!fs.existsSync(entry)) throw new Error('no index.js in the folder');
   const configPath = path.join(folder, 'config.json');
@@ -78,7 +79,7 @@ async function pushOne(ctx, prefix, env, log) {
   fs.mkdirSync(path.dirname(distPath), { recursive: true });
   const esbuild = require('esbuild');
   const buildOptions = { entryPoints: [entry], outfile: distPath, bundle: true, platform: 'node', format: 'cjs', logLevel: 'silent' };
-  if (env === 'prod' && settings.minifyProductionCode) buildOptions.minify = true;
+  if (settings.minify) buildOptions.minify = true;
   if (settings.removeComments) {
     buildOptions.minifySyntax = true;
     buildOptions.legalComments = 'none';
@@ -106,11 +107,11 @@ async function pushOne(ctx, prefix, env, log) {
   return code;
 }
 
-async function pullOne(ctx, prefix, env, log) {
-  const code = c.codeFor(prefix, env);
+async function pullOne(ctx, name, log) {
+  const code = name;
   const s = await c.getOrNull(ctx, `/v2/script/${encodeURIComponent(code)}?select=${encodeURIComponent(PULL_SELECT)}`);
   if (!s) throw new Error(`${code} is not on the platform`);
-  const folder = path.join(scriptsDir(ctx), prefix);
+  const folder = path.join(scriptsDir(ctx), name);
   fs.mkdirSync(folder, { recursive: true });
   const configPath = path.join(folder, 'config.json');
   const config = c.readJson(configPath, {}) || {};
@@ -126,25 +127,27 @@ async function pullOne(ctx, prefix, env, log) {
   if (!fs.existsSync(entry)) {
     fs.writeFileSync(entry, s.code || '');
     const settingsPath = path.join(folder, 'settings.json');
-    if (!fs.existsSync(settingsPath)) c.writeJson(settingsPath, { minifyProductionCode: false, removeComments: true });
-    log(`  ${prefix}/index.js created from the bundled code on the platform (it keeps no sources)`);
+    if (!fs.existsSync(settingsPath)) c.writeJson(settingsPath, { minify: false, removeComments: true });
+    log(`  ${name}/index.js created from the bundled code on the platform (it keeps no sources)`);
   }
   return code;
 }
 
-async function push(ctx, { names, env = 'prod', log }) {
+async function push(ctx, { names, log }) {
   const list = names && names.length ? names : [...localScripts(ctx).keys()];
-  log(`Pushing ${list.length} script(s) to ${ctx.domain} as ${c.envLabel(env)} copies`);
-  return c.runEach(list, log, (n) => pushOne(ctx, n, env, log), 'pushed');
+  log(`Pushing ${list.length} script(s) to ${ctx.domain}`);
+  return c.runEach(list, log, (n) => pushOne(ctx, n, log), 'pushed');
 }
 
-async function pull(ctx, { names, env = 'prod', log }) {
+async function pull(ctx, { names, log }) {
   let list = names && names.length ? names : null;
-  if (!list) {
-    list = (await listRemote(ctx)).map((s) => c.splitCode(s.scriptCode || '')).filter((x) => x.prefix && x.env === env).map((x) => x.prefix);
-  }
-  log(`Pulling ${list.length} script(s) from ${ctx.domain} (${c.envLabel(env)} copies)`);
-  return c.runEach(list, log, (n) => pullOne(ctx, n, env, log), 'pulled');
+  if (!list) list = (await listRemote(ctx)).map((s) => s.scriptCode).filter(Boolean);
+  log(`Pulling ${list.length} script(s) from ${ctx.domain}`);
+  return c.runEach(list, log, (n) => pullOne(ctx, n, log), 'pulled');
 }
 
-module.exports = { compare, push, pull, pushOne, pullOne, localScripts };
+async function deleteRemote(ctx, name) {
+  try { await c.del(ctx, `/v2/script/${encodeURIComponent(name)}`); } catch (err) { if (err.status !== 404) throw err; }
+}
+
+module.exports = { compare, push, pull, pushOne, pullOne, deleteRemote, localScripts };

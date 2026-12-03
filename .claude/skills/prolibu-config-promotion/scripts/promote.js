@@ -14,7 +14,7 @@
 //   promote.js apply   <target> <bundle file> [--map …] [--override …] --version <v> --confirmed [--to-production]
 //
 // Selection: {"items": [{"kind": "endpoint", "key": "orders-push"}], "kinds": ["stage"], "dependencies": true}
-// --map renames stable keys in the target: {"script:orders-push-dev": "orders-push"}.
+// --map renames stable keys in the target: {"script:orders-push": "orders-intake"}.
 // --override sets target-only values: {"webhook:WHK-1": {"endpoint": "https://hooks.example.com/x"}}.
 // Secrets (script variable values, webhook header values, form passwords, credentials) are
 // never exported; the preview lists them under "setByHand".
@@ -662,10 +662,6 @@ async function planKind(client, obj, target, body, tctx) {
   if (obj.kind === 'endpoint') {
     const auth = body.authentication || {};
     if (auth.enabled === false) warnings.push(`PUBLIC endpoint: anyone who knows https://${client.domain}/v2/endpoint/${String(body.method || 'post').toLowerCase()}/${body.routeName} can run the script.`);
-    const scriptRef = collectRefs(obj.data).find((r) => r.model === 'Script');
-    if (scriptRef && /-dev$/.test(tctx.mapKey('script', scriptRef.value)) && tctx.production) {
-      warnings.push('The endpoint points to a "-dev" script in production; map the script to its production code with --map.');
-    }
     if (creating) {
       const clash = await findByKey(client, 'endpoint', 'routeName', body.routeName, '_id routeName');
       if (clash.length) blockers.push(`routeName ${body.routeName} is already used in the target.`);

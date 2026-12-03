@@ -8,10 +8,10 @@ before relying on anything marked "not verified".
 | Field | Notes |
 | --- | --- |
 | `pluginCode` | Primary key in the URL, unique. The skill's script accepts `^[a-z0-9][a-z0-9-]{1,49}$`. Generated as `PLG-…` when missing. |
-| `pluginName` | Required. `plugin prod` sets it to the PascalCase of the prefix. |
+| `pluginName` | Required. `plugin deploy` sets it to the PascalCase of the prefix. |
 | `description`, `readme` | HTML and Markdown. |
 | `active` | Defaults to `true`. Only the proposal editor's library (current editor) filters on it; the legacy editor and the viewer ignore it. |
-| `version` | Required string, default `1.0.0`, no semver check. `plugin prod` copies `package.json` `version`. |
+| `version` | Required string, default `1.0.0`, no semver check. `plugin deploy` copies `package.json` `version`. |
 | `icon` | File, public. Uploaded from `src/assets/icon.(svg|png|jpg|jpeg|gif)`. |
 | `package` | File (zip), public. Uploading it unzips into `public/plugins/<code>/`. |
 | `optionsSchema` | Free JSON, hidden. The editor builds the options form from it. |
@@ -41,7 +41,7 @@ Routes: `GET /v2/plugin` (any signed-in user, filtered to the plugins they can s
    new id is not proof of a new package; the served bundle is.
 4. The upload size limit is the account's file-upload limit.
 
-`plugin prod` zips `dist/` at the root plus `src/assets/` under `assets/` (only when there is
+`plugin deploy` zips `dist/` at the root plus `src/assets/` under `assets/` (only when there is
 an asset other than the icon).
 
 ## How proposals load a plugin
@@ -61,16 +61,15 @@ an asset other than the icon).
   undefined and the plugin renders nowhere. Keep a single `export default`.
 - If the bundle exposes `styles`, the viewer adopts them as a stylesheet.
 
-## Dev and prod codes
+## The record and local development
 
-`plugin create` makes two active records: `<prefix>-dev` and `<prefix>`. Nothing in the
-platform ever loads a plugin from the developer's machine, and no command uploads a bundle to
-`<prefix>-dev`. Local development is the **Plugin Studio** that `plugin dev` serves with Vite
-(`index.html` with `context.json` as sample data). With `--watch` it pushes `config.json`'s
-description and `README.md` to the `-dev` record.
+`plugin create` makes one record, `<prefix>`, named after the folder. Nothing in the platform
+ever loads a plugin from the developer's machine. Local development is the **Plugin Studio**
+that `plugin dev` serves with Vite (`index.html` with `context.json` as sample data). With
+`--watch` it pushes `config.json`'s description and `README.md` to the record.
 
 The Studio listens on the local network (`--host`) and exposes a publish endpoint that runs
-`plugin prod` with the local key and no authentication. Run it only on a trusted network and
+`plugin deploy` with the local key and no authentication. Run it only on a trusted network and
 stop it when done.
 
 ## Local files
@@ -88,9 +87,9 @@ which wins over `--port`), `README.md` (synced as `readme`), `src/index.tsx` (th
 | `create` | Asks when the plugin folder exists, with no flag to skip it | `preview-create` blocks on a non-empty folder |
 | `create`, `import` | `--apikey` overwrites `profile.json` | Never passes it |
 | `create` | Asks to initialise git without `--no-git`, and asks for a repository URL whenever the account folder has no `.git`, even with `--no-git` | Passes `--no-git`; `preview-create` blocks when `.git` is missing |
-| `create` | Creates both records active and empty, so they show in the editor library and render nothing | Turns both off right after and reads them back |
+| `create` | Creates the record active and empty, so it shows in the editor library and renders nothing | Turns it off right after and reads it back |
 | `create` | `--description` is not a declared string flag; a description starting with `-` becomes other flags (`--repo` reaches a shell) | Passes `--description=<text>` as one argument |
-| `prod` | Hides failed PATCHes and prints `[DONE]` | Reads the record back and compares the public bundle with the build |
+| `deploy` | Hides failed PATCHes and prints `[DONE]` | Reads the record back and compares the public bundle with the build |
 | `prod` | Only warns when `dist/<prefix>.js` is missing, then uploads | `preview-publish` blocks |
 | `prod` | Sets `active: true`, re-enabling a plugin an admin turned off | Needs `--go-live` when the record is off or has never had a package |
 | `dev` | `--port` is ignored | The skill reads `settings.json` |

@@ -22,7 +22,7 @@ const os = require('os');
 const path = require('path');
 const crypto = require('crypto');
 const zlib = require('zlib');
-const { createClient, loadApiKey, UsageError, DEFAULT_ROOT } = require('../../_shared/prolibu-api');
+const { createClient, loadApiKey, isLikelyProduction, UsageError, DEFAULT_ROOT } = require('../../_shared/prolibu-api');
 const { cobaltFindings, isCobaltAsset } = require('../../_shared/cobalt-check');
 const { heavyReadFindings } = require('../../_shared/heavy-read-check');
 
@@ -87,7 +87,6 @@ const idOf = (v) => (v && typeof v === 'object' ? String(v._id || '') : v ? Stri
 const sleep = (ms) => new Promise((resolve) => { setTimeout(resolve, ms); });
 const mb = (bytes) => Math.round((bytes / MB) * 100) / 100;
 const lineOf = (text, index) => text.slice(0, index).split('\n').length;
-const isProdCode = (code) => !/-dev$/.test(code);
 
 function realOrResolved(p) {
   try {
@@ -697,7 +696,7 @@ async function buildPlan(client, ctx, siteCode, input, flags) {
     siteType = flags.siteType || configType || 'Static';
   }
   const pkg = site ? await readPackage(client, site) : null;
-  const siteName = flags.name || (site ? site.siteName : (siteCode.endsWith('-dev') ? `${siteCode.slice(0, -4)} - Dev` : `${siteCode} - Prod`));
+  const siteName = flags.name || (site ? site.siteName : siteCode);
   const version = hash({
     contentHash: local.contentHash, siteCode, exists: Boolean(site), updatedAt: site ? site.updatedAt : null, package: pkg ? pkg._id : null, siteType, siteName,
   });
@@ -706,7 +705,7 @@ async function buildPlan(client, ctx, siteCode, input, flags) {
     plan: {
       action: site ? 'replace' : 'create',
       site: site ? siteView(site, who._id) : { siteCode, siteName, siteType, publicUrl: `https://${client.domain}/site/${siteCode}/`, new: true },
-      production: isProdCode(siteCode),
+      production: isLikelyProduction(client.domain),
       source: src.kind === 'zip' ? { zip: input } : { folder: src.dir, build: src.build || null },
       files: filesSummary(local.files),
       skipped: local.skipped,
@@ -778,8 +777,8 @@ async function cmdPublish(client, rest, flags, ctx) {
   if (!flags.version) throw new UsageError('Missing --version. Run preview first and show it to the user.');
   if (!flags.confirmed) throw new UsageError('Refusing to publish without --confirmed. Show the preview to the user and ask first.');
   const [siteCode, input] = rest;
-  if (isProdCode(siteCode) && !flags.prod) {
-    throw new UsageError(`${siteCode} is not a -dev site: publishing it needs --prod, given only after the user said yes to publishing production.`);
+  if (isLikelyProduction(client.domain) && !flags.prod) {
+    throw new UsageError(`${client.domain} looks like a production account: publishing ${siteCode} needs --prod, given only after the user said yes to publishing there.`);
   }
   const built = await buildPlan(client, ctx, siteCode, input, flags);
   if (built.plan.blockers.length) throw new Blocked(`The preview has blockers: ${built.plan.blockers.map((b) => b.rule).join(', ')}. Nothing was written.`);
@@ -867,7 +866,7 @@ async function cmdSettingsPreview(client, rest, flags) {
   if (rest.length !== 1) throw new UsageError('Usage: settings-preview <domain> <siteCode> [--active on|off] [--gate on|off] [--site-type Static|SPA]');
   const p = await settingsPlan(client, rest[0], flags);
   const args = [flags.active && `--active ${flags.active}`, flags.gate && `--gate ${flags.gate}`, flags.siteType && `--site-type ${flags.siteType}`].filter(Boolean).join(' ');
-  const prod = isProdCode(rest[0]);
+  const prod = isLikelyProduction(client.domain);
   return {
     site: siteView(p.site, null),
     production: prod,
@@ -884,7 +883,7 @@ async function cmdSettings(client, rest, flags, ctx) {
   if (rest.length !== 1) throw new UsageError('Usage: settings <domain> <siteCode> [--active on|off] [--gate on|off] [--site-type Static|SPA] --version <v> --confirmed [--prod]');
   if (!flags.version) throw new UsageError('Missing --version. Run settings-preview first.');
   if (!flags.confirmed) throw new UsageError('Refusing to change the site without --confirmed. Show the preview to the user and ask first.');
-  if (isProdCode(rest[0]) && !flags.prod) throw new UsageError(`${rest[0]} is not a -dev site: changing it needs --prod, given only after the user said yes.`);
+  if (isLikelyProduction(client.domain) && !flags.prod) throw new UsageError(`${client.domain} looks like a production account: changing ${rest[0]} needs --prod, given only after the user said yes.`);
   const p = await settingsPlan(client, rest[0], flags);
   if (p.version !== flags.version) throw new Blocked('The site changed since the preview. Run settings-preview again. Nothing was written.');
   if (!Object.keys(p.patch).length) return { saved: false, site: siteView(p.site, null), note: 'Nothing to change.', problems: [] };

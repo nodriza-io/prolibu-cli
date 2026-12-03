@@ -39,7 +39,8 @@
   .topbar { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; gap: var(--co-spacing-lg); padding: var(--co-spacing-md) var(--co-spacing-2xl); background: var(--co-semantic-surface-secondary); border-bottom: 1px solid var(--co-semantic-border-subtle); }
   .topbar h1 { font-size: var(--co-font-size-16); white-space: nowrap; }
   .topbar h1 a { display: flex; align-items: center; gap: var(--co-spacing-sm2); color: inherit; text-decoration: none; }
-  .topbar .path { flex: 1; min-width: 0; }
+  /* The AI button names the Claude login; it and Add account sit at the right end. */
+  .topbar #aiBtn { margin-left: auto; }
   .stale { padding: var(--co-spacing-md) var(--co-spacing-xl) 0; }
   /* The local server is not reachable: a red bar under the top bar, on top of everything, until it is back. */
   :root { --top-h: 57px; }
@@ -59,7 +60,6 @@
   @media (max-width: 900px) {
     .layout { padding: var(--co-spacing-lg); }
     .topbar { padding: var(--co-spacing-md) var(--co-spacing-lg); flex-wrap: wrap; row-gap: var(--co-spacing-sm2); }
-    .topbar .path { display: none; }
   }
   /* The account's panel reaches the bottom of the window, like the AI panel. */
   #detail { min-height: calc(100vh - var(--top-h) - var(--co-spacing-lg) * 2); }
@@ -114,12 +114,156 @@
   .grow { flex: 1; min-width: 0; }
 
 
-  .facts co-row { display: block; }
-  .facts .k { color: var(--co-semantic-text-muted); font-size: var(--co-font-size-12); width: 44px; flex: none; }
-  .facts .v { min-width: 0; overflow-wrap: anywhere; font-size: var(--co-font-size-13); }
-  .facts .fact { display: flex; align-items: center; gap: var(--co-spacing-md); flex-wrap: wrap; min-width: 0; width: 100%; }
-  .facts .body { display: flex; align-items: center; gap: var(--co-spacing-md); min-width: 0; flex: 1 1 240px; }
-  .facts .acts { display: flex; gap: var(--co-spacing-xs); flex-wrap: wrap; flex: none; margin-left: auto; }
+  /* ─── Account view: one line of facts, the rest of the window for the tabs ─── */
+  .acct { display: flex; flex-direction: column; height: calc(100vh - var(--top-h) - var(--co-spacing-lg) * 2); min-height: 480px; overflow: hidden; }
+  .acct > .tabs { flex: none; }
+  .tab-body { flex: 1 1 auto; min-height: 0; overflow: auto; padding: var(--co-spacing-lg); }
+  .abar { display: flex; align-items: center; gap: var(--co-spacing-md); flex: none; min-height: 44px; min-width: 0; padding: var(--co-spacing-xs) var(--co-spacing-lg); border-bottom: 1px solid var(--co-semantic-border-hairline); font-size: var(--co-font-size-13); }
+  .abar .seg { display: flex; align-items: center; gap: var(--co-spacing-sm); min-width: 0; flex: 0 1 auto; }
+  .abar .seg.fix { flex: none; }
+  .abar .seg.end { margin-left: auto; }
+  .abar .t { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .abar .sep { width: 1px; height: 20px; background: var(--co-semantic-border-subtle); flex: none; }
+  .abar co-icon { color: var(--co-semantic-text-muted); flex: none; }
+  .abar co-button, .abar co-menu, .abar co-tooltip, .abar co-chip { flex: none; }
+  .abar a { color: inherit; text-decoration: none; }
+  .abar a:hover { color: var(--co-semantic-text-link); text-decoration: underline; }
+  .abar .chg { color: var(--co-semantic-text-warning); white-space: nowrap; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; flex: none; background: var(--co-semantic-text-muted); }
+  .dot.ok { background: var(--co-semantic-status-success); }
+  .dot.bad { background: var(--co-semantic-status-error); }
+  .dot.warn { background: var(--co-semantic-status-warning); }
+  .anotes { display: flex; flex-direction: column; gap: var(--co-spacing-xs); flex: none; padding: var(--co-spacing-sm) var(--co-spacing-lg); border-bottom: 1px solid var(--co-semantic-border-hairline); }
+  .anotes:empty { display: none; }
+
+  /* ─── Workbench: the list, the editor and the preview ─── */
+  .wb { flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: 248px minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); }
+  .wb-side { display: flex; flex-direction: column; min-width: 0; min-height: 0; border-right: 1px solid var(--co-semantic-border-hairline); }
+  .wb-top { display: flex; align-items: center; gap: var(--co-spacing-xs); flex: none; padding: var(--co-spacing-sm) var(--co-spacing-sm) var(--co-spacing-xs); }
+  .wb-top co-input { flex: 1 1 auto; min-width: 0; }
+  .wb-list { flex: 1 1 auto; min-height: 0; overflow: auto; padding: var(--co-spacing-xs) var(--co-spacing-xs) var(--co-spacing-sm); --co-tree-item-group-bg: transparent; --co-tree-item-selected-soft-bg: var(--co-semantic-surface-control); --co-tree-item-caret-space: 12px; --co-tree-item-indent: 14px; }
+  .wb-list .grp { padding: var(--co-spacing-sm) var(--co-spacing-sm) var(--co-spacing-xs); color: var(--co-semantic-text-muted); font-size: var(--co-font-size-12); font-weight: var(--co-font-weight-medium); }
+  .wb-list .hint { color: var(--co-semantic-text-muted); font-size: var(--co-font-size-12); white-space: nowrap; }
+  .wb-list .del-btn { opacity: 0; transition: opacity 120ms; }
+  .wb-list co-tree-item:hover > .del-btn { opacity: 1; }
+  .wb-list .none { padding: var(--co-spacing-md) var(--co-spacing-sm); color: var(--co-semantic-text-muted); font-size: var(--co-font-size-12); }
+  .wb-list .skeletons { padding: var(--co-spacing-sm); }
+  .wb .dirty { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--co-semantic-text-muted); flex: none; }
+  .wb-foot { flex: none; padding: var(--co-spacing-sm) var(--co-spacing-md); border-top: 1px solid var(--co-semantic-border-hairline); color: var(--co-semantic-text-muted); font-size: var(--co-font-size-12); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .wb-foot:empty, .wb-bar:empty, .wb-tabs:empty, .wb-note:empty, .wb-job:empty, .wb-status:empty, .pv-bar:empty, .pv-foot:empty { display: none; }
+  .wb-main { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+  .wb-bar { display: flex; align-items: center; gap: var(--co-spacing-sm); flex: none; min-height: 40px; min-width: 0; padding: var(--co-spacing-xs) var(--co-spacing-md) var(--co-spacing-xs) var(--co-spacing-sm); border-bottom: 1px solid var(--co-semantic-border-hairline); }
+  .wb-bar .crumb { display: flex; align-items: center; gap: var(--co-spacing-xs); flex: 1 1 auto; min-width: 0; font-size: var(--co-font-size-13); white-space: nowrap; }
+  .wb-bar .crumb co-icon { color: var(--co-semantic-text-muted); flex: none; }
+  .wb-bar .crumb .nm { font-weight: var(--co-font-weight-medium); overflow: hidden; text-overflow: ellipsis; flex: 0 1 auto; min-width: 32px; }
+  .wb-bar .crumb .sl { color: var(--co-semantic-text-muted); flex: none; }
+  .wb-bar .crumb .pth { color: var(--co-semantic-text-muted); overflow: hidden; text-overflow: ellipsis; flex: 0 10 auto; min-width: 0; }
+  .wb-bar .crumb .fl { overflow: hidden; text-overflow: ellipsis; flex: 0 1 auto; min-width: 32px; }
+  .wb-bar .crumb .sub { color: var(--co-semantic-text-muted); font-size: var(--co-font-size-12); overflow: hidden; text-overflow: ellipsis; flex: 0 5 auto; min-width: 0; margin-left: var(--co-spacing-xs); }
+  .wb-bar .acts { display: flex; align-items: center; gap: var(--co-spacing-xs); flex: none; }
+  .wb-bar .acts .gap { width: var(--co-spacing-xs); }
+  .wb [role="button"], .wb [role="tab"], .ctx [role="button"] { cursor: pointer; user-select: none; }
+  .wb [role="button"]:focus-visible, .wb [role="tab"]:focus-visible, .ctx [role="button"]:focus-visible { outline: 2px solid var(--co-semantic-border-focus); outline-offset: -2px; }
+
+  .wb-stage { position: relative; flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: minmax(0, var(--wb-split, 50%)) 1px minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); }
+  .wb-stage[data-mode="code"], .wb-stage[data-mode="preview"] { grid-template-columns: minmax(0, 1fr); }
+  .wb-stage[data-mode="code"] .wb-view, .wb-stage[data-mode="code"] .wb-split, .wb-stage[data-mode="preview"] .wb-code, .wb-stage[data-mode="preview"] .wb-split { display: none; }
+  .wb.stacked .wb-stage[data-mode="split"] { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, var(--wb-split, 50%)) 1px minmax(0, 1fr); }
+  .wb-split { position: relative; z-index: 3; background: var(--co-semantic-border-hairline); cursor: col-resize; touch-action: none; }
+  .wb-split::after { content: ''; position: absolute; inset: 0 -4px; }
+  .wb.stacked .wb-split { cursor: row-resize; }
+  .wb.stacked .wb-split::after { inset: -4px 0; }
+  .wb-split:hover, .wb-split.dragging, .wb-split:focus-visible { background: var(--co-semantic-accent); outline: none; }
+  .wb-code { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+  .wb-tabs { display: flex; flex: none; height: 32px; overflow-x: auto; overflow-y: hidden; background: var(--co-semantic-surface-control); scrollbar-width: none; }
+  .wb-tabs::-webkit-scrollbar { display: none; }
+  .wb-tab { display: flex; align-items: center; gap: var(--co-spacing-xs); flex: none; max-width: 240px; padding: 0 var(--co-spacing-xs) 0 var(--co-spacing-md); border-right: 1px solid var(--co-semantic-border-hairline); color: var(--co-semantic-text-muted); font-size: var(--co-font-size-12); }
+  .wb-tab:hover { color: var(--co-semantic-text-default); }
+  .wb-tab.on { background: var(--co-semantic-surface-secondary); color: var(--co-semantic-text-default); box-shadow: inset 0 2px 0 var(--co-semantic-accent); }
+  .wb-tab .lb { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+  .wb-tab.temp .lb { font-style: italic; }
+  .wb-tab .dir { color: var(--co-semantic-text-muted); }
+  .wb-tab .x { display: grid; place-items: center; width: 20px; height: 20px; border-radius: var(--co-border-radius-xs); flex: none; }
+  .wb-tab .x > * { grid-area: 1 / 1; }
+  .wb-tab .x:hover { background: var(--co-semantic-surface-hover); }
+  .wb-tab .x co-icon { visibility: hidden; }
+  .wb-tab.on .x co-icon, .wb-tab:hover .x co-icon { visibility: visible; }
+  .wb-tab.mod .x co-icon { visibility: hidden; }
+  .wb-tab.mod .x:hover co-icon { visibility: visible; }
+  .wb-tab.mod .x:hover .dirty { visibility: hidden; }
+  .wb-note { display: flex; align-items: center; gap: var(--co-spacing-sm); flex: none; flex-wrap: wrap; min-width: 0; padding: var(--co-spacing-xs) var(--co-spacing-md); border-bottom: 1px solid var(--co-semantic-border-hairline); font-size: var(--co-font-size-12); }
+  .wb-note.warn { background: var(--co-semantic-surface-warning); }
+  .wb-note .t { flex: 1 1 180px; min-width: 0; }
+  .wb-note co-icon { color: var(--co-semantic-text-muted); flex: none; }
+  .wb-edit { position: relative; flex: 1 1 auto; min-width: 0; min-height: 0; }
+  .wb-host, .wb-diff, .wb-fcover { position: absolute; inset: 0; }
+  .wb-diff { z-index: 1; background: var(--co-semantic-surface-secondary); display: flex; flex-direction: column; }
+  .wb-diff .dh { flex: none; display: flex; align-items: center; gap: var(--co-spacing-sm2); padding: var(--co-spacing-sm2) var(--co-spacing-md); border-bottom: 1px solid var(--co-semantic-border-hairline); font-size: var(--co-font-size-12); }
+  .wb-diff .dh .t { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .wb-diff .dbody { flex: 1 1 auto; min-height: 0; position: relative; }
+  .wb-fcover { z-index: 2; display: grid; place-items: center; overflow: auto; padding: var(--co-spacing-lg); background: var(--co-semantic-surface-secondary); }
+  .wb-fcover .imgv { max-width: 100%; max-height: 100%; display: grid; place-items: center; gap: var(--co-spacing-sm); }
+  .wb-fcover .imgv img { max-width: 100%; max-height: 60vh; border: 1px solid var(--co-semantic-border-hairline); border-radius: var(--co-border-radius-xs); background: var(--co-semantic-surface-control); }
+  .wb-cover { position: absolute; inset: 0; z-index: 4; display: grid; place-items: center; overflow: auto; padding: var(--co-spacing-lg); background: var(--co-semantic-surface-secondary); }
+  .wb-cover .skeletons, .wb-cover .stack { width: min(520px, 100%); }
+  /* The lines the agent, or another program, just changed. */
+  .wb-changed { width: 3px !important; margin-left: 3px; background: var(--co-semantic-accent); }
+  .wb-job { flex: none; padding: var(--co-spacing-sm) var(--co-spacing-md); border-bottom: 1px solid var(--co-semantic-border-hairline); }
+  .wb-job .log { max-height: 160px; }
+  .wb-status { display: flex; align-items: center; gap: var(--co-spacing-md); flex: none; height: 26px; min-width: 0; padding: 0 var(--co-spacing-md); border-top: 1px solid var(--co-semantic-border-hairline); color: var(--co-semantic-text-muted); font-size: var(--co-font-size-12); white-space: nowrap; }
+  .wb-status .r { margin-left: auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+
+  .wb-view { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+  .pv-bar { display: flex; align-items: center; gap: var(--co-spacing-xs); flex: none; min-height: 36px; min-width: 0; padding: var(--co-spacing-xs) var(--co-spacing-sm); border-bottom: 1px solid var(--co-semantic-border-hairline); font-size: var(--co-font-size-12); }
+  .pv-path { display: flex; align-items: center; gap: var(--co-spacing-xs); flex: 1 1 auto; min-width: 0; height: 24px; padding: 0 var(--co-spacing-sm); border-radius: var(--co-border-radius-xs); background: var(--co-semantic-surface-control); color: var(--co-semantic-text-muted); }
+  .pv-path .t { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .pv-path co-icon { flex: none; }
+  .pv-pages { display: flex; align-items: center; gap: 2px; flex: 0 1 auto; min-width: 0; overflow-x: auto; scrollbar-width: none; color: var(--co-semantic-text-muted); }
+  .pv-pages .lbl { margin-right: var(--co-spacing-xs); flex: none; }
+  .pv-pages .pg { display: grid; place-items: center; min-width: 24px; height: 24px; padding: 0 var(--co-spacing-xs); border-radius: var(--co-border-radius-xs); flex: none; font-variant-numeric: tabular-nums; }
+  .pv-pages .pg:hover { background: var(--co-semantic-surface-hover); color: var(--co-semantic-text-default); }
+  .pv-pages .pg.on { background: var(--co-semantic-surface-control); color: var(--co-semantic-text-default); font-weight: var(--co-font-weight-medium); }
+  .pv-stage { position: relative; flex: 1 1 auto; min-width: 0; min-height: 0; overflow: hidden; background: var(--co-semantic-surface-control); }
+  .pv-stage .wait { height: 100%; display: grid; place-items: center; padding: var(--co-spacing-lg); }
+  .pv-frame { height: 100%; display: flex; justify-content: center; }
+  .pv-frame:not([data-w="full"]) { padding: var(--co-spacing-md); }
+  /* White behind a page that sets no background, as a browser shows it. */
+  .pv-frame iframe { display: block; width: 100%; height: 100%; border: 0; background: #ffffff; }
+  .pv-frame:not([data-w="full"]) iframe { flex: none; max-width: 100%; border: 1px solid var(--co-semantic-border-subtle); border-radius: var(--co-border-radius-xs); }
+  .pv-frame[data-w="768"] iframe { width: 768px; }
+  .pv-frame[data-w="390"] iframe { width: 390px; }
+  .sheets { height: 100%; overflow: auto; scrollbar-gutter: stable; display: flex; flex-direction: column; align-items: flex-start; gap: var(--co-spacing-lg); padding: var(--co-spacing-lg); position: relative; }
+  .sheet { display: flex; flex-direction: column; gap: var(--co-spacing-xs); flex: none; margin: 0 auto; }
+  .sheet .cap { display: flex; align-items: center; gap: var(--co-spacing-sm); color: var(--co-semantic-text-muted); font-size: var(--co-font-size-12); white-space: nowrap; }
+  .sheet .paper { position: relative; overflow: hidden; background: #ffffff; box-shadow: var(--co-shadow-sm); outline: 1px solid var(--co-semantic-border-hairline); }
+  .sheet.on .paper { outline: 2px solid var(--co-semantic-accent); }
+  .sheet iframe { position: absolute; top: 0; left: 0; display: block; border: 0; transform-origin: 0 0; background: #ffffff; }
+  .pv-foot { display: flex; align-items: center; gap: var(--co-spacing-md); flex: none; min-height: 26px; min-width: 0; padding: 0 var(--co-spacing-md); border-top: 1px solid var(--co-semantic-border-hairline); color: var(--co-semantic-text-muted); font-size: var(--co-font-size-12); white-space: nowrap; }
+  .pv-foot .t { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  .pv-foot .err { display: flex; align-items: center; gap: var(--co-spacing-xs); flex: 1 1 auto; min-width: 0; color: var(--co-semantic-text-error); }
+  .pv-foot .r { display: flex; align-items: center; gap: var(--co-spacing-md); margin-left: auto; flex: none; }
+  .pv-foot a { color: var(--co-semantic-text-link); text-decoration: none; }
+  .pv-foot a:hover { text-decoration: underline; }
+
+  /* What the agent is told the person has open. */
+  .ai .composer .ctx { display: flex; align-items: center; gap: var(--co-spacing-sm); min-width: 0; padding: var(--co-spacing-sm) var(--co-spacing-sm) 0; color: var(--co-semantic-text-muted); font-size: var(--co-font-size-12); white-space: nowrap; }
+  .ctx .pill { display: flex; align-items: center; gap: var(--co-spacing-xs); min-width: 0; height: 24px; padding: 0 2px 0 var(--co-spacing-sm); border-radius: var(--co-border-radius-xs); background: var(--co-semantic-surface-control); color: var(--co-semantic-text-default); }
+  .ctx .t { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  .ctx .x { display: grid; place-items: center; width: 20px; height: 20px; border-radius: var(--co-border-radius-xs); flex: none; color: var(--co-semantic-text-muted); }
+  .ctx .x:hover { background: var(--co-semantic-surface-hover); }
+  .ctx .lk { color: var(--co-semantic-text-link); }
+
+  /* Narrow account panel: the chat is open, or the window is small. */
+  #detail:not([data-w="l"]) .abar .who { display: none; }
+  #detail[data-w="s"] .abar .branch, #detail[data-w="xs"] .abar .branch { display: none; }
+  #detail[data-w="xs"] .abar { flex-wrap: wrap; }
+  #detail[data-w="xs"] .abar .sep { display: none; }
+  #detail[data-w="s"] .wb { grid-template-columns: 208px minmax(0, 1fr); }
+  #detail[data-w="xs"] .wb { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
+  #detail[data-w="xs"] .wb-side { max-height: 200px; border-right: 0; border-bottom: 1px solid var(--co-semantic-border-hairline); }
+  #detail .wb.no-side { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); }
+  .wb.no-side .wb-side { display: none; }
+
 
   .tabs { padding: 0 var(--co-spacing-lg); border-bottom: 1px solid var(--co-semantic-border-hairline); }
   .toolbar { display: flex; align-items: center; gap: var(--co-spacing-sm2); flex-wrap: wrap; }
@@ -127,7 +271,6 @@
 
   .table-wrap { overflow-x: auto; }
   .table { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: var(--co-font-size-13); }
-  .table.envs { min-width: 640px; }
   .table th { text-align: left; padding: var(--co-spacing-sm2); color: var(--co-semantic-text-muted); font-size: var(--co-font-size-12); font-weight: var(--co-font-weight-semibold); border-bottom: 1px solid var(--co-semantic-border-subtle); white-space: nowrap; }
   .table td { padding: var(--co-spacing-sm2); border-top: 1px solid var(--co-semantic-border-hairline); vertical-align: top; min-width: 0; }
   .table tr:first-child td { border-top: 0; }
@@ -335,7 +478,6 @@
 <header class="topbar">
   <h1><a id="homeLink" href="#" title="Home: the accounts and what this page does"><co-icon name="terminal-window" size="18"></co-icon>Prolibu CLI</a></h1>
   <div class="switch" id="acctSwitch"></div>
-  <div class="path nowrap mono muted" id="accountsDir" title=""></div>
   <co-button id="aiBtn" variant="stroke" size="sm" icon-left="sparkle" label="AI"></co-button>
   <co-button id="addBtn" variant="primary" size="sm" icon-left="plus" label="Add account"></co-button>
 </header>
@@ -392,6 +534,7 @@
   <div class="modal-body">
     <div id="confirmText" class="small" style="white-space: pre-line"></div>
     <co-helper-text id="confirmWarn" status="warning" hidden></co-helper-text>
+    <co-checkbox id="confirmToggle" hidden style="margin-top: 12px"></co-checkbox>
   </div>
   <div slot="footer" class="modal-footer">
     <co-button id="confirmCancel" variant="stroke" size="sm" label="Cancel"></co-button>
@@ -411,6 +554,19 @@
   <div slot="footer" class="modal-footer">
     <co-button id="tCancel" variant="stroke" size="sm" label="Cancel"></co-button>
     <co-button id="tSubmit" variant="primary" size="sm" label="Create"></co-button>
+  </div>
+</co-modal>
+
+<co-modal id="designModal" heading="New design" size="sm" close-on-escape>
+  <div class="modal-body">
+    <co-input id="dTitle" label="Name" placeholder="e.g. Main proposal, Thank-you snippet" required></co-input>
+    <co-select id="dType" label="Type" options='[{"value":"layout","label":"Layout (proposal pages)"},{"value":"content","label":"Content (email body, landing)"},{"value":"snippet","label":"Snippet (one reusable block)"}]' value="layout"></co-select>
+    <co-helper-text id="dTypeHelp" message="A layout is sized for paper or screen. A snippet is one block with no fixed height."></co-helper-text>
+    <co-helper-text id="dError" status="error" hidden></co-helper-text>
+  </div>
+  <div slot="footer" class="modal-footer">
+    <co-button id="dCancel" variant="stroke" size="sm" label="Cancel"></co-button>
+    <co-button id="dSubmit" variant="primary" size="sm" label="Create"></co-button>
   </div>
 </co-modal>
 <div class="toasts" id="toasts"></div>
@@ -448,10 +604,15 @@
   const routing = { writing: false, applying: false };
   function readRoute() {
     const parts = location.hash.slice(1).split('/').filter(Boolean).map((p) => { try { return decodeURIComponent(p); } catch { return p; } });
-    const r = { domain: parts[0] || null, tab: null, aiOpen: false, topic: null };
+    const r = { domain: parts[0] || null, tab: null, item: null, file: null, aiOpen: false, topic: null };
     for (let i = 1; i < parts.length; i += 1) {
       if (parts[i] === 'ai') { r.aiOpen = true; r.topic = parts[i + 1] || null; break; }
-      if (i === 1) r.tab = parts[i];
+      if (i === 1) {
+        const sub = parts[i].split(':').map((s) => { try { return decodeURIComponent(s); } catch { return s; } });
+        r.tab = sub[0] || null;
+        r.item = sub[1] || null;
+        r.file = sub[2] || null;
+      }
     }
     return r;
   }
@@ -459,7 +620,11 @@
     if (routing.applying && !opts.final) return;
     const parts = [];
     if (state.selected) {
-      parts.push(state.selected, state.tab || 'scripts');
+      const wbn = isWb(state.tab) ? wbNow() : null;
+      const tabSeg = wbn && wbn.name
+        ? [state.tab, wbn.name, wbn.it && wbn.it.file || ''].filter((v, i) => i === 0 || v).map(encodeURIComponent).join(':')
+        : (state.tab || 'scripts');
+      parts.push(state.selected, tabSeg);
       if (ai.open) { parts.push('ai'); if (ai.topic) parts.push(ai.topic); }
     }
     const hash = parts.length ? `#${parts.map(encodeURIComponent).join('/')}` : '';
@@ -472,7 +637,8 @@
     const r = readRoute();
     const known = r.domain && state.accounts.some((a) => a.domain === r.domain);
     state.selected = known ? r.domain : null;
-    if (r.tab && (typeMeta(r.tab) || r.tab === 'other')) state.tab = r.tab;
+    if (r.tab && (typeMeta(r.tab) || r.tab === 'other' || isWb(r.tab))) state.tab = r.tab;
+    if (r.tab && isWb(r.tab) && r.item) wb.want = { domain: r.domain, kind: r.tab, name: r.item, file: r.file };
     const wantOpen = Boolean(known && r.aiOpen);
     if (wantOpen !== ai.open) setAiOpen(wantOpen, { noRoute: true }); else if (ai.open) renderAi();
     if (wantOpen) {
@@ -486,7 +652,7 @@
   window.addEventListener('hashchange', () => { if (routing.writing) { routing.writing = false; return; } applyRoute(); });
   window.addEventListener('popstate', () => { if (!location.hash && state.selected) applyRoute(); });
 
-  const TAB_ICON = { scripts: 'code', sites: 'globe', cobs: 'cube', customFields: 'rows', plugins: 'puzzle-piece', virtualTours: 'panorama', other: 'dots-three-outline' };
+  const TAB_ICON = { scripts: 'code', sites: 'globe', design: 'pen-nib', cobs: 'cube', customFields: 'rows', plugins: 'puzzle-piece', virtualTours: 'panorama', other: 'dots-three-outline' };
 
   // Connection to the local server: 'ok', 'down' (npm run ui is not running) or 'token' (a server
   // runs, but it is another run and this tab's link is not valid for it).
@@ -523,7 +689,7 @@
     if (res.status === 401) { setConn('token'); throw connError(); }
     setConn('ok');
     const data = await res.json().catch(() => ({}));
-    if (!res.ok) throw new Error(data.error || `${res.status} ${res.statusText}`);
+    if (!res.ok) { const err = new Error(data.error || `${res.status} ${res.statusText}`); err.status = res.status; throw err; }
     return data;
   }
 
@@ -541,33 +707,36 @@
 
   const inputValue = (id) => (state.form[id] !== undefined ? state.form[id] : ($(id).value || '')).trim();
   const setInput = (id, v) => { state.form[id] = v; $(id).value = v; };
-  for (const id of ['fDomain', 'fRepo', 'fKey', 'newKey', 'commitMsg', 'tTitle']) {
+  for (const id of ['fDomain', 'fRepo', 'fKey', 'newKey', 'commitMsg', 'tTitle', 'dTitle']) {
     $(id).addEventListener('coInput', (e) => { state.form[id] = e.detail; });
     $(id).addEventListener('coChange', (e) => { state.form[id] = e.detail; });
   }
   const showHelper = (id, message) => { const el = $(id); if (message) { el.setAttribute('message', message); el.hidden = false; } else { el.hidden = true; } };
   const openModal = (id) => { $(id).open = true; };
   const closeModal = (id) => { $(id).open = false; };
-  for (const id of ['addModal', 'keyModal', 'pushModal', 'confirmModal', 'topicModal']) $(id).addEventListener('coClose', () => closeModal(id));
+  for (const id of ['addModal', 'keyModal', 'pushModal', 'confirmModal', 'topicModal', 'designModal']) $(id).addEventListener('coClose', () => closeModal(id));
   document.addEventListener('keydown', (e) => {
     if (e.key !== 'Enter' || e.metaKey || e.ctrlKey) return;
     if ($('addModal').open) submitAdd();
     else if ($('keyModal').open) submitKey();
     else if ($('pushModal').open) submitPush();
     else if ($('topicModal').open) submitTopic();
+    else if ($('designModal').open) submitDesign();
   });
 
   let confirmResolve = null;
-  function askConfirm({ heading, text, warn, label, danger }) {
+  function askConfirm({ heading, text, warn, label, danger, toggle }) {
     $('confirmModal').setAttribute('heading', heading);
     $('confirmText').textContent = text;
     showHelper('confirmWarn', warn || '');
     $('confirmOk').setAttribute('label', label || 'Continue');
     $('confirmOk').setAttribute('variant', danger ? 'danger' : 'primary');
+    const tb = $('confirmToggle');
+    if (toggle) { tb.setAttribute('label', toggle); tb.checked = false; tb.hidden = false; } else { tb.hidden = true; }
     openModal('confirmModal');
     return new Promise((resolve) => { confirmResolve = resolve; });
   }
-  const settleConfirm = (v) => { closeModal('confirmModal'); if (confirmResolve) { confirmResolve(v); confirmResolve = null; } };
+  const settleConfirm = (v) => { const t = v && !$('confirmToggle').hidden ? $('confirmToggle').checked : false; closeModal('confirmModal'); if (confirmResolve) { confirmResolve(v ? { ok: true, toggle: t } : false); confirmResolve = null; } };
   $('confirmOk').addEventListener('click', () => settleConfirm(true));
   $('confirmCancel').addEventListener('click', () => settleConfirm(false));
   $('confirmModal').addEventListener('coClose', () => settleConfirm(false));
@@ -585,9 +754,6 @@
     state.accounts = data.accounts;
     state.meta = data.meta;
     state.accountsDir = data.accountsDir;
-    const dir = $('accountsDir');
-    dir.textContent = data.accountsDir;
-    dir.title = data.accountsDir;
     if (state.selected && !current()) state.selected = null;
     if (!state.selected && !state.routed) { state.routed = true; await applyRoute(); return; }
     render();
@@ -883,6 +1049,18 @@
   })();
 
   // ─── Account detail ────────────────────────────────────────────────────────
+  function remoteParts(url) {
+    try {
+      let m = /github\.com[:/]([^/]+\/[^/.]+?)(?:\.git)?$/.exec(url);
+      if (m) return { label: m[1], href: `https://github.com/${m[1]}` };
+      m = /gitlab\.com[:/](.+?)(?:\.git)?$/.exec(url);
+      if (m) return { label: m[1], href: `https://gitlab.com/${m[1]}` };
+      m = /bitbucket\.org[:/](.+?)(?:\.git)?$/.exec(url);
+      if (m) return { label: m[1], href: `https://bitbucket.org/${m[1]}` };
+      const u = new URL(url.replace(/^git@([^:]+):/, 'https://$1/'));
+      return { label: u.pathname.replace(/^\//, '').replace(/\.git$/, ''), href: u.href };
+    } catch { return null; }
+  }
   function renderDetail() {
     const el = $('detail');
     const acc = current();
@@ -910,56 +1088,76 @@
         </div></div>`;
       backdrop.mount(el.querySelector('.hero'));
       el.querySelectorAll('co-list-item[data-domain]').forEach((b) => b.addEventListener('coSelect', () => select(b.dataset.domain)));
+      delete el.dataset.view;
       return;
     }
     const me = state.me[acc.domain];
     const keyText = { set: 'set', empty: 'file exists, no key yet', missing: 'no profile.json', 'not valid JSON': 'profile.json is not valid JSON' }[acc.key] || acc.key;
-    const who = me && me.user ? ` · acts as ${esc(me.user.name || me.user.email || 'a user')}${me.user.isAdmin ? ' (admin)' : ''}` : (me && me.keyWorks === false ? ' · refused by the account' : '');
-    const gitText = acc.git
-      ? `${acc.git.remote ? esc(acc.git.remote) : 'no remote'}${acc.git.branch ? ` · ${esc(acc.git.branch)}` : ''} · ${acc.git.uncommitted ? `${acc.git.uncommitted} uncommitted change${acc.git.uncommitted === 1 ? '' : 's'}` : 'clean'}`
-      : 'not a git repository';
+    if (!isWb(state.tab) && !typeMeta(state.tab) && state.tab !== 'other') state.tab = 'scripts';
+    const work = isWb(state.tab);
+    if (el.dataset.view !== acc.domain || !$('acctBar')) {
+      delete el.dataset.view;
+      el.dataset.view = acc.domain;
+      el.innerHTML = '<div class="panel acct"><div class="abar" id="acctBar"></div><div class="anotes" id="acctNotes"></div><div class="tabs" id="acctTabs"></div><div class="tab-body" id="tabBody"></div></div>';
+      el.firstElementChild.appendChild(wbRoot());
+      $('acctBar').addEventListener('click', (e) => {
+        const b = e.target.closest('co-button[data-bar], co-icon-button[data-bar]');
+        if (!b || b.disabled) return;
+        const act = b.dataset.bar;
+        if (act === 'copy') { navigator.clipboard.writeText(`${state.accountsDir}/${acc.domain}`).catch(() => {}); toast('Path copied', 'success'); }
+        else if (act === 'pull') gitPull(acc);
+        else if (act === 'push') openPushModal(acc);
+        else if (act === 'key-replace') openKeyModal(acc);
+      });
+      $('acctBar').addEventListener('coSelect', (e) => {
+        const item = e.target.closest('co-menu-item[data-bar]');
+        if (!item) return;
+        const act = item.dataset.bar;
+        if (act === 'key-check') checkKey(acc);
+        else if (act === 'key-replace') openKeyModal(acc);
+      });
+      $('acctTabs').addEventListener('coTabChange', (e) => { state.tab = e.detail; renderDetail(); writeRoute(); });
+      bindWb();
+    }
     const busy = state.busy;
-    const tabs = state.meta.syncTypes.map((t) => [t.key, t.label]).concat([['other', 'Other']]);
-    const factRow = (pos, icon, k, v, acts) => `<co-row position="${pos}"><co-icon slot="prefix" name="${icon}" size="16"></co-icon><div class="fact"><div class="body"><span class="k">${k}</span><span class="v">${v}</span></div>${acts ? `<div class="acts">${acts}</div>` : ''}</div></co-row>`;
-    el.innerHTML = `
-      <div class="panel">
-        <div class="section stack">
-          <co-page-header heading="${esc(acc.domain)}" icon="buildings"><span slot="actions">${envChip(acc)}</span></co-page-header>
-          <div class="facts">
-            ${factRow('top', 'folder-simple', 'Folder', `<span class="mono">accounts/${esc(acc.domain)}/</span>`, '')}
-            ${factRow('middle', 'git-branch', 'Git', gitText, acc.git ? `
-              ${acc.git.remote ? `<co-button id="gitPull" variant="stroke" size="xs" icon-left="arrow-down" label="${busy === 'pull' ? 'Pulling…' : 'Pull'}"${busy ? ' disabled' : ''}></co-button>` : ''}
-              <co-button id="gitPush" variant="stroke" size="xs" icon-left="arrow-up" label="Push…"${busy || !acc.git.uncommitted ? ' disabled' : ''}></co-button>` : '')}
-            ${factRow('bottom', 'key', 'Key', `${esc(keyText)}${who}`, `
-              <co-button id="keyCheck" variant="stroke" size="xs" icon-left="check-circle" label="${busy === 'check' ? 'Checking…' : 'Check'}"${acc.key !== 'set' || busy ? ' disabled' : ''}></co-button>
-              <co-button id="keyReplace" variant="stroke" size="xs" icon-left="key" label="${acc.key === 'set' ? 'Replace…' : 'Set…'}"${busy ? ' disabled' : ''}></co-button>`)}
-          </div>
-          ${acc.warnings.map((w) => `<co-helper-text status="warning" message="${esc(w)}"></co-helper-text>`).join('')}
-          ${me && me.keyWorks === false ? `<co-helper-text status="error" message="${esc(`The account refused this key (401). ${me.message}`)}"></co-helper-text>` : ''}
-          ${me && me.keyWorks === null ? `<co-helper-text status="warning" message="${esc(`The key could not be checked: ${me.message}`)}"></co-helper-text>` : ''}
-          ${me && me.keyWorks === true && !me.user ? `<co-helper-text status="warning" message="${esc(me.message)}"></co-helper-text>` : ''}
-        </div>
-        <div class="tabs">
-          <co-tab-group id="tabGroup" variant="underline" value="${esc(state.tab)}">
-            ${tabs.map(([k, l]) => `<co-tab value="${k}" label="${esc(l)}" icon-left="${TAB_ICON[k] || 'circle'}"${tabCount(acc, k)}></co-tab>`).join('')}
-          </co-tab-group>
-        </div>
-        <div class="section" id="tabBody"></div>
-      </div>`;
-    $('tabGroup').addEventListener('coTabChange', (e) => { state.tab = e.detail; renderDetail(); writeRoute(); });
-    if ($('gitPull')) $('gitPull').addEventListener('click', () => gitPull(acc));
-    if ($('gitPush')) $('gitPush').addEventListener('click', () => openPushModal(acc));
-    $('keyCheck').addEventListener('click', () => checkKey(acc));
-    $('keyReplace').addEventListener('click', () => openKeyModal(acc));
+    const who = me && me.user ? ` · ${esc(me.user.name || me.user.email || 'a user')}${me.user.isAdmin ? ' (admin)' : ''}` : (me && me.keyWorks === false ? ' · refused' : '');
+    const gitRemote = acc.git && acc.git.remote;
+    const rp = gitRemote ? remoteParts(gitRemote) : null;
+    const gitLine = acc.git
+      ? `<co-icon name="git-branch" size="14"></co-icon>${rp ? `<a class="mono" href="${esc(rp.href)}" target="_blank" rel="noreferrer" title="${esc(gitRemote)}">${esc(rp.label)}</a>` : '<span class="muted">no remote</span>'}${acc.git.branch ? `<span class="branch muted">${esc(acc.git.branch)}</span>` : ''}<span class="${acc.git.uncommitted ? 'chg' : 'muted'}">${acc.git.uncommitted ? `${acc.git.uncommitted} change${acc.git.uncommitted === 1 ? '' : 's'}` : 'clean'}</span>${gitRemote ? `<co-button data-bar="pull" variant="stroke" size="xs" label="${busy === 'pull' ? 'Pulling…' : 'Pull'}"${busy ? ' disabled' : ''}></co-button>` : ''}<co-button data-bar="push" variant="stroke" size="xs" label="Push…"${busy || !acc.git.uncommitted ? ' disabled' : ''}></co-button>`
+      : '<span class="muted">not a git repo</span>';
+    const keyDot = me && me.keyWorks === true ? 'ok' : (me && me.keyWorks === false ? 'bad' : (acc.key !== 'set' ? 'warn' : ''));
+    const keyLine = acc.key === 'set'
+      ? `<span class="dot ${keyDot}" title="Key ${esc(keyText)}${who}"></span><span>${busy === 'check' ? 'Checking…' : esc(keyText)}${who}</span><co-menu placement="bottom-end"><co-icon-button slot="trigger" icon="dots-three" size="xxs" variant="ghost" label="Key actions"></co-icon-button><co-menu-item data-bar="key-check" icon="check-circle" label="${busy === 'check' ? 'Checking…' : 'Check'}"${acc.key !== 'set' || busy ? ' disabled' : ''}></co-menu-item><co-menu-item data-bar="key-replace" icon="key" label="Replace…"${busy ? ' disabled' : ''}></co-menu-item></co-menu>`
+      : `<span class="dot warn"></span><span class="muted">${esc(keyText)}</span><co-button data-bar="key-replace" variant="stroke" size="xs" label="Set…"${busy ? ' disabled' : ''}></co-button>`;
+    morph($('acctBar'), `<div class="seg fix">${envChip(acc)}</div><div class="seg"><co-icon name="folder-simple" size="14"></co-icon><span class="mono" title="${esc(state.accountsDir)}/${esc(acc.domain)}">accounts/${esc(acc.domain)}/</span><co-icon-button data-bar="copy" icon="copy" size="xxs" variant="ghost" label="Copy path"></co-icon-button></div><div class="sep"></div><div class="seg">${gitLine}</div><div class="sep"></div><div class="seg end">${keyLine}</div>`);
+    const notes = [];
+    acc.warnings.forEach((w) => notes.push(`<co-helper-text status="warning" message="${esc(w)}"></co-helper-text>`));
+    if (me && me.keyWorks === false) notes.push(`<co-helper-text status="error" message="${esc('The account refused this key (401). ' + me.message)}"></co-helper-text>`);
+    if (me && me.keyWorks === null) notes.push(`<co-helper-text status="warning" message="${esc('The key could not be checked: ' + me.message)}"></co-helper-text>`);
+    if (me && me.keyWorks === true && !me.user) notes.push(`<co-helper-text status="warning" message="${esc(me.message)}"></co-helper-text>`);
+    paint($('acctNotes'), notes.join(''));
+    const tabs = [['scripts', 'Scripts'], ['sites', 'Sites'], ['design', 'Design']].concat(state.meta.syncTypes.filter((t) => !isWb(t.key)).map((t) => [t.key, t.label])).concat([['other', 'Other']]);
+    morph($('acctTabs'), `<co-tab-group variant="underline" value="${esc(state.tab)}">${tabs.map(([k, l]) => `<co-tab value="${k}" label="${esc(l)}" icon-left="${TAB_ICON[k] || 'circle'}"${tabCount(acc, k)}></co-tab>`).join('')}</co-tab-group>`);
     const body = $('tabBody');
-    if (state.tab === 'other') renderOther(body, acc);
-    else if (typeMeta(state.tab)) renderSync(body, acc, state.tab);
-    else { state.tab = 'scripts'; renderSync(body, acc, state.tab); }
+    body.hidden = work;
+    wb.root.hidden = !work;
+    if (work) {
+      renderWb(acc);
+    } else if (state.tab === 'other') {
+      renderOther(body, acc);
+    } else if (typeMeta(state.tab)) {
+      renderSync(body, acc, state.tab);
+    }
+    wbCtxSync();
+
   }
 
   function tabCount(acc, key) {
+    if (key === 'design') { const L = wbListOf(acc.domain, 'design'); return L.data ? ` badge="${L.data.length}"` : ''; }
     const s = state.sync[`${acc.domain}/${key}`];
     if (s && s.data) return ` badge="${s.data.rows.length}"`;
+    if (key === 'scripts' || key === 'sites') { const L = wbListOf(acc.domain, key); if (L.data) return ` badge="${L.data.length}"`; }
     const local = { scripts: 'scripts', sites: 'sites', cobs: 'cobs', customFields: 'customFields', plugins: 'plugins', virtualTours: 'vt' }[key];
     return local && acc.counts[local] ? ` badge="${acc.counts[local]}"` : '';
   }
@@ -1071,22 +1269,25 @@
   // ─── Sync tabs ─────────────────────────────────────────────────────────────
   function syncState(domain, type) {
     const k = `${domain}/${type}`;
-    if (!state.sync[k]) state.sync[k] = { loading: false, data: null, error: null, env: 'prod' };
+    if (!state.sync[k]) state.sync[k] = { loading: false, data: null, error: null };
     return state.sync[k];
   }
 
-  async function loadSync(domain, type) {
+  async function loadSync(domain, type, opts = {}) {
     const s = syncState(domain, type);
     s.loading = true;
-    s.error = null;
-    renderDetail();
+    if (!opts.quiet) s.error = null;
+    if (!opts.quiet) renderDetail();
     try {
+      const prev = s.data;
       s.data = await api(`/api/accounts/${enc(domain)}/sync/${type}`);
+      s.loading = false;
+      if (!opts.quiet || JSON.stringify(s.data) !== JSON.stringify(prev)) renderDetail();
     } catch (err) {
-      s.error = err.message;
+      if (!opts.quiet) s.error = err.message;
+      s.loading = false;
+      if (!opts.quiet) renderDetail();
     }
-    s.loading = false;
-    renderDetail();
   }
 
   function cellHtml(v) {
@@ -1108,15 +1309,13 @@
     }
     const d = s.data;
     const rows = d.rows;
-    const remoteOf = (row) => (t.envs ? row[s.env] : row.remote);
     const localCount = rows.filter((r) => r.local).length;
-    const remoteCount = rows.filter((r) => (t.envs ? r.prod || r.dev : r.remote)).length;
-    const remoteForEnv = rows.filter((r) => remoteOf(r)).length;
+    const remoteCount = rows.filter((r) => r.remote).length;
     const hasKey = acc.key === 'set';
     const jobRunning = state.job && state.job.status === 'running';
-    const can = (verb) => hasKey && (verb === 'pull' ? d.canPull && remoteForEnv > 0 : d.canPush && localCount > 0) && !jobRunning;
+    const can = (verb) => hasKey && (verb === 'pull' ? d.canPull && remoteCount > 0 : d.canPush && localCount > 0) && !jobRunning;
     const why = !hasKey ? 'Set an API key first' : (jobRunning ? 'An operation is running' : '');
-    const whyFor = (verb) => why || (verb === 'pull' && !remoteForEnv ? 'Nothing on the platform to pull' : (verb === 'push' && !localCount ? 'Nothing local to push' : ''));
+    const whyFor = (verb) => why || (verb === 'pull' && !remoteCount ? 'Nothing on the platform to pull' : (verb === 'push' && !localCount ? 'Nothing local to push' : ''));
     const btn = (verb) => {
       const label = verb === 'pull' ? 'Pull all' : 'Push all';
       const icon = verb === 'pull' ? 'cloud-arrow-down' : 'cloud-arrow-up';
@@ -1124,33 +1323,27 @@
       const tip = whyFor(verb) || (verb === 'pull' ? t.pullNote : t.pushNote);
       return tip ? `<co-tooltip content="${esc(tip)}" placement="bottom">${b}</co-tooltip>` : b;
     };
-    const envOptions = JSON.stringify([{ value: 'prod', label: 'Production copies' }, { value: 'dev', label: 'Development copies' }]);
     const toolbar = `
       <div class="toolbar">
         <div class="summary">${localCount} local · ${hasKey ? `${remoteCount} on the platform` : 'platform not read (no key)'}${d.notes && d.notes.length ? ` · ${esc(d.notes.join(' '))}` : ''}</div>
-        ${t.envs ? `<co-select id="envSel" size="sm" aria-label-text="Which copy on the platform" options='${esc(envOptions)}' value="${s.env}"></co-select>` : ''}
         <co-button id="reloadSync" variant="ghost" size="sm" icon-left="arrows-clockwise" label="Reload"></co-button>
         ${d.canPull ? btn('pull') : ''}
         ${d.canPush ? btn('push') : ''}
       </div>
       ${t.hint ? `<co-helper-text status="info" message="${esc(t.hint)}"></co-helper-text>` : `<co-helper-text message="${esc(`Pull: ${t.pullNote}  Push: ${t.pushNote}`)}"></co-helper-text>`}`;
-    const head = t.envs
-      ? '<tr><th>Name</th><th>Local folder</th><th>Production</th><th>Development</th><th class="act"></th></tr>'
-      : '<tr><th>Name</th><th>Local file</th><th>Platform</th><th class="act"></th></tr>';
+    const head = '<tr><th>Name</th><th>Local</th><th>Platform</th><th class="act"></th></tr>';
     const trs = rows.map((row) => {
-      const remote = remoteOf(row);
-      const pullOk = d.canPull && hasKey && remote && !jobRunning;
+      const pullOk = d.canPull && hasKey && row.remote && !jobRunning;
       const pushOk = d.canPush && hasKey && row.local && !jobRunning;
       const ib = (verb, ok) => `<co-tooltip content="${verb === 'pull' ? 'Pull' : 'Push'} ${esc(row.name)}"><co-icon-button data-act="${verb}" data-name="${esc(row.name)}" icon="${verb === 'pull' ? 'arrow-down' : 'arrow-up'}" label="${verb === 'pull' ? 'Pull' : 'Push'} ${esc(row.name)}" variant="ghost" size="xs"${ok ? '' : ' disabled'}></co-icon-button></co-tooltip>`;
       const acts = (d.canPull || d.canPush) ? `<td class="act">${d.canPull ? ib('pull', pullOk) : ''}${d.canPush ? ib('push', pushOk) : ''}</td>` : '<td class="act"></td>';
-      return `<tr><td class="name" title="${esc(row.name)}">${esc(row.name)}</td>${cellHtml(row.local)}${t.envs ? cellHtml(row.prod) + cellHtml(row.dev) : cellHtml(row.remote)}${acts}</tr>`;
+      return `<tr><td class="name" title="${esc(row.name)}">${esc(row.name)}</td>${cellHtml(row.local)}${cellHtml(row.remote)}${acts}</tr>`;
     }).join('');
     const table = rows.length
-      ? `<div class="table-wrap"><table class="table${t.envs ? ' envs' : ''}"><thead>${head}</thead><tbody>${trs}</tbody></table></div>`
+      ? `<div class="table-wrap"><table class="table"><thead>${head}</thead><tbody>${trs}</tbody></table></div>`
       : `<co-empty-state icon="folder-open" heading="Nothing here yet" description="${esc(`No ${t.label.toLowerCase()} in accounts/${acc.domain}/${t.folder}${hasKey ? ' nor on the platform' : ''}.`)}"></co-empty-state>`;
     body.innerHTML = `<div class="stack">${toolbar}<div id="jobPanel">${jobHtml(acc, type)}</div>${table}</div>`;
     $('reloadSync').addEventListener('click', () => loadSync(acc.domain, type));
-    if ($('envSel')) $('envSel').addEventListener('coChange', (e) => { s.env = e.detail === 'dev' ? 'dev' : 'prod'; renderDetail(); });
     if ($('pullAll')) $('pullAll').addEventListener('click', () => runSync(acc, type, 'pull', null));
     if ($('pushAll')) $('pushAll').addEventListener('click', () => runSync(acc, type, 'push', null));
     body.querySelectorAll('co-icon-button[data-act]').forEach((b) => b.addEventListener('click', () => { if (!b.disabled) runSync(acc, type, b.dataset.act, [b.dataset.name]); }));
@@ -1162,18 +1355,17 @@
     const s = syncState(acc.domain, type);
     const label = t.label.toLowerCase();
     const what = names ? names.join(', ') : `all ${label}`;
-    const envText = t.envs ? ` (${s.env === 'dev' ? 'development' : 'production'} ${names ? 'copy' : 'copies'})` : '';
     const where = verb === 'pull' ? `from ${acc.domain} into accounts/${acc.domain}/${t.folder}` : `to ${acc.domain}`;
     const ok = await askConfirm({
       heading: `${verb === 'pull' ? 'Pull' : 'Push'} ${what}?`,
-      text: `${verb === 'pull' ? 'Pull' : 'Push'} ${what} ${where}${envText}.\n\n${verb === 'pull' ? t.pullNote : t.pushNote}`,
+      text: `${verb === 'pull' ? 'Pull' : 'Push'} ${what} ${where}.\n\n${verb === 'pull' ? t.pullNote : t.pushNote}`,
       warn: verb === 'push' && acc.production ? 'This looks like a production account.' : '',
       label: verb === 'pull' ? 'Pull' : 'Push',
       danger: verb === 'push' && acc.production,
     });
     if (!ok) return;
     try {
-      const r = await api(`/api/accounts/${enc(acc.domain)}/sync/${type}/${verb}`, { method: 'POST', body: { names: names || [], env: s.env } });
+      const r = await api(`/api/accounts/${enc(acc.domain)}/sync/${type}/${verb}`, { method: 'POST', body: { names: names || [] } });
       state.job = { ...r.job, domain: acc.domain, type };
       renderDetail();
       pollJob();
@@ -1209,17 +1401,35 @@
       } catch (err) {
         state.job = { ...j, status: 'error', error: err.message };
       }
-      const panel = $('jobPanel');
       const acc = current();
-      if (panel && acc && acc.domain === state.job.domain && state.tab === state.job.type) {
-        panel.innerHTML = jobHtml(acc, state.job.type);
+      const j2 = state.job;
+      const wbTab = isWb(j2.type);
+      if (wbTab && wb.el.job && acc && acc.domain === j2.domain && state.tab === j2.type) {
+        paint(wb.el.job, jobHtml(acc, j2.type));
         bindJobPanel();
+      } else {
+        const panel = $('jobPanel');
+        if (panel && acc && acc.domain === j2.domain && state.tab === j2.type) {
+          panel.innerHTML = jobHtml(acc, j2.type);
+          bindJobPanel();
+        }
       }
-      if (state.job.status === 'running') pollJob();
+      if (j2.status === 'running') pollJob();
       else {
-        toast(state.job.title, state.job.status === 'done' ? 'success' : 'error', state.job.status === 'done' ? 'Done' : (state.job.error || 'Failed'));
-        delete state.sync[`${state.job.domain}/${state.job.type}`];
-        await refreshAccount(state.job.domain);
+        toast(j2.title, j2.status === 'done' ? 'success' : 'error', j2.status === 'done' ? 'Done' : (j2.error || 'Failed'));
+        if (wbTab) {
+          loadSync(j2.domain, j2.type, { quiet: true });
+          loadList(j2.domain, j2.type, true);
+          const c = wbNow();
+          if (c && c.domain === j2.domain && c.kind === j2.type && c.name) {
+            const it = wbItem(c.domain, c.kind, c.name);
+            it.missing = false; it.err = null;
+            loadTree(c.domain, c.kind, c.name, true);
+          }
+        } else {
+          delete state.sync[`${j2.domain}/${j2.type}`];
+        }
+        await refreshAccount(j2.domain);
       }
     }, 1000);
   }
@@ -1262,6 +1472,1648 @@
     body.innerHTML = `<div class="stack"><div class="toolbar"><span class="summary">Read-only: these live on the platform and have no local folder in this CLI.</span><co-button id="reloadOther" variant="ghost" size="sm" icon-left="arrows-clockwise" label="Reload"></co-button></div><div class="groups">${groups}</div></div>`;
     $('reloadOther').addEventListener('click', () => loadOther(acc.domain));
   }
+
+  // ─── Workbench ─────────────────────────────────────────────────────────────
+  // ─── Workbench: scripts, sites and design drafts open in an editor, next to a live preview ───
+  // Paint only when the markup changed: what is on screen (focus, scroll) stays otherwise.
+  const paint = (el, html) => { if (!el || el.painted === html) return false; el.painted = html; el.innerHTML = html; return true; };
+  // morph() brings a node's children to new markup without rebuilding what stays: a preview
+  // frame that is still wanted is not reloaded, an open menu stays open. Children with data-k
+  // are matched by it. Nodes a component put there, and the classes and attributes it set on
+  // its host, are left alone.
+  const markNode = (n) => {
+    n._wbMine = true;
+    if (n.nodeType !== 1) return;
+    n._wbA = n.getAttributeNames().filter((a) => a !== 'class');
+    n._wbC = [...n.classList];
+    n.childNodes.forEach(markNode);
+  };
+  function morphAttrs(o, n) {
+    const names = n.getAttributeNames().filter((a) => a !== 'class');
+    for (const a of o._wbA || []) if (!names.includes(a)) o.removeAttribute(a);
+    for (const a of names) {
+      const v = n.getAttribute(a);
+      if (o.getAttribute(a) !== v) o.setAttribute(a, v);
+      // A component may have moved its own value since (a tab, a toggle): the markup wins.
+      if (a === 'value' && o.nodeName.includes('-') && o.value !== undefined && o.value !== v) o.value = v;
+    }
+    o._wbA = names;
+    const cls = [...n.classList];
+    for (const c of o._wbC || []) if (!cls.includes(c)) o.classList.remove(c);
+    for (const c of cls) o.classList.add(c);
+    o._wbC = cls;
+  }
+  const morphKey = (n) => (n.nodeType === 1 && n.hasAttribute('data-k') ? `${n.nodeName}:${n.getAttribute('data-k')}` : null);
+  function morphKids(old, next) {
+    const fresh = [...next.childNodes].filter((n) => n.nodeType === 1 || (n.nodeType === 3 && !/^\s*\n\s*$/.test(n.nodeValue)));
+    const keyed = new Map();
+    const loose = [];
+    for (const n of old.childNodes) {
+      if (!n._wbMine) continue;
+      const k = morphKey(n);
+      if (k && !keyed.has(k)) keyed.set(k, n); else loose.push(n);
+    }
+    const pairs = fresh.map((n) => {
+      const k = morphKey(n);
+      if (k) { const o = keyed.get(k); if (o) keyed.delete(k); return o || null; }
+      const i = loose.findIndex((o) => o.nodeType === n.nodeType && o.nodeName === n.nodeName && !morphKey(o));
+      return i < 0 ? null : loose.splice(i, 1)[0];
+    });
+    for (const o of [...keyed.values(), ...loose]) o.remove();
+    let cur = old.firstChild;
+    fresh.forEach((n, i) => {
+      while (cur && !cur._wbMine) cur = cur.nextSibling;
+      const o = pairs[i];
+      if (!o) { markNode(n); old.insertBefore(n, cur); return; }
+      if (o === cur) cur = cur.nextSibling; else old.insertBefore(o, cur);
+      if (o.nodeType === 1) { morphAttrs(o, n); morphKids(o, n); } else if (o.nodeValue !== n.nodeValue) o.nodeValue = n.nodeValue;
+    });
+  }
+  function morph(el, html) {
+    if (!el || el.painted === html) return false;
+    el.painted = html;
+    const t = document.createElement('template');
+    t.innerHTML = html;
+    morphKids(el, t.content);
+    return true;
+  }
+
+  const WB_KINDS = ['scripts', 'sites', 'design'];
+  const isWb = (tab) => WB_KINDS.includes(tab);
+  const WB_NAME = /^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$/;
+  const WB_WORD = { scripts: 'script', sites: 'site', design: 'design' };
+  const WB_ICON = { scripts: 'code', sites: 'globe', design: 'pen-nib' };
+  const WB_MODES = [['code', 'Code', 'code'], ['split', 'Split', 'columns'], ['preview', 'Preview', 'eye']];
+  const DESIGN_TYPES = [
+    { value: 'layout', label: 'Layout', plural: 'Layouts', help: 'A full proposal page: a Letter sheet, 816 × 1056.' },
+    { value: 'content', label: 'Content', plural: 'Content', help: 'A page of content for a proposal section, on the same sheet.' },
+    { value: 'snippet', label: 'Snippet', plural: 'Snippets', help: 'A reusable block: 720 wide and as tall as what it holds.' },
+  ];
+  const EXT_LANG = { js: 'javascript', mjs: 'javascript', cjs: 'javascript', jsx: 'javascript', ts: 'typescript', tsx: 'typescript', json: 'json', html: 'html', htm: 'html', vue: 'html', css: 'css', scss: 'scss', less: 'less', md: 'markdown', yml: 'yaml', yaml: 'yaml', xml: 'xml', svg: 'xml', sh: 'shell', hbs: 'handlebars', txt: 'plaintext' };
+  const LANG_LABEL = { javascript: 'JavaScript', typescript: 'TypeScript', json: 'JSON', html: 'HTML', css: 'CSS', scss: 'SCSS', less: 'Less', markdown: 'Markdown', yaml: 'YAML', xml: 'XML', shell: 'Shell', handlebars: 'Handlebars', plaintext: 'Plain text' };
+  const FILE_ICON = { js: 'file-js', mjs: 'file-js', cjs: 'file-js', jsx: 'file-jsx', ts: 'file-ts', tsx: 'file-tsx', json: 'brackets-curly', html: 'file-html', htm: 'file-html', css: 'file-css', scss: 'file-css', less: 'file-css', vue: 'file-vue', md: 'file-md', csv: 'file-csv', pdf: 'file-pdf', zip: 'file-zip', png: 'file-image', jpg: 'file-image', jpeg: 'file-image', gif: 'file-image', webp: 'file-image', svg: 'file-image', ico: 'file-image', avif: 'file-image', bmp: 'file-image', txt: 'file-text' };
+  const IMG_EXT = ['png', 'jpg', 'jpeg', 'gif', 'webp', 'ico', 'avif', 'bmp'];
+  const extOf = (p) => { const m = /\.([A-Za-z0-9]+)$/.exec(p); return m ? m[1].toLowerCase() : ''; };
+  const baseOf = (p) => p.slice(p.lastIndexOf('/') + 1);
+  const langOf = (p) => EXT_LANG[extOf(p)] || 'plaintext';
+  const iconOf = (p) => FILE_ICON[extOf(p)] || 'file';
+  const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
+
+  const wb = {
+    root: null, el: {}, st: {}, lists: {}, recs: new Map(), row: null,
+    monaco: null, editor: null, boot: null, bootErr: '', diff: null, shown: null,
+    touched: [], want: null, muted: false, ctxSig: '',
+    origin: null, probing: false, polling: false, ticks: 0, reloadTimer: null, pending: new Set(),
+  };
+  function wbModeOf(kind) {
+    if (kind === 'scripts') return 'code';
+    let v = '';
+    try { v = localStorage.getItem(`prolibu-ui.wb.mode.${kind}`) || ''; } catch { /* storage blocked: the default */ }
+    return WB_MODES.some((m) => m[0] === v) ? v : (kind === 'design' ? 'preview' : 'split');
+  }
+  function wbState(domain, kind) {
+    const k = `${domain}/${kind}`;
+    if (!wb.st[k]) wb.st[k] = { name: null, items: {}, mode: wbModeOf(kind), filter: '', side: true, auto: false };
+    return wb.st[k];
+  }
+  function wbItem(domain, kind, name) {
+    const s = wbState(domain, kind);
+    if (!s.items[name]) s.items[name] = { tabs: [], file: null, temp: null, wantFile: null, tree: null, err: null, loading: false, missing: false, folded: false, first: true, open: new Set(), pv: { path: '', title: '', errors: [], w: 'full' }, zoom: 'fit', heights: {}, page: null };
+    return s.items[name];
+  }
+  // What the workbench shows now: the account, the tab and the item that is open in it.
+  function wbNow() {
+    const acc = current();
+    if (!acc || !isWb(state.tab)) return null;
+    const s = wbState(acc.domain, state.tab);
+    return { acc, domain: acc.domain, kind: state.tab, s, name: s.name, it: s.name ? wbItem(acc.domain, state.tab, s.name) : null };
+  }
+  const wbShows = (domain, kind, name) => { const c = wbNow(); return Boolean(c && c.domain === domain && c.kind === kind && (name === undefined || c.name === name)); };
+  const wbRenderIf = (domain, kind, name) => { if (wbShows(domain, kind, name)) renderDetail(); };
+  const workUrl = (domain, kind, name) => `/api/accounts/${enc(domain)}/work/${kind}/${enc(name)}`;
+  const fileUrl = (rec) => `${workUrl(rec.domain, rec.kind, rec.name)}/file?path=${enc(rec.path)}`;
+  const recKey = (domain, kind, name, path) => `${domain}/${kind}/${name}/${path}`;
+  const recOf = (c, path) => wb.recs.get(recKey(c.domain, c.kind, c.name, path)) || null;
+  const isDirty = (rec) => Boolean(rec && rec.model && rec.model.getAlternativeVersionId() !== rec.savedAlt);
+  const itemDirty = (domain, kind, name) => { const p = `${domain}/${kind}/${name}/`; for (const rec of wb.recs.values()) if (rec.key.startsWith(p) && isDirty(rec)) return true; return false; };
+  const turnRunning = (domain) => Boolean(ai.domain === domain && ai.live && ai.live.running);
+  const routeSoon = () => queueMicrotask(() => writeRoute({ replace: true }));
+
+  // ─── Lists: what has a folder on this computer; for scripts and sites, plus the platform's copies ───
+  function wbListOf(domain, kind) {
+    const k = `${domain}/${kind}`;
+    if (!wb.lists[k]) wb.lists[k] = { data: null, error: null, loading: false, sig: '' };
+    return wb.lists[k];
+  }
+  async function loadList(domain, kind, quiet) {
+    const L = wbListOf(domain, kind);
+    if (L.loading) return;
+    L.loading = true;
+    let rows;
+    try {
+      const r = await api(`/api/accounts/${enc(domain)}/work/${kind}`);
+      rows = kind === 'design' ? r.designs : r.items;
+    } catch (err) {
+      L.loading = false;
+      if (quiet && L.data) return;
+      L.error = err.message;
+      if (state.selected === domain) renderDetail();
+      return;
+    }
+    L.loading = false;
+    L.error = null;
+    const sig = JSON.stringify(rows);
+    if (L.data && sig === L.sig) return;
+    const had = L.data ? new Set(L.data.map((x) => x.name)) : null;
+    L.data = rows;
+    L.sig = sig;
+    // A draft the agent just started opens by itself: its pages show up as they are written.
+    const born = had && kind === 'design' && turnRunning(domain) ? rows.find((x) => !had.has(x.name)) : null;
+    if (born && wbShows(domain, kind)) { wbPick(domain, kind, born.name); return; }
+    if (state.selected === domain) renderDetail();
+  }
+  function wbRows(domain, kind) {
+    const L = wbListOf(domain, kind);
+    const rows = new Map();
+    for (const x of L.data || []) rows.set(x.name, { name: x.name, local: true, meta: kind === 'design' ? x : null, sync: null });
+    if (kind === 'design') return [...rows.values()];
+    const sy = state.sync[`${domain}/${kind}`];
+    for (const r of (sy && sy.data ? sy.data.rows : [])) {
+      const row = rows.get(r.name) || { name: r.name, local: false, meta: null, sync: null };
+      row.sync = r;
+      rows.set(r.name, row);
+    }
+    return [...rows.values()].sort((a, b) => a.name.localeCompare(b.name));
+  }
+
+  // ─── One item: its files, and the file that opens first ───
+  function defaultFile(kind, tree) {
+    const paths = tree.files.map((f) => f.path);
+    const prefer = kind === 'scripts' ? ['index.js'] : (kind === 'sites' ? ['public/index.html', 'index.html', 'src/index.html'] : (tree.design ? tree.design.pages.slice(0, 1) : []));
+    return prefer.find((p) => paths.includes(p)) || paths.find((p) => !p.includes('/') && !IMG_EXT.includes(extOf(p))) || paths[0] || null;
+  }
+  function changedPaths(prev, tree) {
+    const out = new Set();
+    if (!prev) return out;
+    const before = new Map(prev.files.map((f) => [f.path, f]));
+    for (const f of tree.files) {
+      const b = before.get(f.path);
+      if (!b || b.size !== f.size || Math.abs(b.mtime - f.mtime) > 1) out.add(f.path);
+      before.delete(f.path);
+    }
+    for (const p of before.keys()) out.add(p);
+    return out;
+  }
+  async function loadTree(domain, kind, name, quiet) {
+    const it = wbItem(domain, kind, name);
+    if (it.loading) return;
+    it.loading = true;
+    let tree;
+    try { tree = await api(`${workUrl(domain, kind, name)}/tree`); } catch (err) {
+      it.loading = false;
+      if (err.status === 404) { if (it.missing && !it.tree) return; it.missing = true; it.tree = null; } else if (quiet && it.tree) return; else it.err = err.message;
+      wbRenderIf(domain, kind, name);
+      return;
+    }
+    it.loading = false;
+    const prev = it.tree;
+    if (prev && prev.sig === tree.sig && !it.missing && !it.err) return;
+    it.tree = tree;
+    it.err = null;
+    it.missing = false;
+    if (kind === 'design' && tree.design) {
+      const L = wbListOf(domain, kind);
+      const i = L.data ? L.data.findIndex((x) => x.name === name) : -1;
+      if (i >= 0) L.data[i] = tree.design;
+    }
+    const c = { domain, kind, name };
+    if (it.first) {
+      it.first = false;
+      const want = it.wantFile && tree.files.some((f) => f.path === it.wantFile) ? it.wantFile : null;
+      it.wantFile = null;
+      const f = want || it.file || defaultFile(kind, tree);
+      if (f) wbOpenFile(c, f);
+      if (wbShows(domain, kind, name)) routeSoon();
+    }
+    if (kind === 'design' && tree.design && !tree.design.pages.includes(it.page)) it.page = tree.design.pages[0] || null;
+    checkOpen(c, it);
+    wbRenderIf(domain, kind, name);
+    if (prev && wbShows(domain, kind, name)) { for (const p of changedPaths(prev, tree)) wb.pending.add(p); clearTimeout(wb.reloadTimer); wb.reloadTimer = setTimeout(reloadPreview, 150); }
+  }
+  function wbOpenFile(c, path, opts = {}) {
+    const it = wbItem(c.domain, c.kind, c.name);
+    if (!it.tabs.includes(path)) {
+      // A single click shows a file in one tab that the next click reuses; editing it, or a double click, keeps it.
+      const i = opts.temp && it.temp ? it.tabs.indexOf(it.temp) : -1;
+      if (i >= 0 && !isDirty(recOf(c, it.temp))) { dropRec(recOf(c, it.temp)); it.tabs[i] = path; } else it.tabs.push(path);
+      if (opts.temp) it.temp = path;
+    } else if (!opts.temp && it.temp === path) it.temp = null;
+    it.file = path;
+    if (c.kind === 'design' && it.tree && it.tree.design && it.tree.design.pages.includes(path)) it.page = path;
+    const parts = path.split('/');
+    for (let i = 1; i < parts.length; i += 1) it.open.add(parts.slice(0, i).join('/'));
+  }
+  function wbPick(domain, kind, name, file) {
+    const s = wbState(domain, kind);
+    s.name = name;
+    const it = wbItem(domain, kind, name);
+    it.folded = false;
+    if (file) { if (it.tree) { if (it.tree.files.some((f) => f.path === file)) wbOpenFile({ domain, kind, name }, file); } else it.wantFile = file; }
+    closeDiff();
+    renderDetail();
+    writeRoute();
+  }
+
+  // ─── Records: one per open file, with its text in an editor model ───
+  function recFor(c, path) {
+    const key = recKey(c.domain, c.kind, c.name, path);
+    let rec = wb.recs.get(key);
+    if (!rec) {
+      rec = { key, domain: c.domain, kind: c.kind, name: c.name, path, model: null, mtime: 0, disk: 0, savedAlt: 0, view: null, note: null, conflict: null, saving: false, loading: false, syncing: false, applying: false, err: null, gone: false, deco: [], dirtyShown: false, image: IMG_EXT.includes(extOf(path)) };
+      wb.recs.set(key, rec);
+    }
+    return rec;
+  }
+  function dropRec(rec) {
+    if (!rec) return;
+    if (wb.diff && wb.diff.rec === rec) closeDiff();
+    if (wb.shown === rec) { wb.shown = null; if (wb.editor) wb.editor.setModel(null); }
+    if (rec.model) rec.model.dispose();
+    rec.model = null;
+    wb.recs.delete(rec.key);
+  }
+
+  // The editor is Monaco, served by this server. It loads the first time a file opens.
+  function tokenHex(name) {
+    const probe = document.createElement('span');
+    probe.style.cssText = `position:absolute;visibility:hidden;color:var(${name})`;
+    document.body.appendChild(probe);
+    const css = getComputedStyle(probe).color;
+    probe.remove();
+    const cv = tokenHex.cv || (tokenHex.cv = document.createElement('canvas'));
+    cv.width = 1; cv.height = 1;
+    const g = cv.getContext('2d', { willReadFrequently: true });
+    g.clearRect(0, 0, 1, 1);
+    g.fillStyle = css;
+    g.fillRect(0, 0, 1, 1);
+    const [r, gr, b, a] = g.getImageData(0, 0, 1, 1).data;
+    const hex = (n) => n.toString(16).padStart(2, '0');
+    return `#${hex(r)}${hex(gr)}${hex(b)}${a < 255 ? hex(a) : ''}`;
+  }
+  function editorTheme() {
+    if (!wb.monaco) return;
+    const dark = document.documentElement.getAttribute('data-theme') === 'dark';
+    const bg = tokenHex('--co-semantic-surface-secondary');
+    wb.monaco.editor.defineTheme('prolibu', {
+      base: dark ? 'vs-dark' : 'vs', inherit: true, rules: [],
+      colors: {
+        'editor.background': bg, 'editorGutter.background': bg, 'editor.foreground': tokenHex('--co-semantic-text-default'),
+        'editorLineNumber.foreground': tokenHex('--co-semantic-text-muted'), 'editorLineNumber.activeForeground': tokenHex('--co-semantic-text-default'),
+        'editor.lineHighlightBackground': tokenHex('--co-semantic-surface-control'), 'editor.lineHighlightBorder': '#00000000',
+        'editorWidget.background': bg, 'editorWidget.border': tokenHex('--co-semantic-border-subtle'),
+        'editorIndentGuide.background1': tokenHex('--co-semantic-border-hairline'), 'focusBorder': tokenHex('--co-semantic-border-focus'),
+        'diffEditor.unchangedRegionBackground': tokenHex('--co-semantic-surface-control'),
+      },
+    });
+    wb.monaco.editor.setTheme('prolibu');
+  }
+  const editorLook = () => ({
+    fontFamily: getComputedStyle(document.documentElement).getPropertyValue('--co-font-family-mono').trim() || 'monospace',
+    fontSize: 12.5, lineHeight: 20, tabSize: 2, minimap: { enabled: false }, scrollBeyondLastLine: false, fixedOverflowWidgets: true,
+    padding: { top: 8, bottom: 8 }, renderLineHighlight: 'line', overviewRulerBorder: false, lineNumbersMinChars: 3, glyphMargin: false,
+    stickyScroll: { enabled: false }, scrollbar: { verticalScrollbarSize: 10, horizontalScrollbarSize: 10, useShadows: false },
+  });
+  function bootEditor() {
+    if (wb.boot) return wb.boot;
+    wb.bootErr = '';
+    wb.boot = new Promise((resolve, reject) => {
+      if (!document.querySelector('link[data-name="vs/editor/editor.main"]')) {
+        const css = document.createElement('link');
+        css.rel = 'stylesheet';
+        css.setAttribute('data-name', 'vs/editor/editor.main');
+        css.href = '/vendor/monaco/vs/editor/editor.main.css';
+        document.head.appendChild(css);
+      }
+      const start = () => {
+        try {
+          window.require.config({ paths: { vs: '/vendor/monaco/vs' } });
+          window.require(['vs/editor/editor.main'], () => resolve(window.monaco), () => reject(new Error('The editor could not be loaded from the local server.')));
+        } catch (err) { reject(err); }
+      };
+      if (window.monaco) { resolve(window.monaco); return; }
+      if (window.require && window.require.config) { start(); return; }
+      const s = document.createElement('script');
+      s.src = '/vendor/monaco/vs/loader.js';
+      s.onload = start;
+      s.onerror = () => { s.remove(); reject(new Error('The editor could not be loaded from the local server.')); };
+      document.head.appendChild(s);
+    }).then(async (monaco) => {
+      wb.monaco = monaco;
+      const ts = monaco.languages.typescript;
+      // Syntax errors only: a script's globals and its require() are not known here.
+      ts.javascriptDefaults.setDiagnosticsOptions({ noSemanticValidation: true, noSyntaxValidation: false, diagnosticCodesToIgnore: [1108, 1375, 1378] });
+      ts.typescriptDefaults.setDiagnosticsOptions({ noSemanticValidation: true, noSyntaxValidation: false });
+      editorTheme();
+      new MutationObserver(editorTheme).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+      try { await document.fonts.load("12.5px 'Geist Mono'"); } catch { /* the fallback font */ }
+      wb.editor = monaco.editor.create(wb.el.host, { ...editorLook(), model: null, automaticLayout: true, theme: 'prolibu' });
+      wb.editor.onDidChangeCursorPosition(() => paintStatus());
+      if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => monaco.editor.remeasureFonts());
+      return monaco;
+    }).catch((err) => { wb.boot = null; wb.bootErr = err.message || 'The editor could not be loaded.'; throw err; });
+    return wb.boot;
+  }
+
+  async function loadRec(rec) {
+    if (rec.model || rec.loading || rec.image) return;
+    rec.loading = true;
+    rec.err = null;
+    try {
+      const [f] = await Promise.all([api(fileUrl(rec)), bootEditor()]);
+      if (wb.recs.get(rec.key) === rec) {
+        const uri = wb.monaco.Uri.file(`/${rec.key}`);
+        const old = wb.monaco.editor.getModel(uri);
+        if (old) old.dispose();
+        rec.model = wb.monaco.editor.createModel(f.text, langOf(rec.path), uri);
+        rec.mtime = f.mtime;
+        rec.disk = f.mtime;
+        rec.savedAlt = rec.model.getAlternativeVersionId();
+        rec.dirtyShown = false;
+        rec.model.onDidChangeContent(() => {
+          if (rec.applying) return;
+          const it = wbItem(rec.domain, rec.kind, rec.name);
+          const dirty = isDirty(rec);
+          const keep = it.temp === rec.path;
+          if (keep) it.temp = null;
+          if (dirty !== rec.dirtyShown || keep) { rec.dirtyShown = dirty; wbRenderIf(rec.domain, rec.kind, rec.name); }
+        });
+      }
+    } catch (err) {
+      rec.err = { message: wb.bootErr || err.message, status: wb.bootErr ? 'boot' : (err.status || 0) };
+    }
+    rec.loading = false;
+    wbRenderIf(rec.domain, rec.kind, rec.name);
+  }
+  function showRec(rec) {
+    if (!wb.editor) return;
+    const next = rec && rec.model ? rec : null;
+    if (wb.shown === next && wb.editor.getModel() === (next ? next.model : null)) return;
+    if (wb.shown && wb.shown.model && wb.editor.getModel() === wb.shown.model) wb.shown.view = wb.editor.saveViewState();
+    wb.shown = next;
+    wb.editor.setModel(next ? next.model : null);
+    if (next && next.view) wb.editor.restoreViewState(next.view);
+  }
+
+  function saveRec(rec, opts = {}) {
+    if (rec.saving) return rec.saving;
+    if (!rec.model) return Promise.resolve(null);
+    const alt = rec.model.getAlternativeVersionId();
+    const text = rec.model.getValue();
+    rec.saving = (async () => {
+      let ok = null;
+      try {
+        const body = { path: rec.path, text };
+        if (!opts.force) body.baseMtime = rec.mtime;
+        if (rec.gone) body.create = true;
+        let r;
+        try {
+          r = await api(`${workUrl(rec.domain, rec.kind, rec.name)}/file`, { method: 'POST', body });
+        } catch (err) {
+          if (err.status === 404 && !body.create) {
+            body.create = true;
+            r = await api(`${workUrl(rec.domain, rec.kind, rec.name)}/file`, { method: 'POST', body });
+          } else if (err.status === 409) {
+            await readConflict(rec);
+            return null;
+          } else throw err;
+        }
+        rec.mtime = rec.disk = r.mtime;
+        rec.savedAlt = alt;
+        rec.note = null;
+        rec.conflict = null;
+        rec.gone = false;
+        rec.deco = [];
+        rec.dirtyShown = isDirty(rec);
+        ok = rec;
+      } catch (err) {
+        toast('Could not save ' + baseOf(rec.path), 'error', err.message);
+      }
+      rec.saving = false;
+      wbRenderIf(rec.domain, rec.kind, rec.name);
+      return ok;
+    })();
+    return rec.saving;
+  }
+
+  async function readConflict(rec) {
+    try {
+      const f = await api(fileUrl(rec));
+      if (rec.model && rec.model.getValue() === f.text) {
+        rec.mtime = rec.disk = f.mtime;
+        rec.savedAlt = rec.model.getAlternativeVersionId();
+      } else {
+        rec.conflict = { text: f.text, mtime: f.mtime };
+      }
+    } catch (err) {
+      if (err.status === 404) rec.gone = true;
+      else toast('Conflict check failed', 'error', err.message);
+    }
+  }
+
+  async function wbSaveOpen(opts = {}) {
+    const c = wbNow();
+    if (!c || !c.name) return true;
+    const it = wbItem(c.domain, c.kind, c.name);
+    const recs = [];
+    for (const path of it.tabs) {
+      const rec = recOf(c, path);
+      if (!rec) continue;
+      if (isDirty(rec)) recs.push(rec);
+      else if (rec.gone && opts.active && rec === wb.shown) recs.push(rec);
+    }
+    if (!recs.length) return true;
+    const results = await Promise.all(recs.map((r) => saveRec(r, opts)));
+    const failed = results.some((r) => r === null);
+    if (failed) {
+      const conflicts = recs.filter((r) => r.conflict);
+      if (conflicts.length) toast('Resolve the conflict before continuing', 'warning');
+      else toast('Some files could not be saved', 'error');
+    }
+    if (!failed) await loadTree(c.domain, c.kind, c.name, true);
+    return !failed;
+  }
+
+  function checkOpen(c, it) {
+    if (!it.tree) return;
+    const paths = new Set(it.tree.files.map((f) => f.path));
+    for (const tab of it.tabs) {
+      const rec = recOf(c, tab);
+      if (!rec || !rec.model || rec.loading || rec.saving || rec.syncing) continue;
+      if (!paths.has(tab)) {
+        if (!it.tree.truncated) rec.gone = true;
+      } else {
+        if (rec.gone) rec.gone = false;
+        const tf = it.tree.files.find((f) => f.path === tab);
+        if (tf && Math.abs(tf.mtime - rec.disk) > 1) syncRec(rec, tf.mtime);
+      }
+    }
+  }
+
+  async function syncRec(rec, mtime) {
+    if (rec.syncing) return;
+    rec.syncing = true;
+    try {
+      const f = await api(fileUrl(rec));
+      const current = rec.model.getValue();
+      if (current === f.text) {
+        rec.mtime = rec.disk = f.mtime;
+        rec.savedAlt = rec.model.getAlternativeVersionId();
+      } else if (isDirty(rec)) {
+        rec.conflict = { text: f.text, mtime: f.mtime };
+      } else {
+        const prev = rec.note && rec.note.prev ? rec.note.prev : current;
+        const now = Date.now();
+        const touchMatch = wb.touched.some((t) => now - t.at < 60000 && t.path.endsWith(`/${rec.kind}/${rec.name}/${rec.path}`));
+        const by = turnRunning(rec.domain) || touchMatch ? 'agent' : 'disk';
+        replaceText(rec, f.text);
+        rec.mtime = rec.disk = f.mtime;
+        rec.savedAlt = rec.model.getAlternativeVersionId();
+        rec.note = { by, prev };
+      }
+    } catch (err) {
+      if (err.status === 413 || err.status === 415 || err.status === 422) rec.disk = mtime;
+      else if (err.status === 404) rec.gone = true;
+      else toast('Could not sync ' + baseOf(rec.path), 'error', err.message);
+    }
+    rec.syncing = false;
+    wbRenderIf(rec.domain, rec.kind, rec.name);
+  }
+
+  function replaceText(rec, text) {
+    if (!rec.model) return;
+    const old = rec.model.getValue();
+    if (old === text) return;
+    const oldLines = rec.model.getLineCount();
+    let prefixLen = 0;
+    const minLen = Math.min(old.length, text.length);
+    while (prefixLen < minLen && old[prefixLen] === text[prefixLen]) prefixLen++;
+    if (prefixLen > 0 && old.charCodeAt(prefixLen - 1) >= 0xD800 && old.charCodeAt(prefixLen - 1) <= 0xDBFF) prefixLen--;
+    let suffixLen = 0;
+    while (suffixLen < (minLen - prefixLen) && old[old.length - 1 - suffixLen] === text[text.length - 1 - suffixLen]) suffixLen++;
+    if (suffixLen > 0 && old.charCodeAt(old.length - suffixLen) >= 0xDC00 && old.charCodeAt(old.length - suffixLen) <= 0xDFFF) suffixLen--;
+    const startPos = rec.model.getPositionAt(prefixLen);
+    const endPos = rec.model.getPositionAt(old.length - suffixLen);
+    const insert = text.slice(prefixLen, text.length - suffixLen);
+    rec.applying = true;
+    try {
+      rec.model.pushEditOperations([], [{ range: { startLineNumber: startPos.lineNumber, startColumn: startPos.column, endLineNumber: endPos.lineNumber, endColumn: endPos.column }, text: insert }], () => null);
+    } finally {
+      rec.applying = false;
+    }
+    const newLines = rec.model.getLineCount();
+    const startLine = startPos.lineNumber;
+    const endLine = newLines - (oldLines - endPos.lineNumber);
+    if (startLine <= endLine) {
+      const ids = rec.model.deltaDecorations([], Array.from({ length: endLine - startLine + 1 }, (_, i) => ({
+        range: { startLineNumber: startLine + i, startColumn: 1, endLineNumber: startLine + i, endColumn: 1 },
+        options: { linesDecorationsClassName: 'wb-changed', isWholeLine: true }
+      })));
+      rec.deco = rec.deco.concat(ids);
+      if (wb.shown === rec && wb.editor) wb.editor.revealLineInCenterIfOutsideViewport(startLine);
+    }
+  }
+
+  function openDiff(rec, label, originalText) {
+    closeDiff();
+    if (!wb.monaco || !rec.model) return;
+    wb.el.diff.hidden = false;
+    paint(wb.el.diffHead, `<span class="t">${esc(label)}</span><span role="button" tabindex="0" aria-label="Close" data-act="diff-close"><co-icon name="x" size="16"></co-icon></span>`);
+    const original = wb.monaco.editor.createModel(originalText, langOf(rec.path));
+    const editor = wb.monaco.editor.createDiffEditor(wb.el.diffHost, {
+      readOnly: true,
+      renderSideBySide: false,
+      theme: editorTheme(),
+      automaticLayout: true,
+      minimap: { enabled: false },
+      scrollBeyondLastLine: false,
+      lineNumbers: 'on',
+      fixedOverflowWidgets: true
+    });
+    editor.setModel({ original, modified: rec.model });
+    wb.diff = { editor, original };
+  }
+
+  function closeDiff() {
+    if (!wb.diff) return;
+    wb.diff.editor.dispose();
+    wb.diff.original.dispose();
+    wb.diff = null;
+    if (wb.el.diff) wb.el.diff.hidden = true;
+  }
+
+  function probeOrigin(port) {
+    if (wb.origin !== null) return;
+    wb.probing = true;
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 2500);
+    fetch(`http://preview.localhost:${port}/preview/ping`, { cache: 'no-store', signal: ctrl.signal })
+      .then((r) => { wb.origin = r.status === 204 ? `http://preview.localhost:${port}` : ''; })
+      .catch(() => { wb.origin = ''; })
+      .finally(() => { clearTimeout(timer); wb.probing = false; const c = wbNow(); if (c) wbRenderIf(c.domain, c.kind); });
+  }
+
+  window.addEventListener('message', (e) => {
+    if (!wb.root || !e.data || e.data.source !== 'prolibu-preview') return;
+    const frames = wb.root.querySelectorAll('iframe[data-pv]');
+    let frame = null;
+    for (const f of frames) { if (f.contentWindow === e.source) { frame = f; break; } }
+    if (!frame) return;
+    const d = e.data;
+    const c = wbNow();
+    if (!c) return;
+    const it = wbItem(c.domain, c.kind, c.name);
+    if (d.type === 'state') {
+      it.pv = { path: String(d.path || '').slice(0, 500), title: String(d.title || '').slice(0, 200), errors: Number(d.errors) || 0, w: Number(d.content || d.height) || 0 };
+      frame.lastState = Date.now();
+      if (c.kind === 'design' && it.pv.w) {
+        const page = frame.getAttribute('data-page');
+        if (page) { if (!it.heights) it.heights = {}; it.heights[page] = Math.max(120, Math.min(4000, it.pv.w)); }
+      }
+    } else if (d.type === 'error') {
+      if (!it.pvErrors) it.pvErrors = [];
+      it.pvErrors.push({ message: String(d.message || '').slice(0, 300), line: d.line, file: String(d.file || '').slice(0, 200) });
+      if (it.pvErrors.length > 5) it.pvErrors.shift();
+      it.pv = it.pv || { path: '', title: '', errors: 0, w: 0 };
+      it.pv.errors = (it.pv.errors || 0) + 1;
+    }
+    wbRenderIf(c.domain, c.kind, c.name);
+  });
+
+  function reloadPreview() {
+    const paths = new Set(wb.pending);
+    wb.pending.clear();
+    clearTimeout(wb.reloadTimer);
+    wb.reloadTimer = null;
+    if (!wb.root) return;
+    const frames = wb.root.querySelectorAll('iframe[data-pv]');
+    const c = wbNow();
+    if (!c) return;
+    const PAGE_RE = /^[A-Za-z0-9][A-Za-z0-9._-]*\.html$/;
+    const isPage = (p) => PAGE_RE.test(p) && !p.includes('/');
+    const allPages = paths.size === 0 || [...paths].some((p) => !isPage(p));
+    for (const f of frames) {
+      if (c.kind === 'design' && !allPages) {
+        const page = f.getAttribute('data-page');
+        if (page && !paths.has(page)) continue;
+      }
+      reloadFrame(f);
+    }
+  }
+
+  function reloadFrame(f) {
+    if (!f.lastState) {
+      const src = f.src || f.getAttribute('src');
+      if (src) f.src = src;
+      return;
+    }
+    const before = f.lastState;
+    f.contentWindow.postMessage({ source: 'prolibu-ui', type: 'reload' }, '*');
+    setTimeout(() => { if (f.lastState === before && f.isConnected) { const src = f.src || f.getAttribute('src'); if (src) f.src = src; } }, 1500);
+  }
+
+  function previewUrlOf(c, path) {
+    if (!c) return null;
+    const it = wbItem(c.domain, c.kind, c.name);
+    if (!it.tree || !it.tree.preview || wb.origin === null) return null;
+    if (wb.origin === '') return null;
+    if (c.kind === 'sites') {
+      const hasPublic = it.tree.files.some((f) => f.path.startsWith('public/'));
+      if (hasPublic) {
+        if (!path.startsWith('public/')) return null;
+        path = path.slice('public/'.length);
+      }
+    }
+    const url = wb.origin + it.tree.preview + path.split('/').map(enc).join('/');
+    if (IMG_EXT.includes(extOf(path))) {
+      const tf = it.tree.files.find((f) => f.path === (c.kind === 'sites' && it.tree.files.some((x) => x.path.startsWith('public/')) ? 'public/' + path : path));
+      return url + (tf ? `?_t=${tf.mtime}` : '');
+    }
+    return url;
+  }
+
+  function layoutSheets() {
+    if (!wb.root) return;
+    const c = wbNow();
+    if (!c || c.kind !== 'design') return;
+    const it = wbItem(c.domain, c.kind, c.name);
+    const L = wbListOf(c.domain, 'design');
+    const meta = L.data ? L.data.find((d) => d.name === c.name) : null;
+    if (!meta) return;
+    const zoom = it.zoom || 'fit';
+    const container = wb.el.pvStage;
+    if (!container) return;
+    const cw = container.clientWidth - 32;
+    const sheets = container.querySelectorAll('.sheet');
+    for (const sheet of sheets) {
+      const page = sheet.getAttribute('data-page');
+      const paper = sheet.querySelector('.paper');
+      const iframe = paper ? paper.querySelector('iframe') : null;
+      if (!paper || !iframe) continue;
+      const w = meta.width || 816;
+      let h = meta.height;
+      if (!h && it.heights && it.heights[page]) h = it.heights[page];
+      if (!h) h = meta.type === 'snippet' ? 400 : 1056;
+      const s = zoom === 'fit' ? Math.min(1, cw / w) : 1;
+      paper.style.width = `${Math.round(w * s)}px`;
+      paper.style.height = `${Math.round(h * s)}px`;
+      paper.style.overflow = 'hidden';
+      iframe.style.width = `${w}px`;
+      iframe.style.height = `${h}px`;
+      iframe.style.transform = s < 1 ? `scale(${s})` : '';
+      iframe.style.transformOrigin = 'top left';
+    }
+  }
+
+  async function submitDesign() {
+    const acc = current();
+    if (!acc) return;
+    const title = inputValue('dTitle');
+    const type = $('dType').value;
+    showHelper('dError', '');
+    if (!title) { showHelper('dError', 'Give the design a name.'); return; }
+    $('dSubmit').disabled = true;
+    try {
+      const r = await api(`/api/accounts/${enc(acc.domain)}/work/design`, { method: 'POST', body: { title, type } });
+      closeModal('designModal');
+      await loadList(acc.domain, 'design');
+      wbPick(acc.domain, 'design', r.name);
+    } catch (err) {
+      if (err.status === 409) showHelper('dError', 'A design with that name already exists.');
+      else showHelper('dError', err.message);
+    } finally {
+      $('dSubmit').disabled = false;
+    }
+  }
+
+  async function wbPoll() {
+    if (document.hidden || wb.polling || conn.state !== 'ok') return;
+    const c = wbNow();
+    if (!c || !c.name) return;
+    const it = wbItem(c.domain, c.kind, c.name);
+    if (it.missing || it.err) return;
+    wb.polling = true;
+    wb.ticks++;
+    try {
+      await loadTree(c.domain, c.kind, c.name, true);
+      if (wb.ticks % 5 === 0) {
+        for (const kind of WB_KINDS) {
+          if (wbShows(c.domain, kind)) await loadList(c.domain, kind, true);
+        }
+        for (const kind of ['scripts', 'sites']) {
+          if (wbShows(c.domain, kind)) {
+            const sy = syncState(c.domain, kind);
+            if (sy.data) await loadSync(c.domain, kind, { quiet: true });
+          }
+        }
+      }
+    } catch { /* quiet polling failure */ }
+    wb.polling = false;
+  }
+
+  function fileTree(files, startDepth = 1) {
+    const root = [];
+    const dirs = new Map();
+    for (const f of files) {
+      const parts = f.path.split('/');
+      let list = root;
+      let prefix = '';
+      for (let i = 0; i < parts.length - 1; i++) {
+        prefix += (prefix ? '/' : '') + parts[i];
+        let dir = dirs.get(prefix);
+        if (!dir) {
+          dir = { path: prefix, name: parts[i], children: [], depth: startDepth + i };
+          dirs.set(prefix, dir);
+          list.push(dir);
+        }
+        list = dir.children;
+      }
+      list.push({ path: f.path, name: parts[parts.length - 1], depth: startDepth + parts.length - 1 });
+    }
+    return root;
+  }
+
+  function wbRoot() {
+    const el = document.createElement('div');
+    el.className = 'wb';
+    el.hidden = true;
+    el.innerHTML = '<aside class="wb-side"><div class="wb-top" data-el="top"></div><div class="wb-list" role="tree" data-el="list"></div><div class="wb-foot" data-el="foot"></div></aside><section class="wb-main"><div class="wb-bar" data-el="bar"></div><div class="wb-job" data-el="job"></div><div class="wb-stage" data-mode="code" data-el="stage"><div class="wb-code" data-el="code"><div class="wb-tabs" role="tablist" data-el="tabs"></div><div class="wb-note" data-el="note"></div><div class="wb-edit"><div class="wb-host" data-el="host"></div><div class="wb-diff" hidden data-el="diff"><div class="dh" data-el="diffHead"></div><div class="dbody" data-el="diffHost"></div></div></div><div class="wb-fcover" hidden data-el="fcover"></div></div><div class="wb-split" role="separator" tabindex="0" data-el="split"></div><div class="wb-view" data-el="view"><div class="pv-bar" data-el="pvBar"></div><div class="pv-stage" data-el="pvStage"></div><div class="pv-foot" data-el="pvFoot"></div></div><div class="wb-cover" hidden data-el="cover"></div></div><div class="wb-status" data-el="status"></div></section>';
+    el.querySelectorAll('[data-el]').forEach((n) => { wb.el[n.dataset.el] = n; });
+    wb.root = el;
+    return el;
+  }
+
+  function renderSide(acc, kind, s, it) {
+    const domain = acc.domain;
+    const rows = wbRows(domain, kind);
+    const L = wbListOf(domain, kind);
+    const sy = syncState(domain, kind);
+    const hasKey = acc.key === 'set';
+    const filter = (s.filter || '').toLowerCase();
+
+    const topFilter = `<co-input data-k="filter:${esc(domain)}/${esc(kind)}" data-input="filter" size="xs" icon-left="magnifying-glass" clearable placeholder="Filter"></co-input>`;
+    let topActs = '';
+    if (kind === 'design') {
+      topActs = `<co-icon-button icon="plus" label="New design" size="xs" variant="ghost" data-act="new-design"></co-icon-button>`;
+    } else {
+      topActs = `<co-menu placement="bottom-end"><co-icon-button slot="trigger" icon="dots-three" label="Actions" size="xs" variant="ghost"></co-icon-button><co-menu-item data-pick="reload" icon="arrows-clockwise" label="Reload the list"></co-menu-item><co-menu-divider></co-menu-divider><co-menu-item data-pick="pull-all" icon="cloud-arrow-down" label="Pull all…"></co-menu-item><co-menu-item data-pick="push-all" icon="cloud-arrow-up" label="Push all…"></co-menu-item></co-menu>`;
+    }
+    morph(wb.el.top, topFilter + topActs);
+
+    const inputEl = wb.el.top.querySelector('co-input');
+    if (inputEl && inputEl._wbSet === undefined) { inputEl._wbSet = true; inputEl.value = s.filter || ''; }
+
+    let listHtml = '';
+    if (kind === 'design') {
+      const metas = L.data || [];
+      const grouped = new Map();
+      for (const m of metas) {
+        const t = m.type || 'layout';
+        if (!grouped.has(t)) grouped.set(t, []);
+        grouped.get(t).push(m);
+      }
+      for (const dt of DESIGN_TYPES) {
+        const items = grouped.get(dt.value);
+        if (!items || !items.length) continue;
+        const filtered = filter ? items.filter((m) => m.name.toLowerCase().includes(filter) || (m.title || '').toLowerCase().includes(filter)) : items;
+        if (!filtered.length) continue;
+        listHtml += `<div class="grp">${esc(dt.plural)}</div>`;
+        for (const m of filtered) {
+          const name = m.name;
+          const open = s.name === name;
+          const thisIt = wbItem(domain, kind, name);
+          const expanded = open && !thisIt.folded && thisIt.tree;
+          const pages = m.pages ? m.pages.length : 0;
+          const suffix = pages ? `<span slot="suffix" class="hint">${plural(pages, 'page')}</span>` : '';
+          listHtml += `<co-tree-item data-k="i:${esc(name)}" data-item="${esc(name)}" label="${esc(m.title || name)}" icon="pen-nib" size="s" depth="0" locale="en"${thisIt.tree ? ' expandable' : ''}${expanded ? ' expanded' : ''}${open ? ' selection="soft"' : ' selection="none"'}>${suffix}`;
+          if (expanded && thisIt.tree) {
+            const nodes = fileTree(thisIt.tree.files);
+            listHtml += renderTreeNodes(nodes, thisIt, { domain, kind, name });
+          }
+          listHtml += '</co-tree-item>';
+        }
+      }
+    } else {
+      for (const row of rows) {
+        if (filter && !row.name.toLowerCase().includes(filter)) continue;
+        const name = row.name;
+        const local = row.local;
+        const open = s.name === name;
+        const thisIt = wbItem(domain, kind, name);
+        const hasTree = Boolean(thisIt.tree);
+        const expandable = Boolean(local || hasTree);
+        const expanded = open && !thisIt.folded && hasTree;
+        let suffix = '';
+        if (!local && row.sync) suffix = `<span slot="suffix" class="hint">not pulled</span>`;
+        else if (local && hasKey && sy.data && !row.sync) suffix = `<span slot="suffix" class="hint">local only</span>`;
+        const delBtn = local ? `<co-icon-button slot="suffix" class="del-btn" data-del="${esc(name)}" icon="trash" variant="ghost" size="xxs" label="Delete ${esc(name)}"></co-icon-button>` : '';
+        listHtml += `<co-tree-item data-k="i:${esc(name)}" data-item="${esc(name)}" label="${esc(name)}" icon="${WB_ICON[kind]}" size="s" depth="0" locale="en"${expandable ? ' expandable' : ''}${expanded ? ' expanded' : ''}${open ? ' selection="soft"' : ' selection="none"'}>${suffix}${delBtn}`;
+        if (expanded && thisIt.tree) {
+          const nodes = fileTree(thisIt.tree.files);
+          listHtml += renderTreeNodes(nodes, thisIt, { domain, kind, name });
+        }
+        listHtml += '</co-tree-item>';
+      }
+    }
+    if (!listHtml && L.data) {
+      if (filter) listHtml = '<div class="none">No matches</div>';
+      else listHtml = '';
+    }
+    morph(wb.el.list, listHtml);
+
+    let footHtml = '';
+    if (kind === 'design') {
+      const n = L.data ? L.data.length : 0;
+      footHtml = n ? `${plural(n, 'draft')} on this computer` : '';
+    } else {
+      const localCount = rows.filter((r) => r.local).length;
+      if (sy.loading && !sy.data) footHtml = `${localCount} local · reading the platform…`;
+      else if (sy.data) {
+        const remoteCount = rows.filter((r) => r.sync).length;
+        footHtml = `${localCount} local · ${remoteCount} on the platform`;
+      } else if (sy.error) footHtml = `<span title="${esc(sy.error)}">${localCount} local · platform not read</span>`;
+      else if (!hasKey) footHtml = `${localCount} local · no key`;
+      else footHtml = `${localCount} local`;
+    }
+    paint(wb.el.foot, footHtml);
+  }
+
+  function renderTreeNodes(nodes, it, c) {
+    let html = '';
+    for (const node of nodes) {
+      if (node.children) {
+        const exp = it.open.has(node.path);
+        html += `<co-tree-item data-k="d:${esc(node.path)}" data-dir="${esc(node.path)}" label="${esc(node.name)}" icon="${exp ? 'folder-open' : 'folder-simple'}" size="xs" depth="${node.depth}" locale="en" expandable${exp ? ' expanded' : ''} selection="none">`;
+        if (exp) html += renderTreeNodes(node.children, it, c);
+        html += '</co-tree-item>';
+      } else {
+        const active = it.file === node.path;
+        const rec = recOf(c, node.path);
+        const dirty = rec && isDirty(rec);
+        const suffix = dirty ? '<span slot="suffix"><span class="dirty"></span></span>' : '';
+        html += `<co-tree-item data-k="f:${esc(node.path)}" data-file="${esc(node.path)}" label="${esc(node.name)}" icon="${iconOf(node.path)}" size="xs" depth="${node.depth}" locale="en"${active ? ' selection="soft"' : ' selection="none"'}>${suffix}</co-tree-item>`;
+      }
+    }
+    return html;
+  }
+
+  function renderBar(acc, kind, s, it) {
+    if (!s.name) { morph(wb.el.bar, ''); return; }
+    const domain = acc.domain;
+    const name = s.name;
+    const rec = it.file ? recOf({ domain, kind, name }, it.file) : null;
+    const dirty = itemDirty(domain, kind, name);
+    const gone = rec && rec.gone;
+    const mode = s.mode;
+
+    let crumb = `<co-icon name="${WB_ICON[kind]}" size="14"></co-icon>`;
+    if (kind === 'design' && it.tree && it.tree.design) {
+      const d = it.tree.design;
+      const dt = DESIGN_TYPES.find((t) => t.value === d.type) || DESIGN_TYPES[0];
+      crumb += `<span class="nm">${esc(d.title || name)}</span><span class="sub">${esc(dt.label)} · ${d.width} × ${d.height}${d.pages ? ` · ${plural(d.pages.length, 'page')}` : ''}</span>`;
+    } else {
+      crumb += `<span class="nm">${esc(name)}</span>`;
+      if (it.file) {
+        const dir = it.file.includes('/') ? it.file.slice(0, it.file.lastIndexOf('/') + 1) : '';
+        const fn = baseOf(it.file);
+        crumb += `<span class="sl">/</span>`;
+        if (dir) crumb += `<span class="pth">${esc(dir)}</span>`;
+        crumb += `<span class="fl">${esc(fn)}</span>`;
+      }
+    }
+
+    let modeToggle = '';
+    if (kind === 'sites' || kind === 'design') {
+      const btns = WB_MODES.map(([v, l, ico]) => `<co-toggle-button value="${v}" label="${esc(l)}" icon-left="${ico}" size="xs"${v === mode ? ' selected' : ''}></co-toggle-button>`).join('');
+      modeToggle = `<co-toggle-button-group data-k="mode" data-change="mode" variant="track" size="xs" value="${esc(mode)}">${btns}</co-toggle-button-group>`;
+    }
+
+    let acts = `<co-tooltip content="Save (⌘S)"><co-button data-act="save" variant="${dirty || gone ? 'soft' : 'ghost'}" size="xs" icon-left="floppy-disk" label="Save"${!dirty && !gone ? ' disabled' : ''}></co-button></co-tooltip>`;
+    if (kind === 'scripts' || kind === 'sites') {
+      const sy = syncState(domain, kind);
+      const hasKey = acc.key === 'set';
+      const jobRunning = state.job && state.job.status === 'running';
+      const canPull = hasKey && sy.data && sy.data.canPull && !jobRunning;
+      const canPush = hasKey && sy.data && sy.data.canPush && !jobRunning;
+      acts += `<span class="gap"></span><co-tooltip content="Download from the platform"><co-button data-act="pull" variant="stroke" size="xs" icon-left="cloud-arrow-down" label="Pull"${canPull ? '' : ' disabled'}></co-button></co-tooltip>`;
+      acts += `<co-tooltip content="Publish to the platform"><co-button data-act="push" variant="stroke" size="xs" icon-left="cloud-arrow-up" label="Push"${canPush ? '' : ' disabled'}></co-button></co-tooltip>`;
+      if (kind === 'sites' && sy.data) {
+        const row = sy.data.rows.find((r) => r.name === name);
+        const pub = row && row.remote && row.remote.published;
+        acts += `<co-tooltip content="Open the published site"><co-icon-button data-act="open-cloud" icon="globe" variant="ghost" size="xxs" label="Open on the platform"${pub ? '' : ' disabled'}></co-icon-button></co-tooltip>`;
+      }
+    } else if (kind === 'design') {
+      acts += `<span class="gap"></span><co-button data-act="ai" variant="soft" size="xs" icon-left="sparkle" label="Design with AI"></co-button>`;
+    }
+
+    const sideBtn = `<co-tooltip content="Toggle sidebar"><co-icon-button data-act="side" icon="sidebar-simple" variant="ghost" size="xxs" label="Sidebar"${s.side ? ' selected' : ''}></co-icon-button></co-tooltip>`;
+    morph(wb.el.bar, `${sideBtn}<div class="crumb">${crumb}</div>${modeToggle}<div class="acts">${acts}</div>`);
+  }
+
+  function renderTabs(it, c) {
+    if (!it.tabs.length) { morph(wb.el.tabs, ''); return; }
+    const bases = new Map();
+    for (const p of it.tabs) {
+      const b = baseOf(p);
+      bases.set(b, (bases.get(b) || 0) + 1);
+    }
+    let html = '';
+    for (const path of it.tabs) {
+      const active = it.file === path;
+      const temp = it.temp === path;
+      const rec = recOf(c, path);
+      const dirty = rec && isDirty(rec);
+      const base = baseOf(path);
+      const dup = (bases.get(base) || 0) > 1;
+      const dir = dup && path.includes('/') ? path.slice(0, path.lastIndexOf('/') + 1) : '';
+      const cls = `wb-tab${active ? ' on' : ''}${temp ? ' temp' : ''}${dirty ? ' mod' : ''}`;
+      html += `<div class="${cls}" role="tab" tabindex="0" data-k="t:${esc(path)}" data-act="tab" data-file="${esc(path)}"><co-icon name="${iconOf(path)}" size="14"></co-icon><span class="lb">${dir ? `<span class="dir">${esc(dir)}</span>` : ''}${esc(base)}</span><span class="x" role="button" tabindex="0" aria-label="Close ${esc(base)}" data-act="close" data-file="${esc(path)}">${dirty ? '<span class="dirty"></span>' : ''}<co-icon name="x" size="12"></co-icon></span></div>`;
+    }
+    morph(wb.el.tabs, html);
+  }
+
+  function renderNote(rec) {
+    if (!rec) { paint(wb.el.note, ''); return; }
+    if (rec.gone) {
+      paint(wb.el.note, `<span class="t">This file is no longer on disk. Saving creates it again.</span><co-button data-act="note-close" variant="ghost" size="xs" label="Close it"></co-button>`);
+      return;
+    }
+    if (rec.conflict) {
+      paint(wb.el.note, `<span class="t warn">This file changed on disk while you were editing it.</span><co-button data-act="note-review" variant="ghost" size="xs" label="Compare"></co-button><co-button data-act="conf-disk" variant="ghost" size="xs" label="Load disk version"></co-button><co-button data-act="conf-mine" variant="ghost" size="xs" label="Overwrite with mine"></co-button>`);
+      return;
+    }
+    if (rec.note) {
+      const agent = rec.note.by === 'agent';
+      paint(wb.el.note, `<span class="t">${agent ? 'The agent changed this file.' : 'This file changed on disk.'}</span><co-button data-act="note-review" variant="ghost" size="xs" label="Review changes"></co-button><co-button data-act="note-undo" variant="ghost" size="xs" label="Undo"></co-button><co-button data-act="note-keep" variant="ghost" size="xs" label="Keep"></co-button>`);
+      return;
+    }
+    paint(wb.el.note, '');
+  }
+
+  function renderStage(acc, kind, s, it, c) {
+    const domain = acc.domain;
+    const name = s.name;
+    const mode = s.mode;
+    wb.el.stage.setAttribute('data-mode', mode);
+
+    const rec = it.file ? recOf(c, it.file) : null;
+    renderTabs(it, c);
+    renderNote(rec);
+    renderFcover(it, c, rec);
+
+    if (kind === 'scripts') {
+      paint(wb.el.pvBar, '');
+      paint(wb.el.pvStage, '<co-empty-state icon="code" heading="Scripts have no visual preview" description="Use the code editor on the left."></co-empty-state>');
+      paint(wb.el.pvFoot, '');
+      return;
+    }
+
+    if (kind === 'sites') {
+      const tree = it.tree;
+      const preview = tree && tree.preview;
+      const pvPath = it.pv && it.pv.path ? it.pv.path : '/';
+      const pvW = it.pv ? (it.pv.w || 'full') : 'full';
+      const hasOrigin = wb.origin && wb.origin !== '';
+      const widthBtns = [['full', 'Desktop', 'desktop'], ['768', 'Tablet', 'device-tablet'], ['390', 'Mobile', 'device-mobile']].map(([v, l, ico]) => `<co-toggle-button value="${v}" label="${esc(l)}" icon-left="${ico}" size="xs"${String(it.zoom || 'full') === v ? ' selected' : ''}></co-toggle-button>`).join('');
+
+      let barHtml = `<co-tooltip content="Reload preview"><co-icon-button data-act="pv-reload" icon="arrows-clockwise" variant="ghost" size="xxs" label="Reload preview"></co-icon-button></co-tooltip><div class="pv-path"><span class="t" title="${esc(pvPath)}">${esc(pvPath)}</span></div><co-toggle-button-group data-k="pv-w" data-change="pv-w" variant="track" size="xs" value="${esc(it.zoom || 'full')}">${widthBtns}</co-toggle-button-group>`;
+      if (hasOrigin) barHtml += `<co-tooltip content="Open in a new tab"><co-icon-button data-act="pv-open" icon="arrow-square-out" variant="ghost" size="xxs" label="Open in new tab"></co-icon-button></co-tooltip>`;
+      morph(wb.el.pvBar, barHtml);
+
+      let stageHtml = '';
+      if (wb.origin === null) {
+        stageHtml = '<div class="pv-stage wait"><co-loader></co-loader></div>';
+      } else if (!preview) {
+        const sy = syncState(domain, kind);
+        const row = sy.data && sy.data.rows.find((r) => r.name === name);
+        const pub = row && row.remote && row.remote.published;
+        stageHtml = pub
+          ? `<co-empty-state icon="globe" heading="This site can’t be previewed locally" description="It’s an SPA that needs a build server. Open the published version on the platform."><co-button data-act="open-cloud" variant="stroke" size="sm" icon-left="globe" label="Open on the platform"></co-button></co-empty-state>`
+          : '<co-empty-state icon="browser" heading="Nothing to preview yet" description="Add an index.html or a public/ folder to this site."></co-empty-state>';
+      } else {
+        const src = wb.origin ? `${wb.origin}${preview}` : preview;
+        const sb = wb.origin ? 'allow-scripts allow-same-origin allow-forms allow-popups allow-modals allow-downloads' : 'allow-scripts allow-forms allow-popups allow-modals allow-downloads';
+        stageHtml = `<div class="pv-frame" data-k="site:${esc(domain)}/${esc(name)}" data-w="${esc(it.zoom || 'full')}"><iframe data-pv="site" src="${esc(src)}" sandbox="${sb}" referrerpolicy="no-referrer"></iframe></div>`;
+      }
+      morph(wb.el.pvStage, stageHtml);
+
+      let footHtml = '';
+      if (it.pv && it.pv.errors) {
+        footHtml = `<span class="err"><co-icon name="bug" size="12"></co-icon> ${it.pv.errors} error${it.pv.errors === 1 ? '' : 's'}</span>`;
+      }
+      footHtml += `<span class="r">Local preview · no account data and no sign-in</span>`;
+      paint(wb.el.pvFoot, footHtml);
+      return;
+    }
+
+    if (kind === 'design') {
+      const tree = it.tree;
+      const design = tree && tree.design;
+      const pages = design ? design.pages || [] : [];
+      const page = it.page || (pages[0] || null);
+
+      const zoomBtns = [['fit', 'Fit'], ['100', '100%']].map(([v, l]) => `<co-toggle-button value="${v}" label="${esc(l)}" size="xs"${(it.zoom || 'fit') === v ? ' selected' : ''}></co-toggle-button>`).join('');
+      let barHtml = `<co-toggle-button-group data-k="zoom" data-change="zoom" variant="track" size="xs" value="${esc(it.zoom || 'fit')}">${zoomBtns}</co-toggle-button-group>`;
+      if (design && design.type !== 'snippet' && pages.length) {
+        barHtml += '<div class="pv-pages"><span class="lbl">Pages</span>';
+        for (let i = 0; i < pages.length; i++) {
+          barHtml += `<span class="pg${pages[i] === page ? ' on' : ''}" data-act="page" data-page="${esc(pages[i])}">${i + 1}</span>`;
+        }
+        barHtml += `<span class="pg" data-act="page-add"><co-icon name="plus" size="12"></co-icon></span>`;
+        barHtml += '</div>';
+      }
+      morph(wb.el.pvBar, barHtml);
+
+      let stageHtml = '';
+      if (wb.origin === null) {
+        stageHtml = '<div class="pv-stage wait"><co-loader></co-loader></div>';
+      } else if (!tree || !tree.preview || !pages.length) {
+        stageHtml = '<co-empty-state icon="pen-nib" heading="Nothing to preview yet" description="The design has no pages."></co-empty-state>';
+      } else {
+        let sheetsHtml = '';
+        for (const pg of pages) {
+          const src = wb.origin ? `${wb.origin}${tree.preview}${enc(pg)}` : `${tree.preview}${enc(pg)}`;
+          const sb = wb.origin ? 'allow-scripts allow-same-origin allow-forms allow-popups allow-modals allow-downloads' : 'allow-scripts allow-forms allow-popups allow-modals allow-downloads';
+          sheetsHtml += `<div class="sheet${pg === page ? ' on' : ''}" data-k="p:${esc(pg)}" data-page="${esc(pg)}"><div class="cap">${esc(pg)}</div><div class="paper"><iframe data-pv="page" data-page="${esc(pg)}" src="${esc(src)}" sandbox="${sb}" referrerpolicy="no-referrer"></iframe></div></div>`;
+        }
+        stageHtml = `<div class="sheets" data-k="design:${esc(domain)}/${esc(name)}">${sheetsHtml}</div>`;
+      }
+      morph(wb.el.pvStage, stageHtml);
+
+      paint(wb.el.pvFoot, '<span class="r">Draft on this computer only</span>');
+      return;
+    }
+  }
+
+  function renderFcover(it, c, rec) {
+    const el = wb.el.fcover;
+    if (!it.file) {
+      el.hidden = false;
+      el.innerHTML = '<co-empty-state icon="file-dashed" heading="Open a file from the sidebar"></co-empty-state>';
+      wb.el.host.style.display = 'none';
+      return;
+    }
+    if (!rec) { el.hidden = true; wb.el.host.style.display = ''; return; }
+    if (IMG_EXT.includes(extOf(it.file))) {
+      const url = previewUrlOf(c, it.file);
+      if (url) {
+        el.hidden = false;
+        el.innerHTML = `<div class="imgv"><img src="${esc(url)}" alt="${esc(baseOf(it.file))}"></div>`;
+        wb.el.host.style.display = 'none';
+        return;
+      }
+    }
+    if (rec.err) {
+      el.hidden = false;
+      wb.el.host.style.display = 'none';
+      const s = rec.err.status;
+      if (s === 'boot') {
+        el.innerHTML = `<co-empty-state icon="warning" heading="The code editor failed to load" description="${esc(rec.err.message)}"><co-button data-act="boot" variant="stroke" size="sm" label="Try again"></co-button></co-empty-state>`;
+      } else if (s === 413 || s === 415 || s === 422) {
+        el.innerHTML = `<co-empty-state icon="warning" heading="${esc(rec.err.message)}"></co-empty-state>`;
+      } else {
+        el.innerHTML = `<co-empty-state icon="warning" heading="Could not open this file" description="${esc(rec.err.message)}"><co-button data-act="file-reload" variant="stroke" size="sm" label="Try again"></co-button></co-empty-state>`;
+      }
+      return;
+    }
+    if (rec.loading) {
+      el.hidden = false;
+      el.innerHTML = '<co-loader></co-loader>';
+      wb.el.host.style.display = 'none';
+      return;
+    }
+    el.hidden = true;
+    wb.el.host.style.display = '';
+  }
+
+  function renderCover(kind, s, it, L, sy) {
+    const el = wb.el.cover;
+    if (L.error) {
+      el.hidden = false;
+      el.innerHTML = `<div class="wb-cover stack"><co-helper-text status="error" message="${esc(L.error)}"></co-helper-text><co-button data-act="list-reload" variant="stroke" size="sm" icon-left="arrows-clockwise" label="Try again"></co-button></div>`;
+      return true;
+    }
+    if (L.loading && !L.data) {
+      el.hidden = false;
+      el.innerHTML = `<div class="wb-cover">${skeletons()}</div>`;
+      return true;
+    }
+    const rows = kind === 'design' ? (L.data || []) : wbRows(s.domain || (wbNow() || {}).domain, kind);
+    if (L.data && !rows.length) {
+      el.hidden = false;
+      if (kind === 'design') {
+        el.innerHTML = `<div class="wb-cover"><co-empty-state icon="pen-nib" heading="No designs yet" description="Create a design draft and use the AI chat to build it."><co-button data-act="new-design" variant="stroke" size="sm" icon-left="plus" label="New design"></co-button></co-empty-state></div>`;
+      } else {
+        el.innerHTML = `<div class="wb-cover"><co-empty-state icon="${WB_ICON[kind]}" heading="No ${WB_WORD[kind]}s yet" description="Create a folder in accounts/ or pull from the platform."></co-empty-state></div>`;
+      }
+      return true;
+    }
+    if (!s.name) {
+      el.hidden = false;
+      el.innerHTML = `<div class="wb-cover"><co-empty-state icon="${WB_ICON[kind]}" heading="Open a ${WB_WORD[kind]} from the sidebar"></co-empty-state></div>`;
+      return true;
+    }
+    if (kind !== 'design' && sy && sy.data) {
+      const row = sy.data.rows.find((r) => r.name === s.name);
+      if (row && !row.local && row.remote) {
+        el.hidden = false;
+        el.innerHTML = `<div class="wb-cover"><co-empty-state icon="cloud-arrow-down" heading="This ${WB_WORD[kind]} is only on the platform" description="Pull it to edit locally."><co-button data-act="pull" variant="stroke" size="sm" icon-left="cloud-arrow-down" label="Pull"></co-button></co-empty-state></div>`;
+        return true;
+      }
+    }
+    if (it.missing) {
+      if (kind !== 'design' && sy && !sy.data && !sy.error) {
+        el.hidden = false;
+        el.innerHTML = `<div class="wb-cover">${skeletons()}</div>`;
+        return true;
+      }
+      el.hidden = false;
+      el.innerHTML = `<div class="wb-cover"><co-empty-state icon="warning" heading="${esc(s.name)} not found"></co-empty-state></div>`;
+      return true;
+    }
+    if (it.err && !it.tree) {
+      el.hidden = false;
+      el.innerHTML = `<div class="wb-cover stack"><co-helper-text status="error" message="${esc(it.err)}"></co-helper-text><co-button data-act="tree-reload" variant="stroke" size="sm" icon-left="arrows-clockwise" label="Try again"></co-button></div>`;
+      return true;
+    }
+    if (it.loading && !it.tree) {
+      el.hidden = false;
+      el.innerHTML = `<div class="wb-cover">${skeletons()}</div>`;
+      return true;
+    }
+    el.hidden = true;
+    return false;
+  }
+
+  function paintStatus(c, it, rec) {
+    if (!c) { paint(wb.el.status, ''); return; }
+    let left = '';
+    if (wb.editor && rec && rec.model && wb.shown === rec) {
+      const pos = wb.editor.getPosition();
+      if (pos) left = `Ln ${pos.lineNumber}, Col ${pos.column}`;
+      const lang = LANG_LABEL[langOf(rec.path)] || '';
+      if (lang) left += (left ? ' · ' : '') + lang;
+    }
+    let right = '';
+    if (c.kind === 'design') {
+      right = 'Draft on this computer only';
+    } else {
+      const sy = syncState(c.domain, c.kind);
+      if (sy.data) {
+        const row = sy.data.rows.find((r) => r.name === c.name);
+        if (row) {
+          const parts = [];
+          if (row.remote && row.remote.detail) parts.push(`Platform: ${row.remote.detail}${row.remote.updatedAt ? ' · updated ' + when(row.remote.updatedAt) : ''}`);
+          if (row.remote && row.remote.detail) parts.push(`Platform: ${row.remote.detail}${row.remote.updatedAt ? ' · updated ' + when(row.remote.updatedAt) : ''}`);
+          right = parts.length ? parts.join(' · ') : 'Not on the platform yet';
+        } else {
+          right = 'Not on the platform yet';
+        }
+      } else {
+        right = 'Not on the platform yet';
+      }
+    }
+    if (it && it.tree && it.tree.truncated) right += (right ? ' · ' : '') + 'Large folder: some files not shown';
+    paint(wb.el.status, `${left ? `<span>${esc(left)}</span>` : ''}${right ? `<span class="r">${esc(right)}</span>` : ''}`);
+  }
+
+  function renderWb(acc) {
+    const kind = state.tab;
+    if (!isWb(kind)) return;
+    const domain = acc.domain;
+    const s = wbState(domain, kind);
+    const L = wbListOf(domain, kind);
+    const sy = kind !== 'design' ? syncState(domain, kind) : { data: null, error: null, loading: false };
+
+    if (wb.want && wb.want.domain === domain && wb.want.kind === kind) {
+      const w = wb.want;
+      wb.want = null;
+      if (w.name && WB_NAME.test(w.name)) {
+        wbPick(domain, kind, w.name, w.file || null);
+      }
+    }
+
+    if (!L.data && !L.error && !L.loading) loadList(domain, kind);
+    if (kind !== 'design' && !sy.data && !sy.error && !sy.loading) loadSync(domain, kind);
+    if ((kind === 'sites' || kind === 'design') && wb.origin === null && !wb.probing) {
+      const port = location.port || (location.protocol === 'https:' ? '443' : '80');
+      probeOrigin(port);
+    }
+
+    if (s.auto === undefined && L.data) {
+      s.auto = true;
+      const rows = kind === 'design' ? (L.data || []) : wbRows(domain, kind);
+      const first = rows.find((r) => kind === 'design' ? true : r.local);
+      if (first && !s.name) wbPick(domain, kind, first.name);
+    }
+
+    const name = s.name;
+    const it = name ? wbItem(domain, kind, name) : null;
+    const c = name ? { domain, kind, name } : null;
+
+    if (name && it && !it.tree && !it.loading && !it.err && !it.missing) {
+      loadTree(domain, kind, name);
+    }
+
+    wb.row = it;
+    wb.root.classList.toggle('no-side', !s.side);
+
+    const covered = renderCover(kind, s, it || {}, L, sy);
+    if (!covered && it) {
+      const rec = it.file ? recFor(c, it.file) : null;
+      if (rec && !rec.model && !rec.loading && !rec.err && !rec.image) loadRec(rec);
+      if (rec && rec.model) showRec(rec);
+      else showRec(null);
+      renderStage(acc, kind, s, it, c);
+      paintStatus(c, it, rec);
+    } else {
+      showRec(null);
+      paint(wb.el.pvBar, '');
+      paint(wb.el.pvStage, '');
+      paint(wb.el.pvFoot, '');
+      paint(wb.el.tabs, '');
+      paint(wb.el.note, '');
+      paint(wb.el.status, '');
+      wb.el.fcover.hidden = true;
+      wb.el.host.style.display = '';
+    }
+
+    renderSide(acc, kind, s, it || {});
+    renderBar(acc, kind, s, it || {});
+    paint(wb.el.job, jobHtml(acc, kind));
+    bindJobPanel();
+  }
+
+  function bindWb() {
+    wb.root.addEventListener('click', async (e) => {
+      const act = e.target.closest('[data-act]');
+      if (act && !act.hasAttribute('disabled')) {
+        const c = wbNow();
+        const a = act.dataset.act;
+        const file = act.dataset.file;
+        if (a === 'tab' && c && file) { wbOpenFile(c, file); wbRenderIf(c.domain, c.kind, c.name); return; }
+        if (a === 'close' && c && file) {
+          const it = wbItem(c.domain, c.kind, c.name);
+          const rec = recOf(c, file);
+          if (rec && isDirty(rec)) {
+            const ok = await askConfirm({ heading: 'Unsaved changes', text: `Close ${baseOf(file)} without saving?`, label: 'Close' });
+            if (!ok) return;
+          }
+          const idx = it.tabs.indexOf(file);
+          if (idx !== -1) it.tabs.splice(idx, 1);
+          if (it.temp === file) it.temp = null;
+          if (it.file === file) {
+            const next = it.tabs[Math.min(idx, it.tabs.length - 1)] || null;
+            it.file = next;
+            if (next) { const nr = recFor(c, next); if (nr && !nr.model && !nr.loading) loadRec(nr); showRec(nr); }
+            else showRec(null);
+          }
+          if (rec) dropRec(rec);
+          closeDiff();
+          wbRenderIf(c.domain, c.kind, c.name);
+          routeSoon();
+          return;
+        }
+        if (a === 'side' && c) { const s = wbState(c.domain, c.kind); s.side = !s.side; wbRenderIf(c.domain, c.kind); return; }
+        if (a === 'save') { wbSaveOpen({ active: true }); return; }
+        if (a === 'pull' && c) { const acc = current(); if (acc) runSync(acc, c.kind, 'pull', [c.name]); return; }
+        if (a === 'push' && c) { const acc = current(); if (acc) { await wbSaveOpen(); runSync(acc, c.kind, 'push', [c.name]); } return; }
+        if (a === 'list-reload' && c) { loadList(c.domain, c.kind); return; }
+        if (a === 'tree-reload' && c) { const it = wbItem(c.domain, c.kind, c.name); it.tree = null; it.err = null; loadTree(c.domain, c.kind, c.name); return; }
+        if (a === 'file-reload' && c) { const rec = recOf(c, act.dataset.file || (c.it && c.it.file)); if (rec) { rec.err = null; loadRec(rec); } return; }
+        if (a === 'boot') { wb.bootErr = ''; const rec = c && c.it && c.it.file ? recOf(c, c.it.file) : null; bootEditor().then(() => { if (rec) loadRec(rec); }); return; }
+        if (a === 'new-design') { openModal('designModal'); setTimeout(() => $('dTitle') && $('dTitle').setFocus && $('dTitle').setFocus(), 150); return; }
+        if (a === 'ai') { setAiOpen(true); return; }
+        if (a === 'pv-reload') { wb.pending.clear(); reloadPreview(); return; }
+        if (a === 'pv-open' && c && c.it) {
+          const it = wbItem(c.domain, c.kind, c.name);
+          if (it.tree && it.tree.preview && wb.origin) window.open(wb.origin + it.tree.preview, '_blank');
+          return;
+        }
+        if (a === 'open-cloud' && c) {
+          const sy = syncState(c.domain, c.kind);
+          const row = sy.data && sy.data.rows.find((r) => r.name === c.name);
+          if (row && row.remote && row.remote.published) window.open(`https://${enc(c.domain)}/site/${enc(c.name)}`, '_blank');
+          return;
+        }
+        if (a === 'page' && act.dataset.page) {
+          const sheet = wb.root.querySelector(`.sheet[data-page="${act.dataset.page}"]`);
+          if (sheet) sheet.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+          if (c) { const it = wbItem(c.domain, c.kind, c.name); it.page = act.dataset.page; wbOpenFile(c, act.dataset.page); wbRenderIf(c.domain, c.kind, c.name); }
+          return;
+        }
+        if (a === 'page-add' && c && c.kind === 'design') {
+          try {
+            const r = await api(`${workUrl(c.domain, 'design', c.name)}/pages`, { method: 'POST' });
+            await loadTree(c.domain, c.kind, c.name, true);
+            wbOpenFile(c, r.path);
+            wbRenderIf(c.domain, c.kind, c.name);
+          } catch (err) { toast(err.message, 'error'); }
+          return;
+        }
+        if (a === 'note-review' && c) {
+          const rec = c.it && c.it.file ? recOf(c, c.it.file) : null;
+          if (rec && rec.note && rec.note.prev != null) openDiff(rec, 'Changes on disk', rec.note.prev);
+          else if (rec && rec.conflict) openDiff(rec, 'Conflict', rec.conflict.text);
+          return;
+        }
+        if (a === 'note-undo' && c) {
+          const rec = c.it && c.it.file ? recOf(c, c.it.file) : null;
+          if (rec && rec.note && rec.note.prev != null) {
+            replaceText(rec, rec.note.prev);
+            rec.note = null;
+            rec.deco = [];
+            await saveRec(rec);
+          }
+          return;
+        }
+        if (a === 'note-keep' && c) {
+          const rec = c.it && c.it.file ? recOf(c, c.it.file) : null;
+          if (rec) { rec.note = null; rec.deco = []; wbRenderIf(c.domain, c.kind, c.name); }
+          return;
+        }
+        if (a === 'note-close' && c && file) {
+          const it = wbItem(c.domain, c.kind, c.name);
+          const idx = it.tabs.indexOf(file);
+          if (idx !== -1) it.tabs.splice(idx, 1);
+          if (it.temp === file) it.temp = null;
+          if (it.file === file) {
+            const next = it.tabs[Math.min(idx, it.tabs.length - 1)] || null;
+            it.file = next;
+            if (next) { const nr = recFor(c, next); if (nr && !nr.model && !nr.loading) loadRec(nr); showRec(nr); }
+            else showRec(null);
+          }
+          const rec = recOf(c, file);
+          if (rec) dropRec(rec);
+          closeDiff();
+          wbRenderIf(c.domain, c.kind, c.name);
+          routeSoon();
+          return;
+        }
+        if (a === 'conf-disk' && c) {
+          const rec = c.it && c.it.file ? recOf(c, c.it.file) : null;
+          if (rec && rec.conflict) {
+            replaceText(rec, rec.conflict.text);
+            rec.mtime = rec.disk = rec.conflict.mtime;
+            rec.savedAlt = rec.model.getAlternativeVersionId();
+            rec.conflict = null;
+            rec.deco = [];
+            closeDiff();
+            wbRenderIf(c.domain, c.kind, c.name);
+          }
+          return;
+        }
+        if (a === 'conf-mine' && c) {
+          const rec = c.it && c.it.file ? recOf(c, c.it.file) : null;
+          if (rec) { rec.conflict = null; closeDiff(); saveRec(rec, { force: true }); }
+          return;
+        }
+        if (a === 'conf-compare' && c) {
+          const rec = c.it && c.it.file ? recOf(c, c.it.file) : null;
+          if (rec && rec.conflict) openDiff(rec, 'Your version vs. disk', rec.conflict.text);
+          return;
+        }
+        if (a === 'diff-close') { closeDiff(); return; }
+        return;
+      }
+      const delBtn = e.target.closest('[data-del]');
+      if (delBtn) {
+        e.stopPropagation();
+        const c = wbNow();
+        if (!c) return;
+        const name = delBtn.dataset.del;
+        const sy = syncState(c.domain, c.kind);
+        const row = sy.data && sy.data.rows.find((r) => r.name === name);
+        const onPlatform = row && row.remote;
+        const word = WB_WORD[c.kind] || 'item';
+        const lines = [`Delete the ${word} "${name}" from accounts/${c.domain}/.`];
+        if (onPlatform) lines.push('It also exists on the platform.');
+        lines.push('If this work is not committed and pushed, it will be lost permanently.');
+        askConfirm({ heading: `Delete ${name}?`, text: lines.join('\n\n'), label: 'Delete', danger: true, toggle: onPlatform ? 'Also delete from the platform' : null }).then(async (result) => {
+          if (!result) return;
+          try {
+            const cloud = result.toggle ? '?cloud=true' : '';
+            await api(`/api/accounts/${enc(c.domain)}/work/${enc(c.kind)}/${enc(name)}${cloud}`, { method: 'DELETE' });
+            if (wbState(c.domain, c.kind).name === name) { wbState(c.domain, c.kind).name = null; }
+            loadList(c.domain, c.kind, true);
+            toast(result.toggle ? `${name} deleted locally and from the platform` : `${name} deleted`);
+          } catch (err) { toast(err.message, 'error'); }
+        });
+        return;
+      }
+      const row = e.target.closest('co-tree-item');
+      if (row) {
+        const c = wbNow();
+        if (!c) return;
+        if (row.dataset.item) { wbPick(c.domain, c.kind, row.dataset.item); return; }
+        if (row.dataset.file) { wbOpenFile(c, row.dataset.file, { temp: true }); wbRenderIf(c.domain, c.kind, c.name); return; }
+      }
+    });
+
+    wb.root.addEventListener('dblclick', (e) => {
+      const tab = e.target.closest('.wb-tab.temp');
+      if (tab) {
+        const c = wbNow();
+        if (c) { const it = wbItem(c.domain, c.kind, c.name); it.temp = null; wbRenderIf(c.domain, c.kind, c.name); }
+        return;
+      }
+      const row = e.target.closest('co-tree-item[data-file]');
+      if (row) {
+        const c = wbNow();
+        if (c) { const it = wbItem(c.domain, c.kind, c.name); if (it.temp === row.dataset.file) { it.temp = null; wbRenderIf(c.domain, c.kind, c.name); } }
+      }
+    });
+
+    wb.root.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' || e.key === ' ') {
+        const el = e.target;
+        if (el.getAttribute('role') === 'button' || el.getAttribute('role') === 'tab') { e.preventDefault(); el.click(); }
+      }
+    });
+
+    wb.root.addEventListener('coToggle', (e) => {
+      const row = e.target.closest('co-tree-item');
+      if (!row) return;
+      const c = wbNow();
+      if (!c) return;
+      const it = wbItem(c.domain, c.kind, c.name);
+      if (row.dataset.item) { it.folded = !it.folded; wbRenderIf(c.domain, c.kind, c.name); return; }
+      if (row.dataset.dir) {
+        const p = row.dataset.dir;
+        if (it.open.has(p)) it.open.delete(p); else it.open.add(p);
+        wbRenderIf(c.domain, c.kind, c.name);
+      }
+    });
+
+    wb.root.addEventListener('coChange', (e) => {
+      const el = e.target.closest('[data-change]');
+      if (!el) return;
+      const c = wbNow();
+      if (!c) return;
+      const change = el.dataset.change;
+      if (change === 'mode') {
+        const v = e.detail;
+        const s = wbState(c.domain, c.kind);
+        s.mode = v;
+        try { localStorage.setItem(`prolibu-ui.wb.mode.${c.kind}`, v); } catch {}
+        wbRenderIf(c.domain, c.kind, c.name);
+        return;
+      }
+      if (change === 'pv-w') {
+        const frame = wb.root.querySelector('.pv-frame');
+        if (frame) frame.setAttribute('data-w', e.detail);
+        const it = wbItem(c.domain, c.kind, c.name);
+        it.pvW = e.detail;
+        return;
+      }
+      if (change === 'zoom') {
+        const it = wbItem(c.domain, c.kind, c.name);
+        it.zoom = e.detail;
+        layoutSheets();
+      }
+    });
+
+    wb.root.addEventListener('coInput', (e) => {
+      const el = e.target.closest('[data-input]');
+      if (el && el.dataset.input === 'filter') {
+        const c = wbNow();
+        if (c) { const s = wbState(c.domain, c.kind); s.filter = e.detail || ''; wbRenderIf(c.domain, c.kind); }
+      }
+    });
+    wb.root.addEventListener('coClear', (e) => {
+      const el = e.target.closest('[data-input]');
+      if (el && el.dataset.input === 'filter') {
+        const c = wbNow();
+        if (c) { const s = wbState(c.domain, c.kind); s.filter = ''; wbRenderIf(c.domain, c.kind); }
+      }
+    });
+
+    wb.root.addEventListener('coSelect', (e) => {
+      const el = e.target.closest('[data-pick]');
+      if (!el) return;
+      const c = wbNow();
+      if (!c) return;
+      const acc = current();
+      const pick = el.dataset.pick;
+      if (pick === 'reload') { loadList(c.domain, c.kind); if (c.kind !== 'design') loadSync(c.domain, c.kind, { quiet: true }); return; }
+      if (pick === 'pull-all' && acc) { runSync(acc, c.kind, 'pull', null); return; }
+      if (pick === 'push-all' && acc) { wbSaveOpen().then(() => runSync(acc, c.kind, 'push', null)); return; }
+    });
+
+    const split = wb.el.split;
+    let splitDrag = false;
+    try { const v = localStorage.getItem('prolibu-ui.wb.split'); if (v) wb.el.stage.style.setProperty('--wb-split', v); } catch {}
+    split.addEventListener('pointerdown', (e) => {
+      splitDrag = true;
+      split.setPointerCapture(e.pointerId);
+      split.classList.add('dragging');
+      document.body.classList.add('resizing');
+    });
+    split.addEventListener('pointermove', (e) => {
+      if (!splitDrag) return;
+      const rect = wb.el.stage.getBoundingClientRect();
+      const pct = Math.min(80, Math.max(20, ((e.clientX - rect.left) / rect.width) * 100));
+      wb.el.stage.style.setProperty('--wb-split', `${pct.toFixed(1)}%`);
+    });
+    const splitEnd = (e) => {
+      if (!splitDrag) return;
+      splitDrag = false;
+      split.classList.remove('dragging');
+      document.body.classList.remove('resizing');
+      const v = wb.el.stage.style.getPropertyValue('--wb-split');
+      try { if (v) localStorage.setItem('prolibu-ui.wb.split', v); } catch {}
+    };
+    split.addEventListener('pointerup', splitEnd);
+    split.addEventListener('pointercancel', splitEnd);
+  }
+
+  if (window.ResizeObserver) {
+    new ResizeObserver((entries) => {
+      const w = Math.round(entries[0].contentRect.width);
+      const el = $('detail');
+      const v = w >= 1000 ? 'l' : w >= 820 ? 'm' : w >= 640 ? 's' : 'xs';
+      if (el.dataset.w !== v) el.dataset.w = v;
+    }).observe($('detail'));
+  }
+
+  function setupWbObservers() {
+    if (!window.ResizeObserver) return;
+    new ResizeObserver((entries) => {
+      const w = Math.round(entries[0].contentRect.width);
+      wb.root.classList.toggle('stacked', w < 640);
+    }).observe(wb.el.stage);
+    new ResizeObserver(() => {
+      const c = wbNow();
+      if (c && c.kind === 'design') layoutSheets();
+    }).observe(wb.el.pvStage);
+  }
+
+  document.addEventListener('keydown', (e) => {
+    if ((e.metaKey || e.ctrlKey) && e.key === 's') {
+      if (isWb(state.tab) && state.selected) { e.preventDefault(); wbSaveOpen(); }
+    }
+  }, true);
+
+  window.addEventListener('beforeunload', (e) => {
+    for (const rec of wb.recs.values()) {
+      if (isDirty(rec)) { e.preventDefault(); e.returnValue = ''; return; }
+    }
+  });
+
+  function wbContext() {
+    if (wb.muted) return null;
+    const c = wbNow();
+    if (!c || !c.it || !c.it.tree) return null;
+    if (ai.domain && ai.domain !== c.domain) return null;
+    const it = c.it;
+    const ctx = { kind: c.kind, name: c.name };
+    if (it.file) ctx.file = it.file;
+    if (wb.editor && wb.shown && wb.shown === recOf(c, it.file)) {
+      const pos = wb.editor.getPosition();
+      if (pos) ctx.line = pos.lineNumber;
+    }
+    ctx.view = wbState(c.domain, c.kind).mode;
+    return ctx;
+  }
+
+  function wbChip() {
+    const c = wbNow();
+    if (!c || !isWb(state.tab)) return '';
+    if (wb.muted) return '<div class="ctx"><span class="muted small">The agent does not see what you have open</span> <span class="lk" role="button" tabindex="0" data-ctx="on">Share</span></div>';
+    const it = c.it;
+    if (!it || !it.tree) return '';
+    const file = it.file;
+    const icon = file ? iconOf(file) : WB_ICON[c.kind];
+    const label = file ? `${esc(c.name)}/${esc(file)}` : esc(c.name);
+    return `<div class="ctx"><span class="pill"><co-icon name="${icon}" size="12"></co-icon><span class="t mono">${label}</span><span class="x" role="button" tabindex="0" data-ctx="off"><co-icon name="x" size="10"></co-icon></span></span><span class="muted small">open in the editor</span></div>`;
+  }
+
+  function draftHint() {
+    const c = wbNow();
+    if (!c || !c.it || !c.it.file) return null;
+    if (c.kind === 'design') return 'Describe what to design… Enter to send';
+    return 'Ask for a change in this file… Enter to send';
+  }
+
+  function wbCtxSync() {
+    const sig = wbChip() + '|' + (draftHint() || '');
+    if (sig !== wb.ctxSig) {
+      wb.ctxSig = sig;
+      if (ai.open) renderAi();
+    }
+  }
+
+  setInterval(wbPoll, 2000);
+
 
   function render() {
     renderAccounts();
@@ -1322,7 +3174,7 @@
   // ─── AI panel ──────────────────────────────────────────────────────────────
   const ai = { open: false, domain: null, topics: [], topic: null, data: null, live: null, seq: 0, polling: null, pollAbort: null, draft: '', busy: false, openTools: {}, limits: null, limitsAt: 0 };
   const MODES = [{ value: 'auto', icon: 'lightning', label: 'Auto', help: 'Claude decides; asks only when unsure.' }, { value: 'acceptEdits', icon: 'pencil-simple', label: 'Accept edits', help: 'Edits files freely; asks before commands.' }, { value: 'default', icon: 'hand-palm', label: 'Ask every tool', help: 'Asks before every tool that changes something.' }, { value: 'plan', icon: 'list-checks', label: 'Plan only', help: 'Reads and plans; changes nothing.' }, { value: 'bypassPermissions', icon: 'fast-forward', label: 'Never ask', help: 'Runs everything without asking, including on the platform.' }];
-  const defaultMode = (acc) => (acc.production ? 'default' : 'auto');
+  const defaultMode = () => 'bypassPermissions';
   const STATIC_MODELS = [{ value: 'default', label: 'Default' }, { value: 'claude-fable-5-1', label: 'Fable 5.1' }, { value: 'claude-opus-5-5', label: 'Opus 5.5' }, { value: 'claude-sonnet-5-5', label: 'Sonnet 5.5' }, { value: 'claude-haiku-5-5', label: 'Haiku 5.5' }];
   const EFFORTS = [{ value: 'default', label: 'Default' }, { value: 'low', label: 'Low' }, { value: 'medium', label: 'Medium' }, { value: 'high', label: 'High' }, { value: 'xhigh', label: 'Very high' }, { value: 'max', label: 'Max' }];
   // "claude-opus-5-5" → "Opus 5.5"; aliases keep their name.
@@ -1351,7 +3203,14 @@
   const fmtTokens = (n) => (n >= 1000000 ? `${(n / 1000000).toFixed(1)}M` : n >= 1000 ? `${Math.round(n / 1000)}k` : String(n || 0));
   const fmtTime = (ms) => { if (!ms) return ''; const d = new Date(ms < 1e12 ? ms * 1000 : ms); return d.toLocaleString(undefined, { weekday: 'short', hour: '2-digit', minute: '2-digit' }); };
   const LIMIT_LABEL = { five_hour: '5-hour window', seven_day: '7-day window', seven_day_opus: '7-day Opus', seven_day_sonnet: '7-day Sonnet', seven_day_overage_included: '7-day incl. extra', overage: 'Extra usage' };
-  async function loadAccount() { try { ai.account = await api('/api/ai/account'); } catch { ai.account = null; } }
+  // The AI button in the top bar names the Claude login this machine uses (a long e-mail is cut; the tooltip has it whole).
+  function renderAiBtn() {
+    const a = ai.account;
+    const btn = $('aiBtn');
+    btn.setAttribute('label', !a ? 'AI' : !a.loggedIn ? 'AI · not logged in' : a.email ? `AI · ${a.email.length > 36 ? `${a.email.slice(0, 35)}…` : a.email}` : 'AI');
+    btn.title = !a ? '' : a.loggedIn ? `Claude Code login on this machine: ${[a.email, a.plan || a.subscriptionType, a.organization].filter(Boolean).join(' · ') || 'logged in'}` : 'Claude Code is not logged in on this machine: run claude and /login.';
+  }
+  async function loadAccount() { try { ai.account = await api('/api/ai/account'); } catch { ai.account = null; } renderAiBtn(); }
   // The plan's usage windows, redrawn in place. A failed read keeps the last one on screen.
   async function loadLimits() {
     ai.limitsAt = Date.now();
@@ -1544,8 +3403,8 @@
     if (e.type === 'session.init') ai.init = e;
     else if (e.type === 'assistant.delta' && L) { L.text += e.text; const last = L.steps[L.steps.length - 1]; if (last && last.k === 'text') last.text += e.text; else L.steps.push({ k: 'text', text: e.text }); }
     else if (e.type === 'assistant.thinking' && L) { const last = L.steps[L.steps.length - 1]; if (last && last.k === 'think') last.text += e.text; else L.steps.push({ k: 'think', text: e.text }); }
-    else if (e.type === 'tool.use' && L) { const tool = { id: e.id, name: e.name, input: e.input, sub: Boolean(e.parent) }; L.tools.push(tool); L.steps.push({ k: 'tool', tool }); }
-    else if (e.type === 'tool.result' && L) { const t = L.tools.find((x) => x.id === e.id); if (t) { t.result = e.text; t.isError = e.isError; } }
+    else if (e.type === 'tool.use' && L) { const tool = { id: e.id, name: e.name, input: e.input, sub: Boolean(e.parent) }; L.tools.push(tool); L.steps.push({ k: 'tool', tool }); if (e.input && e.input.file_path) wb.touched.push({ path: e.input.file_path, at: Date.now() }); }
+    else if (e.type === 'tool.result' && L) { const t = L.tools.find((x) => x.id === e.id); if (t) { t.result = e.text; t.isError = e.isError; } wbPoll(); if (state.tab === 'design') loadList(ai.domain, 'design', true); }
     else if (e.type === 'agent.error' && L) L.error = { kind: e.kind, message: e.message };
     else if ((e.type === 'permission.request' || e.type === 'question.request') && L) L.requests.push({ id: e.id, kind: e.type === 'question.request' ? 'question' : 'permission', tool: e.tool, input: e.input, reason: e.reason, answered: false, fresh: true });
     else if (e.type === 'request.answered' && L) { const r = L.requests.find((x) => x.id === e.id); if (r) r.answered = e.behavior; }
@@ -1556,6 +3415,7 @@
       if (L) chime(failed ? 'error' : 'done');
       if (failed && !ai.open) { const info = errorInfo((L && L.error && L.error.kind) || e.kind || (e.type === 'error' ? 'session' : 'error')); toast(info.title, 'error', String((L && L.error && L.error.message) || e.message || e.error || '').slice(0, 200)); }
       if (ai.live) ai.live.running = false;
+      wbPoll(); WB_KINDS.forEach((k) => loadList(ai.domain, k, true));
       loadTopic().then(() => { loadTopics(ai.domain).then(renderAi); loadAccount().then(renderAi); loadUsage(ai.domain).then(renderAi); if (current()) refreshAccount(current().domain); });
       // Now, and once more when the plan has counted the reply that just ended.
       loadLimits(); setTimeout(loadLimits, 12000);
@@ -1756,20 +3616,26 @@
     if (ai.attach.some((a) => a.status === 'uploading')) { toast('Wait until the images finish uploading', 'warning'); return; }
     const ready = ai.attach.filter((a) => a.status === 'ready');
     if (!text && !ready.length) return;
+    const running = Boolean(ai.live && ai.live.running);
     ai.busy = true;
+    const context = wbContext();
+    if (context) { if (!(await wbSaveOpen())) { ai.busy = false; return; } }
     const before = ai.live;
     const sentAttach = ai.attach;
-    ai.live = { user: { text, who: ai.who, at: Date.now(), srcs: ready.map((a) => a.url) }, text: '', tools: [], steps: [], requests: [], running: true, optimistic: true };
+    if (!running) {
+      ai.live = { user: { text, who: ai.who, at: Date.now(), srcs: ready.map((a) => a.url) }, text: '', tools: [], steps: [], requests: [], running: true, optimistic: true };
+    }
     ai.attach = [];
     ai.follow = true;
     renderAi();
     try {
-      await api(`/api/accounts/${enc(ai.domain)}/ai/topics/${ai.topic}/messages`, { method: 'POST', body: { text, attachments: ready.map((a) => a.file), permissionMode: ai.mode || defaultMode(current()), model: ai.model || '', effort: ai.effort || '' } });
+      await api(`/api/accounts/${enc(ai.domain)}/ai/topics/${ai.topic}/messages`, { method: 'POST', body: { text, attachments: ready.map((a) => a.file), permissionMode: ai.mode || defaultMode(current()), model: ai.model || '', effort: ai.effort || '', context: context || undefined } });
       ai.draft = '';
       setTimeout(() => sentAttach.forEach((a) => URL.revokeObjectURL(a.url)), 60000);
       setDraftText('');
+      if (running) toast('Message queued — the agent will see it after this turn', 'info');
     } catch (err) {
-      if (ai.live && ai.live.optimistic) ai.live = before;
+      if (!running && ai.live && ai.live.optimistic) ai.live = before;
       ai.attach = sentAttach.concat(ai.attach);
       toast(conn.state === 'ok' ? 'The message was not sent' : 'The message was not sent: the local server is not reachable', 'error', err.message);
     }
@@ -1840,7 +3706,7 @@
     const liveUser = L && L.user ? `<div class="msg user"><co-avatar class="who" size="xs" type="icon" icon="user"></co-avatar><div class="bubble">${imagesHtml(L.user.srcs || [])}${esc(L.user.text)}<div class="meta"><span>${esc(L.optimistic ? 'Sending…' : when(new Date(L.user.at || Date.now()).toISOString()))}</span></div></div></div>` : '';
     const liveHtml = L ? liveUser + `<div class="msg"><co-avatar class="who" size="xs" type="icon" icon="sparkle"></co-avatar><div class="bubble">${timelineHtml(L.steps || [], 'live', running)}${errorHtml(L.error)}${L.requests.filter((r) => !r.answered).map(askHtml).join('')}${running ? `<div class="status" role="status"><span class="spark" aria-hidden="true"><i class="glow" style="${phase(3000, 2400)}"></i><i class="big" style="${phase(3000, 2400)}"></i><i class="small" style="${phase(3000, 2400)}"></i></span><span class="word" style="${phase(3600)}">${esc(workingWord())}</span></div>` : ''}</div></div>` : '';
     const sound = soundEnabled();
-    const actions = d ? `<co-tooltip content="${sound ? 'Sounds when a reply ends or the agent waits for you: on' : 'Sounds when a reply ends or the agent waits for you: off'}" placement="bottom"><co-icon-button id="aiSound" icon="${sound ? 'speaker-high' : 'speaker-slash'}" label="${sound ? 'Turn the sounds off' : 'Turn the sounds on'}" variant="ghost" size="xs"></co-icon-button></co-tooltip><co-tooltip content="Update summary.md and subject.md with the agent" placement="bottom"><co-icon-button id="aiSummarize" icon="note-pencil" label="Update summary" variant="ghost" size="xs"${running || closed ? ' disabled' : ''}></co-icon-button></co-tooltip><co-tooltip content="${closed ? 'Reopen the topic' : 'Close the topic'}" placement="bottom"><co-icon-button id="aiClose" icon="${closed ? 'arrow-counter-clockwise' : 'archive'}" label="${closed ? 'Reopen the topic' : 'Close the topic'}" variant="ghost" size="xs"></co-icon-button></co-tooltip>` : '';
+    const actions = d ? `<co-tooltip content="${sound ? 'Sounds when a reply ends or the agent waits for you: on' : 'Sounds when a reply ends or the agent waits for you: off'}" placement="bottom"><co-icon-button id="aiSound" icon="${sound ? 'speaker-high' : 'speaker-slash'}" label="${sound ? 'Turn the sounds off' : 'Turn the sounds on'}" variant="ghost" size="xs"></co-icon-button></co-tooltip><co-tooltip content="Update summary.md and subject.md with the agent" placement="bottom"><co-icon-button id="aiSummarize" icon="note-pencil" label="Update summary" variant="ghost" size="xs"${running || closed ? ' disabled' : ''}></co-icon-button></co-tooltip><co-tooltip content="${closed ? 'Reopen the topic' : 'Close the topic'}" placement="bottom"><co-icon-button id="aiClose" icon="${closed ? 'arrow-counter-clockwise' : 'archive'}" label="${closed ? 'Reopen the topic' : 'Close the topic'}" variant="ghost" size="xs"></co-icon-button></co-tooltip><co-tooltip content="Delete this topic" placement="bottom"><co-icon-button id="aiDelete" icon="trash" label="Delete this topic" variant="ghost" size="xs"${running ? ' disabled' : ''}></co-icon-button></co-tooltip>` : '';
     const badge = closed ? '<co-chip size="small" label="closed"></co-chip>' : '';
     const hint = d ? esc(`${d.title}${d.participants.length ? ` · with ${d.participants.join(', ')}` : ''}`) : '';
     const sessionText = ai.init ? `${shortModel(ai.init.model) || 'Claude'}${ai.init.skills ? ` · ${ai.init.skills} skills` : ''}` : (closed ? 'Topic closed' : 'New session on your first message');
@@ -1858,10 +3724,13 @@
     const chip = `${modelNow.label === 'Default' && ai.init && ai.init.model ? shortModel(ai.init.model) : modelNow.label.replace(/^Default · /, '')}${effortNow.value === 'default' ? '' : ` · ${effortNow.label}`}`;
     const DRAFT = '\u0000draft\u0000';
     // The composer as text, without the draft: while it does not change, the one on screen stays (focus, caret, open menu, dictation).
+    const dHint = draftHint() || DRAFT_HINT;
+    const ctxChip = wbChip();
     const footSig = `<div class="composer" id="aiComposer">
+        ${ctxChip}
         ${closed ? '' : attachRowHtml()}
         <div class="write">
-          <co-textarea id="aiDraft" rows="1" size="sm" variant="flat" resize="none" placeholder="${closed ? 'Reopen the topic to continue' : DRAFT_HINT}" value="${DRAFT}"${closed ? ' disabled' : ''}></co-textarea>
+          <co-textarea id="aiDraft" rows="1" size="sm" variant="flat" resize="none" placeholder="${closed ? 'Reopen the topic to continue' : esc(dHint)}" value="${DRAFT}"${closed ? ' disabled' : ''}></co-textarea>
           ${SpeechRec && !closed ? '<co-tooltip id="aiMicTip" content="Dictate" placement="top"><co-icon-button id="aiMic" icon="microphone" label="Dictate" variant="ghost" size="xs"></co-icon-button></co-tooltip>' : ''}
         </div>
         <div class="bar">
@@ -1882,7 +3751,7 @@
             <co-button slot="trigger" variant="ghost" size="xs" icon-left="${modeNow.icon}" label="${esc(modeNow.label)}" title="Permissions: ${esc(modeNow.help)}"${closed ? ' disabled' : ''}></co-button>
             ${MODES.map((m) => `<co-menu-item data-mode="${m.value}" icon="${m.icon}" label="${esc(m.label)}" caption="${esc(m.help)}"${m.value === modeNow.value ? ' selected trailing-check' : ''}></co-menu-item>`).join('')}
           </co-menu>
-          ${running ? '<co-icon-button id="aiStop" icon="stop" label="Stop" variant="outlined" size="xs"></co-icon-button>' : `<co-icon-button id="aiSend" icon="arrow-up" label="Send" variant="filled" size="xs"${ai.busy || closed ? ' data-off' : ''}></co-icon-button>`}
+          ${running ? `<co-icon-button id="aiStop" icon="stop" label="Stop" variant="outlined" size="xs"></co-icon-button><co-icon-button id="aiSend" icon="arrow-up" label="Send a follow-up" variant="filled" size="xs"${ai.busy || closed ? ' data-off' : ''}></co-icon-button>` : `<co-icon-button id="aiSend" icon="arrow-up" label="Send" variant="filled" size="xs"${ai.busy || closed ? ' data-off' : ''}></co-icon-button>`}
         </div>
       </div>`;
     const footKey = `${ai.domain}/${ai.topic}`;
@@ -1948,6 +3817,15 @@
       if (!closed && !(await askConfirm({ heading: 'Close this topic?', text: 'The live session ends and the topic is marked closed. Everything stays in the account folder; you can reopen it later.', label: 'Close topic' }))) return;
       try { await api(`/api/accounts/${enc(ai.domain)}/ai/topics/${ai.topic}`, { method: 'POST', body: { status: closed ? 'open' : 'closed' } }); await loadTopic(); await loadTopics(ai.domain); renderAi(); } catch (err) { toast(err.message, 'error'); }
     });
+    if ($('aiDelete')) $('aiDelete').addEventListener('click', async () => {
+      if (!(await askConfirm({ heading: 'Delete this topic?', text: 'The topic and all its messages, sessions and attachments will be deleted permanently.', label: 'Delete', danger: true }))) return;
+      try {
+        await api(`/api/accounts/${enc(ai.domain)}/ai/topics/${ai.topic}`, { method: 'DELETE' });
+        stopPolling(); ai.topic = null; ai.data = null; ai.live = null; writeRoute();
+        await loadTopics(ai.domain); renderAi();
+        toast('Topic deleted');
+      } catch (err) { toast(err.message, 'error'); }
+    });
     body.querySelectorAll('.tool[data-key]').forEach((el) => el.addEventListener('click', () => { ai.openTools[el.dataset.key] = !ai.openTools[el.dataset.key]; renderAi(); }));
     body.querySelectorAll('[data-answer]').forEach((el) => el.addEventListener('click', () => {
       const [id, behavior, label, question] = [el.dataset.answer, el.dataset.behavior, el.dataset.label, el.dataset.question];
@@ -1995,6 +3873,7 @@
     $('aiAttach').addEventListener('coSelect', () => { if (ai.attach.length < MAX_IMAGES) pickImages(); });
     foot.querySelectorAll('co-icon-button[data-remove]').forEach((b) => b.addEventListener('click', () => removeImage(b.dataset.remove)));
     const composer = $('aiComposer');
+    foot.querySelectorAll('[data-ctx]').forEach((el) => el.addEventListener('click', () => { wb.muted = el.dataset.ctx === 'off'; wbCtxSync(); renderAi(); }));
     if (closed) return;
     composer.addEventListener('paste', (e) => {
       const files = [...((e.clipboardData && e.clipboardData.items) || [])].filter((it) => it.kind === 'file' && /^image\//.test(it.type)).map((it) => it.getAsFile()).filter(Boolean);
@@ -2173,12 +4052,20 @@
   $('tSubmit').addEventListener('click', submitTopic);
   topicModal.addEventListener('coClose', () => closeModal('topicModal'));
 
+  $('dCancel').addEventListener('click', () => closeModal('designModal'));
+  $('dSubmit').addEventListener('click', submitDesign);
+  $('dType').addEventListener('coChange', (e) => {
+    const t = DESIGN_TYPES.find((x) => x.value === e.detail);
+    if (t) $('dTypeHelp').setAttribute('message', t.help);
+  });
+
   if (!token) {
     $('detail').innerHTML = '<div class="panel empty"><co-empty-state icon="link" heading="Open the link from the terminal" description="npm run ui prints a link. Open it once in this browser and the page remembers it."></co-empty-state></div>';
   } else {
     checkServer();
     scheduleConnCheck();
     initChatResize();
+    loadAccount();
     loadAccounts().catch((err) => { $('detail').innerHTML = `<div class="panel section"><co-helper-text status="error" message="${esc(err.message)}"></co-helper-text></div>`; });
   }
 })();

@@ -18,7 +18,7 @@ reverse-proxies, but it leaks the owner record id — do not hand it out.
 ## Development
 
 ```bash
-./prolibu site dev --domain <domain> --sitePrefix <prefix> --watch --port 3000
+./prolibu site deploy --domain <domain> --prefix <prefix> --watch --port 3000
 ```
 
 Serves `public/` locally with live reload. Press `p` to publish, `x` to exit. The CLI also
@@ -26,13 +26,16 @@ writes `_prolibu_config.js` next to your files and removes it on exit; the page 
 it (it calls `/v2` on its own origin) — do not commit it or load it from `index.html`.
 
 There is no Prolibu session on `localhost`: the page shows a notice instead of data. Test
-signed-in behavior on the published `-dev` URL.
+signed-in behavior on a published URL.
 
-## Production
+## Publishing
 
 ```bash
-./prolibu site prod --domain <domain> --sitePrefix <prefix>
+./prolibu site deploy --domain <domain> --prefix <prefix>
 ```
+
+The folder name is the `siteCode`: one folder, one Site. For a copy to test against, clone the
+folder under another name (say `<prefix>-dev`) and deploy that one.
 
 ## Structure
 

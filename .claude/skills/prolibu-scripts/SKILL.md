@@ -1,6 +1,6 @@
 ---
 name: prolibu-scripts
-description: Write, deploy, run and debug a Prolibu Script the way this CLI does it — lay out accounts/<domain>/scripts/<prefix>/ by hand, deploy with `./prolibu script dev|prod --no-git` (esbuild bundles index.js with its requires), run it by _id and read its output and logs, then wire it to record events (lifecycle hooks), a cron schedule, an Endpoint or quote calculation. Use it whenever someone asks for server-side automation, a trigger on a record, a scheduled job or a script, or reports a script that returns null or does nothing, "require is not a function", "Could not resolve", "Cannot set properties of undefined (setting 'exports')", a run that still shows old code, a hook that never fires or fires twice, or "not enabled for lifecycle hooks". Spanish triggers: "script", "automatización", "hook", "disparador", "tarea programada", "cron", "ejecutar el script", "el script no corre".
+description: Write, deploy, run and debug a Prolibu Script the way this CLI does it — lay out accounts/<domain>/scripts/<name>/ by hand, deploy with `./prolibu script deploy --no-git` (esbuild bundles index.js with its requires), run it by _id and read its output and logs, then wire it to record events (lifecycle hooks), a cron schedule, an Endpoint or quote calculation. Use it whenever someone asks for server-side automation, a trigger on a record, a scheduled job or a script, or reports a script that returns null or does nothing, "require is not a function", "Could not resolve", "Cannot set properties of undefined (setting 'exports')", a run that still shows old code, a hook that never fires or fires twice, or "not enabled for lifecycle hooks". Spanish triggers: "script", "automatización", "hook", "disparador", "tarea programada", "cron", "ejecutar el script", "el script no corre".
 ---
 
 # Prolibu Scripts
@@ -10,17 +10,20 @@ description: Write, deploy, run and debug a Prolibu Script the way this CLI does
 A Script is one piece of JavaScript stored on the account (`code`) and run in a sandbox when
 something happens: a manual run, a record event, a schedule, an Endpoint call, a quote
 calculation. With this CLI you never write `code` by hand. You write
-`accounts/<domain>/scripts/<prefix>/index.js` like a small Node module; each deploy bundles it
+`accounts/<domain>/scripts/<name>/index.js` like a small Node module; each deploy bundles it
 with esbuild (your files, the repo's `lib/`, pure-JS npm packages) and uploads the bundle.
 
-One prefix gives two records: `<prefix>-dev` (from `script dev`) and `<prefix>` (from
-`script prod`). At run time there is no `require` and no Node built-in.
+**One folder, one record.** The folder name is the `scriptCode`, verbatim:
+`scripts/my-hook/` is the Script `my-hook`. Nothing is paired with anything. To keep a copy to
+test against, clone the folder under another name (`my-hook-dev`) and deploy that; it becomes
+an independent Script that the original knows nothing about. At run time there is no `require`
+and no Node built-in.
 
 `scripts/script.js` covers what the CLI does not check:
 
 ```
-node .claude/skills/prolibu-scripts/scripts/script.js <command> <domain> <prefix> [--env dev|prod]
-  status   compare the account with the local folder (code, hooks, variable keys, other copy)
+node .claude/skills/prolibu-scripts/scripts/script.js <command> <domain> <name>
+  status   compare the account with the local folder (code, hooks, variable keys)
   run      run by _id, with --query key=value…, and show output, error and new log lines (needs --confirmed)
   logs     this script's stored log lines [--limit n]
 ```
@@ -30,7 +33,9 @@ Output is JSON. Exit codes: 0 ok, 1 API error or the run failed, 2 usage error (
 
 ## Ask the user first
 
-1. **Which account**, and whether this stays a dev copy or goes to production too.
+1. **Which account.** If the domain looks like production, say so and get an explicit yes
+   before any deploy. If the user wants somewhere to try it first, offer a clone under
+   another name rather than assuming one.
 2. **What starts it**: on demand; a record event (which object; before or after create,
    update or delete); a schedule (when, and in which time zone); an HTTP call from outside
    (then also use `prolibu-endpoints`); a quote calculation.
@@ -43,17 +48,17 @@ Output is JSON. Exit codes: 0 ok, 1 API error or the run failed, 2 usage error (
 
 ## Steps
 
-1. **Pick the prefix.** Lowercase with hyphens. Run `script.js status <domain> <prefix>` and
-   the same with `--env prod`: a new prefix answers BLOCKED "is not on" (exit 3). If it
+1. **Pick the name.** Lowercase with hyphens; it becomes the `scriptCode`. Run
+   `script.js status <domain> <name>`: a new name answers BLOCKED "is not on" (exit 3). If it
    exists, ask before overwriting it.
 2. **Lay out the folder by hand.** Do not run `./prolibu script create`: it prompts, uploads
-   the unbundled template to both copies, and its template does not build.
+   the unbundled template, and its template does not build.
 
    ```
-   accounts/<domain>/scripts/<prefix>/
+   accounts/<domain>/scripts/<name>/
      index.js       copy assets/index.js and edit it
      config.json    {"variables": [], "lifecycleHooks": [], "readme": "", "git": {"repositoryUrl": ""}}
-     settings.json  {"minifyProductionCode": false, "removeComments": true}
+     settings.json  {"minify": false, "removeComments": true}
      README.md      what the script does (uploaded as readme)
      lib/           your own modules, if any
    ```
@@ -74,30 +79,35 @@ Output is JSON. Exit codes: 0 ok, 1 API error or the run failed, 2 usage error (
      (`lib/vendors/prolibu/ProlibuApi`). See `references/runtime.md`.
    - For `Quote.calculate`, `Quote.runScripts` or `AiAction.*`, check `eventName` yourself:
      `EventManager` drops those handlers.
-4. **Deploy to dev**, after the user's yes:
-   `./prolibu script dev --domain <domain> --prefix <prefix> --no-git`
-   - It creates `<prefix>-dev` (active) the first time, writes `dist/bundle.js`, sends
+4. **Deploy**, after the user's yes:
+   `./prolibu script deploy --domain <domain> --prefix <name> --no-git`
+   - It creates `<name>` (active) the first time, writes `dist/bundle.js`, sends
      `config.json` and the code, and exits. It does not run the script.
    - Read every line. `Failed to PATCH <field>` means that field was not saved, even though
      the exit code is 0. "Could not resolve …" is a build error (exit 1).
-5. **Check.** `script.js status <domain> <prefix>` must say `"inSync": true`. Fix each `problems`
+   - On a production-looking domain this needs its own explicit yes, with a plain warning
+     that the script becomes live for real users.
+5. **Check.** `script.js status <domain> <name>` must say `"inSync": true`. Fix each `problems`
    entry and read the `warnings`.
 6. **Run**, after the user's yes when the script writes data or calls another service:
-   `script.js run <domain> <prefix> [--query key=value]… --confirmed`. Read `output` and
+   `script.js run <domain> <name> [--query key=value]… --confirmed`. Read `output` and
    `error`. In `errorStack`, `at line N` is a line of `dist/bundle.js`.
 7. **Iterate:** edit, deploy (step 4), `status`, `run`.
-8. **Add the trigger** the user asked for, and only on one copy:
+8. **Add the trigger** the user asked for:
    - **Record event:** put the object in `config.json` `lifecycleHooks` (`["Contact"]`), add
      `Events.on('Contact.afterUpdate', …)`, deploy. It fires on real records right away.
    - **Schedule, time budget, quote calculation:** a deploy never sends them, and never
-     removes them. Set them with the helper on the copy's `_id` (from `status`):
+     removes them. Set them with the helper on the script's `_id` (from `status`):
      `node .claude/skills/_shared/prolibu-api.js <domain> PATCH /v2/script/<_id> --data '{"scheduledTask":{"periodicity":"0 7 * * 1-5","timeZone":"America/Bogota"},"timeout":60000}' --confirmed`
-   - Both copies are active and share `config.json`. If hooks are in `config.json`, both
-     copies fire on every event. After the production deploy, deactivate the dev copy
-     (`PATCH /v2/script/<dev _id> {"active": false}`); later deploys keep it inactive.
-9. **Production**, with its own yes and a production warning:
-   `./prolibu script prod --domain <domain> --prefix <prefix> --no-git`, then
-   `script.js status <domain> <prefix> --env prod`.
+   - **If you cloned the folder to test**, the clone is a separate active Script with the same
+     `config.json`, so the same `lifecycleHooks` fire on it too. Keep the trigger on one of
+     them: `PATCH /v2/script/<the other _id> {"active": false}`.
+
+**Trying it out first is optional, not a ladder.** There is no second copy to deploy to. When a
+script writes data or touches real records and the user wants a safety margin, offer to clone
+the folder under another name and deploy that first. The guard that always applies is
+[`../_shared/WRITE-FLOW.md`](../_shared/WRITE-FLOW.md) plus the production-domain warning, not
+a copy.
 
 ## How the platform behaves
 
@@ -110,8 +120,11 @@ command, file and known CLI bug: `references/cli.md`.
   `process`, `Buffer`, `crypto`, `fetch`, `URL`, `TextEncoder`, `atob`, `btoa`.
 - **A run ends when the last statement's promise settles.** Work it does not wait for is cut
   off with no error and `output: null`.
-- **`env` is `"dev"` in both copies.** The platform says `"prod"` only for codes ending in
-  `-prod`. Tell the copies apart with `scriptCode.endsWith('-dev')`.
+- **`env` comes from the name.** The platform reports `"prod"` only when the `scriptCode` ends
+  in `-prod`, and `"dev"` for every other name — this is server-side and the CLI cannot change
+  it. Since the folder name is now the code verbatim, it is finally honest: name a folder
+  `<something>-prod` and the script reads `env === "prod"`. Otherwise read `scriptCode`
+  directly instead of branching on `env`.
 - **Variables:** `variables` is the list at the start of the run. `setVariable(key, value)`
   saves now and shows on the next run. **Each deploy replaces the list with `config.json`'s**,
   so values saved by `setVariable` are lost.
@@ -144,18 +157,18 @@ command, file and known CLI bug: `references/cli.md`.
 | Deploy exit 0, change missing | `Failed to PATCH <field>` | `status`, fix the cause, deploy again |
 | `…not enabled for lifecycle hooks` / `Lifecycle hooks are not enabled.` | Object not enabled on the account | An admin enables it, or remove it from `lifecycleHooks` |
 | Hook never fires | Object not in `lifecycleHooks`, script inactive, or object not enabled | `status`; check the preference |
-| Hook runs twice | Dev and production copies both active with the hook | Deactivate one |
+| Hook runs twice | Two Scripts list the same object and both are active (usually a clone kept for testing) | Deactivate one, or drop the object from its `lifecycleHooks` |
 | Values saved by `setVariable` vanished | A deploy replaced `variables` | Keep needed keys in `config.json`, or leave the `variables` key out of it |
 | `Script execution timeout` | Over `timeout` | Raise `timeout` by `PATCH`; page large reads |
 | `Script is not active` | `active: false` | `PATCH {"active": true}` on that `_id` |
 | `ReferenceError: requestUser is not defined` | No caller (hook, schedule, anonymous call) | `typeof requestUser !== 'undefined'` |
-| `env` is `"dev"` in production | Production code has no `-prod` suffix | Use `scriptCode` |
-| `prod --watch` shows output but no console lines | The CLI listens on the wrong channel | Use `script.js run` and `logs` |
+| `env` is `"dev"` on a live script | The `scriptCode` does not end in `-prod` | Read `scriptCode`, or name the folder `<something>-prod` |
+| `deploy --watch` shows output but no console lines | The CLI listens on the wrong channel | Use `script.js run` and `logs` |
 
 ## Verify
 
-- `status` says `"inSync": true` and `code.matchesBundle: true`, and `otherCopy` is not firing
-  the same trigger.
+- `status` says `"inSync": true` and `code.matchesBundle: true`. If a clone of this script
+  exists, check that it is not firing the same trigger.
 - `run` gives `error: null` and the `output` the user expects; your `console.info` lines show
   in `logs`.
 - For a hook or a schedule, check `lifecycleHooks`, `active` and `scheduledTask` in `status`.
@@ -172,12 +185,12 @@ command, file and known CLI bug: `references/cli.md`.
 - Run a script by `scriptCode`.
 - Turn on a hook or a schedule on a production account without the user's explicit yes, or
   change account preferences.
-- Leave a trigger on both copies.
+- Leave the same trigger active on a script and on a clone of it.
 
 ## Writing to an account
 
 Follow [`../_shared/WRITE-FLOW.md`](../_shared/WRITE-FLOW.md): domain, reads only, plain
-summary, explicit yes, write, read back. Deploying (`./prolibu script dev|prod`), running a
+summary, explicit yes, write, read back. Deploying (`./prolibu script deploy`), running a
 script that writes or calls out, and every `PATCH` of a script are writes. `status` is the
 read back. For an HTTP endpoint that runs the script, see `prolibu-endpoints`; for
 push-style notifications, `prolibu-webhooks`; for objects and how they relate,

@@ -66,25 +66,14 @@ module.exports = async function syncScripts(flags) {
     selected = chosen;
   }
 
-  // Ask environment
-  const { env } = await inquirer.default.prompt({
-    type: 'list',
-    name: 'env',
-    message: 'Deploy to which environment?',
-    choices: [
-      { name: 'Production', value: 'prod' },
-      { name: 'Development', value: 'dev' },
-    ],
-  });
-
-  console.log(chalk.cyan(`\n🔄 Syncing ${selected.length} script(s) to ${domain} [${env}]...\n`));
+  console.log(chalk.cyan(`\n🔄 Syncing ${selected.length} script(s) to ${domain}...\n`));
 
   let success = 0;
   let errors = 0;
 
   for (let i = 0; i < selected.length; i++) {
     const scriptPrefix = selected[i];
-    const scriptCode = env === 'prod' ? scriptPrefix : `${scriptPrefix}-${env}`;
+    const scriptCode = scriptPrefix;
     const scriptFolder = path.join(scriptsDir, scriptPrefix);
     const codePath = path.join(scriptFolder, 'index.js');
     const configPath = path.join(scriptFolder, 'config.json');
@@ -116,12 +105,12 @@ module.exports = async function syncScripts(flags) {
       }
 
       // 4. Read settings.json for build config
-      let minifyProductionCode = false;
+      let minify = false;
       let removeComments = false;
       if (fs.existsSync(settingsPath)) {
         try {
           const settings = JSON.parse(fs.readFileSync(settingsPath, 'utf8'));
-          minifyProductionCode = !!settings.minifyProductionCode;
+          minify = !!settings.minify;
           removeComments = !!settings.removeComments;
         } catch {}
       }
@@ -135,7 +124,7 @@ module.exports = async function syncScripts(flags) {
         platform: 'node',
         format: 'cjs',
       };
-      if (env === 'prod' && minifyProductionCode) buildOptions.minify = true;
+      if (minify) buildOptions.minify = true;
       if (removeComments) {
         buildOptions.minifySyntax = true;
         buildOptions.legalComments = 'none';
@@ -162,7 +151,7 @@ module.exports = async function syncScripts(flags) {
 
   console.log('');
   console.log(chalk.cyan('─'.repeat(45)));
-  console.log(chalk.cyan(`📊 Script sync summary for ${domain} [${env}]:`));
+  console.log(chalk.cyan(`📊 Script sync summary for ${domain}:`));
   if (success) console.log(chalk.green(`   Synced: ${success}`));
   if (errors) console.log(chalk.red(`   Errors: ${errors}`));
   console.log(chalk.cyan('─'.repeat(45)));

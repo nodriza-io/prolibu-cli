@@ -6,7 +6,7 @@ const HELP = new Set(['--help', '-h', 'help']);
 // `./prolibu --help` (or -h, help) prints the same help as `./prolibu` alone.
 const objectType = HELP.has(args[0]) ? undefined : args[0]; // script, site, plugin
 // `./prolibu <object> --help` prints that object's usage, as `./prolibu <object>` alone does.
-const command = HELP.has(args[1]) ? undefined : args[1]; // create, dev, prod, import, test
+const command = HELP.has(args[1]) ? undefined : args[1]; // create, deploy, import, test
 
 (async () => {
   // Show help if no arguments
@@ -26,8 +26,7 @@ const command = HELP.has(args[1]) ? undefined : args[1]; // create, dev, prod, i
     console.log('');
     console.log('Commands:');
     console.log('  create   Create a new object (interactive or one-liner)');
-    console.log('  dev      Run object in development mode');
-    console.log('  prod     Run object in production mode');
+    console.log('  deploy   Build the object and deploy it to the platform');
     console.log('  import   Import object from git repository');
     console.log('  test     Run tests (scripts only)');
     console.log('  bulk     Upload virtual tours in bulk (vt only)');
@@ -38,9 +37,9 @@ const command = HELP.has(args[1]) ? undefined : args[1]; // create, dev, prod, i
     console.log('  ./prolibu account pull --domain accountname.prolibu.com');
     console.log('  ./prolibu account list');
     console.log('  ./prolibu script create --domain dev10.prolibu.com --prefix my-hook');
-    console.log('  ./prolibu script dev --domain dev10.prolibu.com --prefix my-hook --watch');
+    console.log('  ./prolibu script deploy --domain dev10.prolibu.com --prefix my-hook --watch');
     console.log('  ./prolibu site create --domain dev10.prolibu.com --prefix my-site --siteType Static');
-    console.log('  ./prolibu site dev --domain dev10.prolibu.com --prefix my-site --watch --port 3000');
+    console.log('  ./prolibu site deploy --domain dev10.prolibu.com --prefix my-site --watch --port 3000');
     console.log('  ./prolibu vt create --domain dev11.prolibu.com --prefix my-vt-project');
     console.log('  ./prolibu vt bulk --domain dev11.prolibu.com --prefix my-vt-project --watch');
     console.log('');

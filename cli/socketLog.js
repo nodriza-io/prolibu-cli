@@ -165,10 +165,8 @@ function printLogContent(payload, logType) {
   }
 }
 
-function listenScriptLog(domain, scriptName, env, apiKey, onConnect) {
-  // Same code the script was created with: production has no suffix (cli/commands.js, api/scriptClient.js).
-  const scriptCode = env === 'prod' ? scriptName : `${scriptName}-${env}`;
-  const channel = `scriptLog-${scriptCode}`;
+function listenScriptLog(domain, scriptName, apiKey, onConnect) {
+  const channel = `scriptLog-${scriptName}`;
   const originUrl = domain.startsWith('http') ? domain : `https://${domain}`;
   console.log(`[SOCKET] Attempting to connect to: ${originUrl}`);
   console.log(`[SOCKET] Using domain: ${domain}`);

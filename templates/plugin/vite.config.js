@@ -54,8 +54,7 @@ function prolibuPublishPlugin() {
 
             console.log(`\n[PUBLISH] Building and uploading '${pluginPrefix}' to '${domain}'...`);
 
-            // Run the prod command
-            execSync(`node ${prolibucli} plugin prod --domain ${domain} --prefix ${pluginPrefix}`, {
+            execSync(`node ${prolibucli} plugin deploy --domain ${domain} --prefix ${pluginPrefix}`, {
               cwd: cliRoot,
               stdio: 'inherit'
             });

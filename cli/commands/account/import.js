@@ -103,7 +103,7 @@ module.exports = async function importAccount(flags) {
   listAccountScripts(accountDir, domain, chalk);
 
   console.log(chalk.cyan('\nNext steps:'));
-  console.log(`  To run a script:  ${chalk.green(`./prolibu script dev --domain ${domain} --prefix <script-name> --watch`)}`);
+  console.log(`  To deploy a script:  ${chalk.green(`./prolibu script deploy --domain ${domain} --prefix <script-name> --watch`)}`);
   console.log(`  To update:        ${chalk.green(`./prolibu account pull --domain ${domain}`)}`);
 };
 

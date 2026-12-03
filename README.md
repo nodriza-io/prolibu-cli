@@ -20,11 +20,10 @@ Key features:
 - 🗜️ Automatic zipping and deployment (sites)
 - 🧪 Comprehensive testing framework
 - 🌐 Local development server with live reload
-- 📱 QR code generation for mobile access (dev & prod)
+- 📱 QR code generation for mobile access
 - 🔐 Built-in authentication system for sites
 - 📝 Automatic README sync to API
 - 🔧 Modular code via shared lib/ folder
-- 🌍 Dev/prod environment support
 - ⌨️ Interactive watch mode (press 'p' to publish, 'x' to exit)
 - 🎨 Pre-configured site templates with Prolibu branding
 
@@ -104,8 +103,7 @@ chmod +x prolibu script site  # Make executables
 **Commands:**
 
 - `create` - Create a new object
-- `dev` - Run in development mode
-- `prod` - Run in production mode
+- `deploy` - Build the object and deploy it to the platform
 - `import` - Import from git repository
 - `test` - Run tests (scripts only)
 - `bulk` - Upload virtual tours in bulk (vt only)
@@ -160,12 +158,12 @@ to run from a pipe or a script; agents use the flag commands below).
   and checked against the account (`GET /v2/user/me`): it shows who the key acts as and
   whether it is admin. The key is never printed or sent back to the page.
 - **Inside an account**: one tab per object type. Scripts, Sites, Custom Objects and Custom
-  Fields compare the local folder with the platform row by row (for scripts and sites, the
-  production copy `<prefix>` and the development copy `<prefix>-dev`) and offer **Pull all**
+  Fields compare the local folder with the platform row by row (one folder, one platform
+  record, matched by name) and offer **Pull all**
   (platform → `accounts/<domain>/…`) and **Push all** (local → platform), or the arrows on one
   row, each after a confirmation that says what is overwritten. A log shows every step while the
   job runs; custom objects wait for the account's restart after each write. Plugins and virtual
-  tours are compared only (their deploys stay with `plugin prod` and `vt pull`); "Other" lists
+  tours are compared only (their deploys stay with `plugin deploy` and `vt pull`); "Other" lists
   the endpoints, webhooks and forms on the platform. The header checks or replaces the key and
   runs `git pull` and `git push` (refused when `profile.json` is not git-ignored).
 
@@ -176,7 +174,8 @@ to run from a pipe or a script; agents use the flag commands below).
   | Custom Objects | `objects/Cob/<Model>.json` | create or update, then wait for the restart |
   | Custom Fields | `objects/CustomField/<Object>.json` | create or update, then wait for the restart |
 
-- **AI panel** (the "AI" button in the top bar): chat with Claude about the selected account,
+- **AI panel** (the "AI" button in the top bar, which shows the e-mail of the Claude login in
+  use): chat with Claude about the selected account,
   with the same engine, tools, skills and permission prompts as Claude Code in a terminal or
   VS Code. It runs on this machine's Claude Code login (`claude` → `/login`, a Pro/Max/Team
   subscription): no API key, and the browser never holds credentials. Conversations are
@@ -247,32 +246,26 @@ to run from a pipe or a script; agents use the flag commands below).
   --lifecycleHooks "Invoice,Contact"
 ```
 
-### Development mode
+### Deploying
+
+The folder name is the `scriptCode`: `scripts/hook-sample/` is the Script `hook-sample`. To
+keep a copy to test against, clone the folder under another name and deploy that.
 
 ```bash
 # Interactive
-./prolibu script dev
+./prolibu script deploy
 
 # With flags
-./prolibu script dev \
+./prolibu script deploy \
   --domain dev10.prolibu.com \
   --prefix hook-sample \
   --watch
 
 # Use a different entry file
-./prolibu script dev \
+./prolibu script deploy \
   --domain dev10.prolibu.com \
   --prefix hook-sample \
   --file other-index \
-  --watch
-```
-
-### Production mode
-
-```bash
-./prolibu script prod \
-  --domain dev10.prolibu.com \
-  --prefix hook-sample \
   --watch
 ```
 
@@ -334,10 +327,10 @@ to run from a pipe or a script; agents use the flag commands below).
 
 **Note:** Git repository is now optional. You can create sites from templates without a repo.
 
-### Development mode with hot reload
+### Local server with hot reload
 
 ```bash
-./prolibu site dev \
+./prolibu site deploy \
   --domain dev10.prolibu.com \
   --prefix my-landing-page \
   --watch \
@@ -351,7 +344,7 @@ This will:
 2. Start local server at `http://localhost:3000`
 3. Display QR code for mobile access (uses local IP)
 4. Watch for file changes and auto-reload browser
-5. Press `p` to publish to dev/prod environment
+5. Press `p` to publish the site
 6. Press `x` to exit and cleanup
 
 **Interactive Commands:**
@@ -365,10 +358,13 @@ This will:
 - `_prolibu_config.js` - Contains domain configuration for API calls (auto-removed on exit)
 - `dist.zip` - Site package (created when publishing)
 
-### Production deployment
+### Publishing
+
+The folder name is the `siteCode`: `sites/my-landing-page/` is the Site
+`my-landing-page`. For a copy to try things on, clone the folder under another name.
 
 ```bash
-./prolibu site prod \
+./prolibu site deploy \
   --domain dev10.prolibu.com \
   --prefix my-landing-page
 ```
@@ -516,20 +512,19 @@ Each tour can have optional metadata in `_config.json`:
 
 ## Backward Compatibility
 
-For users migrating from Script Builder CLI, the old commands still work:
+For users migrating from Script Builder CLI, `./script` and `./site` still work as wrappers,
+but the `dev` and `prod` verbs are gone: both are now the single verb `deploy`.
 
 ```bash
-# Old command
+# Old command (no longer accepted: 'dev' is not a command)
 ./script dev --domain dev10.prolibu.com --scriptPrefix my-hook --watch
 
-# New command (recommended)
-./prolibu script dev --domain dev10.prolibu.com --prefix my-hook --watch
-
-# Also works with new prefix flag
-./script dev --domain dev10.prolibu.com --prefix my-hook --watch
+# New command
+./prolibu script deploy --domain dev10.prolibu.com --prefix my-hook --watch
 ```
 
-Both `./script` and `./site` are wrappers that redirect to `./prolibu script` and `./prolibu site`.
+Both `./script` and `./site` are wrappers that redirect to `./prolibu script` and `./prolibu site`,
+passing the arguments through unchanged, so they need `deploy` too.
 
 **Flag Compatibility:**
 
@@ -556,14 +551,14 @@ prolibu-cli/
 │   │   ├── script/
 │   │   │   ├── index.js    # Script command router
 │   │   │   ├── create.js   # Create script
-│   │   │   ├── run.js      # Run dev/prod
+│   │   │   ├── run.js      # Deploy (and watch)
 │   │   │   ├── import.js   # Import from git
 │   │   │   ├── sync.js     # Deploy several scripts (interactive)
 │   │   │   └── test.js     # Run tests
 │   │   ├── site/
 │   │   │   ├── index.js    # Site command router
 │   │   │   ├── create.js   # Create site
-│   │   │   ├── run.js      # Run dev/prod
+│   │   │   ├── run.js      # Deploy (and watch)
 │   │   │   └── import.js   # Import from git
 │   │   └── vt/
 │   │       ├── index.js    # VT command router
@@ -666,10 +661,10 @@ By default, scripts use `index.js` as the main entry point. You can specify an a
 
 ```bash
 # Default: uses index.js
-./prolibu script dev --domain dev10.prolibu.com --prefix my-script --watch
+./prolibu script deploy --domain dev10.prolibu.com --prefix my-script --watch
 
 # Custom: uses custom-entry.js
-./prolibu script dev --domain dev10.prolibu.com --prefix my-script --file custom-entry --watch
+./prolibu script deploy --domain dev10.prolibu.com --prefix my-script --file custom-entry --watch
 ```
 
 **Watch Mode**
@@ -717,7 +712,7 @@ This file contains local build configuration that affects how your code is bundl
 
 ```json
 {
-  "minifyProductionCode": false, // Minify code in production mode
+  "minify": false, // Minify the bundle on every deploy
   "removeComments": true // Strip comments from bundle
 }
 ```
@@ -772,7 +767,7 @@ New sites come with a pre-configured authentication system:
 
 **API Configuration**
 
-In development mode, `_prolibu_config.js` is automatically created with:
+When the local server runs, `_prolibu_config.js` is automatically created with:
 
 ```javascript
 window.__PROLIBU_CONFIG__ = {
@@ -784,12 +779,12 @@ window.__PROLIBU_CONFIG__ = {
 
 Your `script.js` uses this to make API calls to the correct domain:
 
-- Dev mode (localhost:3000) → API calls go to `dev10.prolibu.com`
-- Production mode → API calls go to current domain
+- Local server (localhost:3000) → API calls go to `dev10.prolibu.com`
+- Published site → API calls go to the current domain
 
-**Development Workflow**
+**Workflow**
 
-1. Run `./prolibu site dev --watch`
+1. Run `./prolibu site deploy --watch`
 2. Local server starts with QR code for mobile testing
 3. Edit files in `public/`
 4. Browser auto-reloads on file changes
@@ -851,9 +846,9 @@ New sites come with:
 
 ## QR Code Features
 
-### Development Mode
+### Local server
 
-When you run `./prolibu site dev --watch`, you'll see:
+When you run `./prolibu site deploy --watch`, you'll see:
 
 ```
 ◯ || ▶ Prolibu CLI v2.0
@@ -874,16 +869,16 @@ Available on:
 
 The QR code points to your local IP address for easy mobile testing.
 
-### Production Mode
+### After publishing
 
 When you publish with `p`, you'll see:
 
 ```
-✓ Site 'my-site-dev' published successfully
+✓ Site 'my-site' published successfully
 
 🌐 Site URLs:
-  https://dev10.prolibu.com/site/my-site-dev/
-  https://dev10.prolibu.com/sites/.../public/my-site-dev/ (canonical)
+  https://dev10.prolibu.com/site/my-site/
+  https://dev10.prolibu.com/sites/.../public/my-site/ (canonical)
 
 📱 Scan QR code for mobile access:
 █████████████████████████████
@@ -1106,11 +1101,11 @@ If you're upgrading from the old Script Builder CLI:
    chmod +x prolibu script site
    ```
 
-2. **Commands still work:**
+2. **The verb changed:**
 
    - Old: `./script dev --domain ... --scriptPrefix ...`
-   - New: `./prolibu script dev --domain ... --prefix ...`
-   - Both work! `./script` redirects to `./prolibu script`
+   - New: `./prolibu script deploy --domain ... --prefix ...`
+   - `./script` still redirects to `./prolibu script`, but `dev` and `prod` are now `deploy`
 
 3. **Use the new `--prefix` flag:**
 

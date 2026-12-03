@@ -66,27 +66,15 @@ module.exports = async function syncSites(flags) {
     selected = chosen;
   }
 
-  // Ask environment
-  const { env } = await inquirer.default.prompt({
-    type: 'list',
-    name: 'env',
-    message: 'Deploy to which environment?',
-    choices: [
-      { name: 'Production', value: 'prod' },
-      { name: 'Development', value: 'dev' },
-    ],
-  });
-
-  console.log(chalk.cyan(`\n🔄 Syncing ${selected.length} site(s) to ${domain} [${env}]...\n`));
+  console.log(chalk.cyan(`\n🔄 Syncing ${selected.length} site(s) to ${domain}...\n`));
 
   let success = 0;
   let errors = 0;
 
   for (let i = 0; i < selected.length; i++) {
     const sitePrefix = selected[i];
-    const siteCode = env === 'prod' ? sitePrefix : `${sitePrefix}-${env}`;
-    const envLabel = env === 'dev' ? 'Dev' : 'Prod';
-    const siteNameLabel = `${sitePrefix} - ${envLabel}`;
+    const siteCode = sitePrefix;
+    const siteNameLabel = sitePrefix;
     const siteFolder = path.join(sitesDir, sitePrefix);
     const publicFolder = path.join(siteFolder, 'public');
     const distZip = path.join(siteFolder, 'dist.zip');
@@ -139,7 +127,7 @@ module.exports = async function syncSites(flags) {
 
   console.log('');
   console.log(chalk.cyan('─'.repeat(45)));
-  console.log(chalk.cyan(`📊 Site sync summary for ${domain} [${env}]:`));
+  console.log(chalk.cyan(`📊 Site sync summary for ${domain}:`));
   if (success) console.log(chalk.green(`   Synced: ${success}`));
   if (errors) console.log(chalk.red(`   Errors: ${errors}`));
   console.log(chalk.cyan('─'.repeat(45)));

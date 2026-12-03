@@ -1,5 +1,5 @@
-// Shared pieces of the sync modules: API calls that throw a readable Error (never the key),
-// code/prefix mapping (prefix = prod copy, prefix-dev = dev copy) and small file helpers.
+// Shared pieces of the sync modules: API calls that throw a readable Error (never the key) and
+// small file helpers. A folder's name is the remote code, verbatim: there are no paired copies.
 const fs = require('fs');
 const path = require('path');
 const axios = require('axios');
@@ -42,6 +42,7 @@ async function request(ctx, method, reqPath, { data, headers, responseType, time
 const get = (ctx, p, o) => request(ctx, 'get', p, o);
 const post = (ctx, p, data) => request(ctx, 'post', p, { data, headers: { 'Content-Type': 'application/json' } });
 const patch = (ctx, p, data) => request(ctx, 'patch', p, { data, headers: { 'Content-Type': 'application/json' } });
+const del = (ctx, p) => request(ctx, 'delete', p);
 
 async function getOrNull(ctx, p) {
   try {
@@ -56,16 +57,6 @@ function isRestartError(err) {
   const text = `${err.message || ''} ${err.cause && err.cause.message ? err.cause.message : ''}`;
   return /socket hang up|ECONNRESET|ECONNREFUSED|ECONNABORTED|ETIMEDOUT/.test(text);
 }
-
-function codeFor(prefix, env) {
-  return env === 'dev' ? `${prefix}-dev` : prefix;
-}
-
-function splitCode(code) {
-  return code.endsWith('-dev') ? { prefix: code.slice(0, -4), env: 'dev' } : { prefix: code, env: 'prod' };
-}
-
-const envLabel = (env) => (env === 'dev' ? 'development' : 'production');
 
 function readJson(file, fallback = null) {
   try {
@@ -113,5 +104,5 @@ async function runEach(names, log, fn, verb) {
 }
 
 module.exports = {
-  baseUrl, request, get, post, patch, getOrNull, isRestartError, codeFor, splitCode, envLabel, readJson, writeJson, subDirs, idOf, byName, sleep, runEach,
+  baseUrl, request, get, post, patch, del, getOrNull, isRestartError, readJson, writeJson, subDirs, idOf, byName, sleep, runEach,
 };

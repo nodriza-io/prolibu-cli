@@ -158,11 +158,11 @@ async function runScript(domain, apiKey, scriptId) {
 }
 
 /**
- * Runs the script in the specified environment and watches for changes
+ * Deploys the script and watches for changes
  */
-async function runDevScript(scriptPrefix, env, domain, watch = false, fileName = 'index') {
+async function runDevScript(scriptPrefix, domain, watch = false, fileName = 'index') {
   const { listenScriptLog } = require('../cli/socketLog');
-  const scriptCode = env === 'prod' ? scriptPrefix : `${scriptPrefix}-${env}`;
+  const scriptCode = scriptPrefix;
   const apiKey = config.get('apiKey', domain);
 
   const scriptData = await ensureScriptExists(domain, apiKey, scriptCode);
@@ -202,7 +202,7 @@ async function runDevScript(scriptPrefix, env, domain, watch = false, fileName =
   // Ensure settings.json exists with default values (build settings)
   if (!fs.existsSync(settingsPath)) {
     const defaultSettings = {
-      minifyProductionCode: false,
+      minify: false,
       removeComments: true
     };
     fs.writeFileSync(settingsPath, JSON.stringify(defaultSettings, null, 2));
@@ -225,11 +225,11 @@ async function runDevScript(scriptPrefix, env, domain, watch = false, fileName =
   }
 
   // Read settings.json for build configuration
-  let minifyProductionCode = false;
+  let minify = false;
   let removeComments = false;
   try {
     const settingsData = JSON.parse(fs.readFileSync(settingsPath, 'utf8'));
-    minifyProductionCode = !!settingsData.minifyProductionCode;
+    minify = !!settingsData.minify;
     removeComments = !!settingsData.removeComments;
   } catch (e) {
     console.error(`[ERROR] Failed to parse settings.json: ${e.message}`);
@@ -263,11 +263,11 @@ async function runDevScript(scriptPrefix, env, domain, watch = false, fileName =
 
   // Initial bundle and PATCH for code.js
   fs.mkdirSync(path.dirname(distPath), { recursive: true });
-  const shouldMinify = env === 'prod' && minifyProductionCode;
+  const shouldMinify = minify;
   const bundledCode = await processBundledCode(codePath, distPath, shouldMinify, removeComments);
 
   if (shouldMinify) {
-    console.log(`[MINIFY] Production build: minifyProductionCode enabled in config.json, script was minified.`);
+    console.log(`[MINIFY] minify enabled in settings.json, script was minified.`);
   }
 
   // Upload all config fields (variables, lifecycleHooks, readme, git)
@@ -290,7 +290,7 @@ async function runDevScript(scriptPrefix, env, domain, watch = false, fileName =
   if (watch) {
     // Connect to socket.io and listen for script logs
     await new Promise((resolve) => {
-      listenScriptLog(domain, scriptPrefix, env, apiKey, () => {
+      listenScriptLog(domain, scriptPrefix, apiKey, () => {
         runScript(domain, apiKey, scriptId).then(resolve);
       });
     });
@@ -325,7 +325,7 @@ async function runDevScript(scriptPrefix, env, domain, watch = false, fileName =
       process.stdout.write('\x1Bc');
       console.log(`[WATCH] ${event} detected in ${filePath}. Bundling and uploading...`);
       try {
-        const shouldMinify = env === 'prod' && minifyProductionCode;
+        const shouldMinify = minify;
         const bundledCode = await processBundledCode(codePath, distPath, shouldMinify, removeComments);
         await patchScript(domain, apiKey, scriptCode, bundledCode, 'code');
 
@@ -398,15 +398,14 @@ async function runDevScript(scriptPrefix, env, domain, watch = false, fileName =
 }
 
 /**
- * Creates a script for the specified environment
+ * Creates a script on the platform
  */
-async function createScript(scriptPrefix, env, domain, gitRepo, fileName = 'index') {
-  const scriptCode = env === 'prod' ? scriptPrefix : `${scriptPrefix}-${env}`;
+async function createScript(scriptPrefix, domain, gitRepo, fileName = 'index') {
+  const scriptCode = scriptPrefix;
   const apiKey = config.get('apiKey', domain);
   config.ensureScriptCode(domain, scriptPrefix, fileName);
   const code = config.readScriptCode(domain, scriptPrefix, fileName);
-  const envLabel = env === 'dev' ? 'Dev' : 'Prod';
-  const scriptNameLabel = `${scriptPrefix} - ${envLabel}`;
+  const scriptNameLabel = scriptPrefix;
 
   const extra = {};
   if (gitRepo) {

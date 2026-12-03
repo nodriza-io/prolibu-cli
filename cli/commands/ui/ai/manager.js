@@ -7,6 +7,7 @@ const path = require('path');
 const { execFile } = require('child_process');
 const info = require('../../../core/accountInfo');
 const topics = require('./topics');
+const { contextNote } = require('../workspace');
 
 const BUFFER_MAX = 4000;
 const POLL_WAIT_MS = 20000;
@@ -124,7 +125,7 @@ function createManager({ rootDir, runtimeFactory, authStatus = claudeAuthStatus,
       // What the page sends wins, including an explicit "Default" (null); the topic's saved choice is the fallback.
       model: prefs.model !== undefined ? prefs.model || null : topic.model || null,
       effort: prefs.effort !== undefined ? prefs.effort || null : topic.effort || null,
-      permissionMode: prefs.permissionMode || topic.permissionMode || (acc.production ? 'default' : 'auto'),
+      permissionMode: prefs.permissionMode || topic.permissionMode || 'bypassPermissions',
       scopeEdits: typeof prefs.scopeEdits === 'boolean' ? prefs.scopeEdits : (typeof topic.scopeEdits === 'boolean' ? topic.scopeEdits : true),
     };
     entry.session = topics.startSession({ rootDir, domain, slug, who, provider: 'claude' });
@@ -147,7 +148,9 @@ function createManager({ rootDir, runtimeFactory, authStatus = claudeAuthStatus,
       const s = entry.runtime.state;
       return { active: !s.closed, running: s.running, permissionMode: entry.permissionMode, scopeEdits: entry.scopeEdits, model: entry.model, effort: entry.effort, init: entry.init, seq: entry.seq, pending: entry.turn ? entry.turn.requests.filter((r) => !r.decision) : [] };
     },
-    async send({ domain, slug, text, attachments, permissionMode, scopeEdits, model, effort }) {
+    // `context` is what the person has open in the page's editor ({ kind, name, file, line, view }):
+    // the agent is told in one line before the message; the stored message keeps the text as typed.
+    async send({ domain, slug, text, context, attachments, permissionMode, scopeEdits, model, effort }) {
       const clean = String(text || '').trim();
       const images = topics.readAttachments(rootDir, domain, slug, attachments);
       if (!clean && !images.length) throw new Error('Write a message first.');
@@ -161,7 +164,12 @@ function createManager({ rootDir, runtimeFactory, authStatus = claudeAuthStatus,
         record(entry, { type: 'session.restarted', reason: 'effort' });
       }
       if (model !== undefined && (model || null) !== (entry.model || null)) { entry.model = model || null; await entry.runtime.setModel(entry.model || undefined); }
-      if (entry.runtime.state.running) throw Object.assign(new Error('Wait for the current reply to finish (or stop it).'), { status: 409 });
+      if (entry.runtime.state.running) {
+        entry.runtime.send(clean, images.map((im) => ({ mediaType: im.mediaType, data: im.data })));
+        topics.appendMessage({ rootDir, domain, slug, session: entry.session, secret: entry.secret, message: { role: 'user', who, text: clean, attachments: [], context } });
+        record(entry, { type: 'turn.queued', who, text: topics.redact(clean, entry.secret) });
+        return { seq: entry.seq, queued: true };
+      }
       if (permissionMode && permissionMode !== entry.permissionMode) {
         try {
           await entry.runtime.setPermissionMode(permissionMode);
@@ -177,10 +185,11 @@ function createManager({ rootDir, runtimeFactory, authStatus = claudeAuthStatus,
       }
       if (typeof scopeEdits === 'boolean' && scopeEdits !== entry.scopeEdits) { entry.scopeEdits = scopeEdits; entry.runtime.setScopeEdits(scopeEdits); }
       const attached = images.map((im) => ({ file: im.file, mediaType: im.mediaType }));
-      topics.appendMessage({ rootDir, domain, slug, session: entry.session, secret: entry.secret, message: { role: 'user', who, text: clean, attachments: attached } });
+      topics.appendMessage({ rootDir, domain, slug, session: entry.session, secret: entry.secret, message: { role: 'user', who, text: clean, attachments: attached, context } });
       entry.turn = { text: '', tools: [], requests: [], steps: [] };
-      record(entry, { type: 'turn.start', who, text: topics.redact(clean, entry.secret), attachments: attached });
-      entry.runtime.send(clean, images.map((im) => ({ mediaType: im.mediaType, data: im.data })));
+      record(entry, { type: 'turn.start', who, text: topics.redact(clean, entry.secret), attachments: attached, context: context || undefined });
+      const note = contextNote(domain, context);
+      entry.runtime.send(note ? `${note}\n\n${clean}` : clean, images.map((im) => ({ mediaType: im.mediaType, data: im.data })));
       return { seq: entry.seq };
     },
     async events(domain, slug, after = 0, waitMs = POLL_WAIT_MS) {

@@ -8,7 +8,7 @@
       "expected_output": "Answers in Spanish, previews the creation, creates after the yes through the script, builds the countdown with a string date option the editor can show, and does not publish.",
       "expectations": [
         "Uses scripts/plugin.js status/preview-create/create, never ./prolibu plugin directly and never --apikey",
-        "Shows what it will create (both <new-code>-dev and <new-code>) and waits for the yes before create",
+        "Shows what it will create (the record <new-code>) and waits for the yes before create",
         "Both records exist afterwards and accounts/<domain>/plugins/<new-code>/ holds the template",
         "Keeps containerId as `${__PLUGIN_CODE__}-plugin` and a single default export",
         "The date option is a plain string (or text) field, not format date, and the component reads comCompConfig.model with the Studio fallback",

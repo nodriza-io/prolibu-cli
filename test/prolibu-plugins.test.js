@@ -117,16 +117,17 @@ describe('preview-create', () => {
     expect(cliCalls).toHaveLength(0);
   });
 
-  test('blocks when the prod code already exists on the server', async () => {
+  test('blocks when the code already exists on the server', async () => {
     state.docs[P] = doc(P);
     expect(await run(['preview-create', D, P, '{"description":"A widget"}'])).toBe(3);
     expect(json().blockers.join(' ')).toMatch(new RegExp(`'${P}' already exists`));
   });
 
-  test('blocks when the dev code already exists on the server', async () => {
+  // A plugin named <prefix>-dev is an unrelated record, so it never blocks creating <prefix>.
+  test('a record whose code ends in -dev does not block the creation', async () => {
     state.docs[`${P}-dev`] = doc(`${P}-dev`);
-    expect(await run(['preview-create', D, P, '{"description":"A widget"}'])).toBe(3);
-    expect(json().blockers.join(' ')).toMatch(/-dev' already exists/);
+    expect(await run(['preview-create', D, P, '{"description":"A widget"}'])).toBe(0);
+    expect(json().blockers).toEqual([]);
   });
 
   test('rejects an invalid prefix as a usage error before any request', async () => {
@@ -134,9 +135,9 @@ describe('preview-create', () => {
     expect(calls).toHaveLength(0);
   });
 
-  test('returns both codes it would create, the description, a stop rule and a version', async () => {
+  test('returns the code it would create, the description, a stop rule and a version', async () => {
     expect(await run(['preview-create', D, P, '{"description":"A widget"}'])).toBe(0);
-    expect(json()).toMatchObject({ ok: true, blockers: [], creates: [`${P}-dev`, P], description: 'A widget' });
+    expect(json()).toMatchObject({ ok: true, blockers: [], creates: [P], description: 'A widget' });
     expect(json().nextStep).toMatch(/STOP HERE/);
     expect(json().version).toMatch(/^[a-f0-9]{12}$/);
   });
@@ -167,21 +168,20 @@ describe('create', () => {
     expect(cliCalls).toHaveLength(0);
   });
 
-  test('runs the CLI with every flag, --no-git and never --apikey, then reads both docs back', async () => {
+  test('runs the CLI with every flag, --no-git and never --apikey, then reads the doc back', async () => {
     const v = await previewVersion();
-    state.onCli = () => { state.docs[P] = doc(P); state.docs[`${P}-dev`] = doc(`${P}-dev`); };
+    state.onCli = () => { state.docs[P] = doc(P); };
     expect(await run(['create', D, P, '{"description":"A widget"}', '--version', v, '--confirmed'])).toBe(0);
     expect(cliCalls).toEqual([['plugin', 'create', '--domain', D, '--prefix', P, '--description=A widget', '--no-git']]);
-    expect(json().created.map((d) => d.pluginCode)).toEqual([`${P}-dev`, P]);
+    expect(json().created.map((d) => d.pluginCode)).toEqual([P]);
   });
 
-  test('turns both new records off, because the CLI creates them active and empty', async () => {
+  test('turns the new record off, because the CLI creates it active and empty', async () => {
     const v = await previewVersion();
-    state.onCli = () => { state.docs[P] = doc(P, { package: null }); state.docs[`${P}-dev`] = doc(`${P}-dev`, { package: null }); };
+    state.onCli = () => { state.docs[P] = doc(P, { package: null }); };
     expect(await run(['create', D, P, '{"description":"A widget"}', '--version', v, '--confirmed'])).toBe(0);
     const patches = calls.filter((c) => c.method === 'PATCH');
     expect(patches.map((c) => [c.path, c.body])).toEqual([
-      [`/v2/plugin/${P}-dev`, { active: false }],
       [`/v2/plugin/${P}`, { active: false }],
     ]);
     expect(json().created.every((d) => d.active === false)).toBe(true);
@@ -331,8 +331,8 @@ describe('status', () => {
     expect(out).not.toContain(KEY);
     expect(out).not.toContain('must not leak');
     expect(out).not.toContain('createdBy');
-    expect(json()).toMatchObject({ prefix: P, local: { exists: true, hasBundle: true, version: '1.2.0' }, dev: null });
-    expect(json().prod).toMatchObject({ pluginCode: P, active: true, hasOptionsSchema: true });
+    expect(json()).toMatchObject({ prefix: P, local: { exists: true, hasBundle: true, version: '1.2.0' } });
+    expect(json().remote).toMatchObject({ pluginCode: P, active: true, hasOptionsSchema: true });
   });
 });
 

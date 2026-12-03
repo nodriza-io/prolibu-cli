@@ -203,16 +203,13 @@ module.exports = async function createScript(flags) {
     console.log(`[INFO] lifecycleHooks merged into config.json: ${JSON.stringify(mergedHooks)}`);
   }
 
-  // Create dev and prod scripts
-  await apiClient.createScript(scriptPrefix, 'dev', domain, repo, 'index');
-  await apiClient.createScript(scriptPrefix, 'prod', domain, repo, 'index');
+  await apiClient.createScript(scriptPrefix, domain, repo, 'index');
 
   const chalk = (await import('chalk')).default;
-  // The production copy's code is the bare prefix (see sync.js), not `<prefix>-prod`.
-  console.log(`Scripts '${scriptPrefix}-dev' (development) and '${scriptPrefix}' (production) created for domain '${domain}'.`);
+  console.log(`Script '${scriptPrefix}' created for domain '${domain}'.`);
   console.log('\nNext steps:');
-  console.log(`To start development, run:\n  ${chalk.green(`./prolibu script dev --domain ${domain} --prefix ${scriptPrefix} --watch`)}`);
-  console.log(`To start production, run:\n  ${chalk.green(`./prolibu script prod --domain ${domain} --prefix ${scriptPrefix} --watch`)}`);
+  console.log(`To deploy and watch, run:\n  ${chalk.green(`./prolibu script deploy --domain ${domain} --prefix ${scriptPrefix} --watch`)}`);
+  console.log(`For a copy to test against, clone the folder under another name (for example ${scriptPrefix}-dev) and deploy that.`);
 
   // Ensure git repository for domain (domainPath already defined above)
   const { ensureDomainGit } = require('../../core/gitUtil');

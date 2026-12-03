@@ -81,7 +81,7 @@ describe('Prolibu CLI - Scripts', () => {
   describe('Dev Command', () => {
     it('should execute dev command "no --watch" without errors', () => {
       let devError = null;
-      const cmd = `./script dev \
+      const cmd = `./script deploy \
         --domain ${config.domain} \
         --prefix ${scriptCode}`;
         
@@ -98,7 +98,7 @@ describe('Prolibu CLI - Scripts', () => {
       const apiKey = config.apiKey;
       const domain = config.domain;
       const scriptName = scriptCode;
-      const scriptCodeRemote = `${scriptName}-dev`;
+      const scriptCodeRemote = scriptName;
       const baseUrl = `https://${domain}/v2/script/${scriptCodeRemote}`;
       const headers = { Authorization: `Bearer ${apiKey}` };
 
@@ -145,7 +145,7 @@ describe('Prolibu CLI - Scripts', () => {
       const apiKey = config.apiKey;
       const domain = config.domain;
       const scriptName = scriptCode;
-      const scriptCodeRemote = `${scriptName}-dev`;
+      const scriptCodeRemote = scriptName;
       const baseUrl = `https://${domain}/v2/script/run`;
       const headers = { Authorization: `Bearer ${apiKey}` };
       const params = { scriptId: scriptCodeRemote, test: 123 };
@@ -171,7 +171,7 @@ describe('Prolibu CLI - Scripts', () => {
       expect(fs.readFileSync(path.join(scriptFolder, 'index.js'), 'utf8')).toBe(newCode);
 
       let devError = null;
-      const cmd = `./script dev --domain ${config.domain} --prefix ${scriptCode}`;
+      const cmd = `./script deploy --domain ${config.domain} --prefix ${scriptCode}`;
       try {
         execSync(cmd, { stdio: 'inherit' });
       } catch (e) {
@@ -185,7 +185,7 @@ describe('Prolibu CLI - Scripts', () => {
       const apiKey = config.apiKey;
       const domain = config.domain;
       const scriptName = scriptCode;
-      const scriptCodeRemote = `${scriptName}-dev`;
+      const scriptCodeRemote = scriptName;
       const baseUrl = `https://${domain}/v2/script/${scriptCodeRemote}`;
       const headers = { Authorization: `Bearer ${apiKey}` };
 
@@ -209,7 +209,7 @@ describe('Prolibu CLI - Scripts', () => {
   describe('Prod Command', () => {
     it('should execute prod command "no --watch" without errors', () => {
       let prodError = null;
-      const cmd = `./script prod \
+      const cmd = `./script deploy \
         --domain ${config.domain} \
         --prefix ${scriptCode}`;
         
@@ -226,7 +226,7 @@ describe('Prolibu CLI - Scripts', () => {
       const apiKey = config.apiKey;
       const domain = config.domain;
       const scriptName = scriptCode;
-      const scriptCodeRemote = `${scriptName}-prod`;
+      const scriptCodeRemote = scriptName;
       const baseUrl = `https://${domain}/v2/script/${scriptCodeRemote}`;
       const headers = { Authorization: `Bearer ${apiKey}` };
 
@@ -254,7 +254,7 @@ describe('Prolibu CLI - Scripts', () => {
       expect(configData).toHaveProperty('git');
       
       // Should NOT have build settings (moved to settings.json)
-      expect(configData).not.toHaveProperty('minifyProductionCode');
+      expect(configData).not.toHaveProperty('minify');
       expect(configData).not.toHaveProperty('removeComments');
       expect(configData).not.toHaveProperty('port');
       
@@ -273,7 +273,7 @@ describe('Prolibu CLI - Scripts', () => {
       const settingsData = JSON.parse(fs.readFileSync(settingsPath, 'utf8'));
       
       // Verify build settings exist
-      expect(settingsData).toHaveProperty('minifyProductionCode');
+      expect(settingsData).toHaveProperty('minify');
       expect(settingsData).toHaveProperty('removeComments');
       
       // Should NOT have model data
@@ -349,13 +349,13 @@ describe('Prolibu CLI - Scripts', () => {
       fs.writeFileSync(configPath, JSON.stringify(configData, null, 2));
       
       // Run dev to upload
-      const cmd = `./script dev --domain ${config.domain} --prefix ${scriptCode}`;
+      const cmd = `./script deploy --domain ${config.domain} --prefix ${scriptCode}`;
       execSync(cmd, { stdio: 'inherit' });
       
       // Verify all fields were uploaded
       const apiKey = config.apiKey;
       const domain = config.domain;
-      const scriptCodeRemote = `${scriptCode}-dev`;
+      const scriptCodeRemote = scriptCode;
       const baseUrl = `https://${domain}/v2/script/${scriptCodeRemote}`;
       const headers = { Authorization: `Bearer ${apiKey}` };
 
@@ -403,7 +403,7 @@ describe('Prolibu CLI - Scripts', () => {
       expect(configData).toHaveProperty('git');
       
       // Should NOT have build settings (those are in settings.json)
-      expect(configData).not.toHaveProperty('minifyProductionCode');
+      expect(configData).not.toHaveProperty('minify');
       expect(configData).not.toHaveProperty('removeComments');
       
       // Should have merged lifecycleHooks (template + --lifecycleHooks flag)
@@ -524,7 +524,7 @@ describe('Prolibu CLI - Sites', () => {
   describe('Dev Command', () => {
     it('should execute dev command "no --watch" without errors', () => {
       let devError = null;
-      const cmd = `./site dev \
+      const cmd = `./site deploy \
         --domain ${config.domain} \
         --prefix ${siteCode}`;
         
@@ -549,7 +549,7 @@ describe('Prolibu CLI - Sites', () => {
       const axios = require('axios');
       const apiKey = config.apiKey;
       const domain = config.domain;
-      const siteCodeRemote = `${siteCode}-dev`;
+      const siteCodeRemote = siteCode;
       const baseUrl = `https://${domain}/v2/site/${siteCodeRemote}`;
       const headers = { Authorization: `Bearer ${apiKey}` };
 

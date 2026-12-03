@@ -16,7 +16,7 @@ model code and on a test account (promoting objects into the same account under 
   "selection": {"items": [], "kinds": [], "dependencies": true},
   "objects": [
     {"kind": "endpoint", "key": "orders", "name": "Orders",
-     "data": {"routeName": "orders", "script": {"$ref": {"model": "Script", "key": "scriptCode", "value": "orders-dev", "at": "script"}}},
+     "data": {"routeName": "orders", "script": {"$ref": {"model": "Script", "key": "scriptCode", "value": "orders", "at": "script"}}},
      "setByHand": [], "warnings": [], "unresolved": []}
   ],
   "hash": "<hash of objects>"
@@ -76,8 +76,7 @@ off; turning it on is a separate step. An endpoint-only script keeps the source'
 
 **endpoint.** Key `routeName` (unique in the account); `endpointCode` is random and dropped.
 The script reference resolves to the target script (or the one created in the same apply).
-`authentication.enabled: false` is flagged as public. On a production target, a script key
-ending in `-dev` is flagged.
+`authentication.enabled: false` is flagged as public.
 
 **form.** Key `formCode`; the server accepts a code on create. `endings` and `metaMapping` are
 deprecated and dropped; `type: "meta"` forms are refused (they belong to an ad hub). The merged

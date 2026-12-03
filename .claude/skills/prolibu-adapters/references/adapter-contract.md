@@ -8,7 +8,7 @@ It is the contract the repo's adapters share in practice (`lib/vendors/prolibu/P
 ## Where it runs
 
 An adapter is a class in `lib/vendors/<vendor>/<Name>Api.js`. It is not used by the CLI itself:
-Prolibu scripts `require` it, `./prolibu script dev|prod` bundles it with esbuild into the
+Prolibu scripts `require` it, `./prolibu script deploy` bundles it with esbuild into the
 script (format `cjs`, platform `node`), and the platform runs that bundle in a sandbox. So the
 adapter must work with only what the sandbox gives (details in
 `../../prolibu-scripts/references/runtime.md`):
@@ -61,7 +61,7 @@ operators people will try: `$exists`, `$ne`, `$gt`, `$gte`, `$lt`, `$lte`, `$in`
 - **OAuth2 client credentials:** fetch a token, cache it with
   `setVariable('<vendor>-token-<env>', JSON.stringify(token))`, reuse it while it has more than
   5 minutes left, and on a 401 fetch a new one and retry once. The cache key is per script
-  record, so the dev and production copies never share it.
+  record, so a clone kept for testing never shares it.
 - **Read the cache defensively.** A value that is missing, empty or not JSON is "no token". An
   adapter that runs `JSON.parse` on whatever it finds breaks every later run after one failed
   authentication that left `''` behind; `check` reproduces this (`cacheAfterFailure`).

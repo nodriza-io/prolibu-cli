@@ -4,6 +4,9 @@
 // Safety: the server only answers requests whose Host is this computer, and every /api call
 // must carry the random token printed in the page URL (so another site open in the browser
 // cannot call it). No response ever contains an API key.
+//
+// A site or a design draft shown inside the page comes from /preview/<key>/… (workspace.js):
+// that key opens one folder and is not the page token, so previewed code cannot call /api.
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
@@ -16,12 +19,16 @@ const accountApi = require('../../../api/accountClient');
 const jobs = require('./jobs');
 const topics = require('./ai/topics');
 const { createManager } = require('./ai/manager');
+const workspace = require('./workspace');
 
 const PAGE = path.join(__dirname, 'web', 'index.html');
 const MAX_BODY = 64 * 1024;
+// A saved file travels as JSON: room for 1 MB of text and its escapes.
+const FILE_BODY = 3 * 1024 * 1024;
 
-// Cobalt (Prolibu's design system), its tokens, the Phosphor icons and the Geist font are
-// served from node_modules so the page works without an account and without internet.
+// Cobalt (Prolibu's design system), its tokens, the Phosphor icons, the Geist font and the code
+// editor (Monaco) are served from node_modules so the page works without an account and
+// without internet.
 const NODE_MODULES = path.join(__dirname, '..', '..', '..', 'node_modules');
 const VENDOR = {
   cobalt: path.join(NODE_MODULES, '@prolibu-suite', 'cobalt-core', 'dist', 'cobalt'),
@@ -30,17 +37,19 @@ const VENDOR = {
   fonts: path.join(NODE_MODULES, 'geist', 'dist', 'fonts'),
   marked: path.join(NODE_MODULES, 'marked', 'lib'),
   dompurify: path.join(NODE_MODULES, 'dompurify', 'dist'),
+  monaco: path.join(NODE_MODULES, 'monaco-editor', 'min'),
 };
+// A site's page loads Cobalt from the account it is published on (/ui/static/cobalt/…). The
+// local preview answers those paths with the packages above.
+const PLATFORM_STATIC = [['/ui/static/cobalt/tokens/', 'tokens'], ['/ui/static/cobalt/cobalt/', 'cobalt']];
 const MIME = {
   '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml',
   '.json': 'application/json', '.map': 'application/json', '.woff2': 'font/woff2', '.woff': 'font/woff', '.ttf': 'font/ttf', '.png': 'image/png',
 };
 
-function serveVendor(res, pathname) {
-  const m = /^\/vendor\/([a-z]+)\/(.+)$/.exec(pathname);
-  if (!m || !VENDOR[m[1]]) return false;
-  const root = VENDOR[m[1]];
-  const rel = decodeURIComponent(m[2]);
+function serveFile(res, root, encoded, headers = {}) {
+  let rel;
+  try { rel = decodeURIComponent(encoded); } catch { return false; }
   if (rel.split('/').some((p) => p === '..' || p === '')) return false;
   const file = path.resolve(root, rel);
   if (!file.startsWith(root + path.sep)) return false;
@@ -52,9 +61,22 @@ function serveVendor(res, pathname) {
   }
   if (!stat.isFile()) return false;
   const type = MIME[path.extname(file).toLowerCase()] || 'application/octet-stream';
-  res.writeHead(200, { 'Content-Type': type, 'Content-Length': stat.size, 'Cache-Control': 'public, max-age=86400' });
+  res.writeHead(200, { 'Content-Type': type, 'Content-Length': stat.size, 'Cache-Control': 'public, max-age=86400', ...headers });
   fs.createReadStream(file).pipe(res);
   return true;
+}
+
+function serveVendor(res, pathname) {
+  const m = /^\/vendor\/([a-z]+)\/(.+)$/.exec(pathname);
+  if (!m || !VENDOR[m[1]]) return false;
+  return serveFile(res, VENDOR[m[1]], m[2]);
+}
+
+// Cobalt for a previewed site. The preview may run without an origin of its own (a sandboxed
+// iframe), and module scripts and fonts are only loaded across origins with this header.
+function servePlatformStatic(res, pathname) {
+  const hit = PLATFORM_STATIC.find(([prefix]) => pathname.startsWith(prefix));
+  return Boolean(hit) && serveFile(res, VENDOR[hit[1]], pathname.slice(hit[0].length), { 'Access-Control-Allow-Origin': '*' });
 }
 const DEFAULT_PORT = 4848;
 
@@ -68,13 +90,13 @@ function send(res, status, body) {
   res.end(text);
 }
 
-function readBody(req) {
+function readBody(req, max = MAX_BODY) {
   return new Promise((resolve, reject) => {
     let size = 0;
     const chunks = [];
     req.on('data', (chunk) => {
       size += chunk.length;
-      if (size > MAX_BODY) {
+      if (size > max) {
         reject(new actions.ActionError('Request too large.'));
         req.destroy();
         return;
@@ -119,6 +141,12 @@ function isLocalHost(host) {
   return /^(127\.0\.0\.1|localhost|\[::1\])(:\d+)?$/i.test(host || '');
 }
 
+// The page loads a site's preview from this second name for the same server, so the site runs
+// in an origin of its own: it cannot read what the page keeps, and nothing here takes a token.
+function isPreviewHost(host) {
+  return /^preview\.localhost(:\d+)?$/i.test(host || '');
+}
+
 function meta() {
   return {
     localTypes: info.LOCAL_RESOURCE_TYPES.map((t) => ({ key: t.key, label: t.label })),
@@ -128,9 +156,9 @@ function meta() {
 }
 
 const names = (v) => (Array.isArray(v) ? v.map(String).filter(Boolean) : []);
-const envOf = (v) => (v === 'dev' ? 'dev' : 'prod');
 
-function makeRoutes(rootDir, baseUrlFor, ai) {
+// Each route is [method, path, handler, options]. options.maxBody raises the body cap.
+function makeRoutes(rootDir, baseUrlFor, ai, previewSecret) {
   const account = (domain) => {
     if (!info.listAccountNames(rootDir).includes(domain)) {
       const err = new actions.ActionError(`No account '${domain}' under accounts/.`);
@@ -181,10 +209,10 @@ function makeRoutes(rootDir, baseUrlFor, ai) {
       if (!type) throw Object.assign(new actions.ActionError(`Unknown type '${m[2]}'.`), { status: 404 });
       if (!(m[3] === 'pull' ? type.canPull : type.canPush)) throw new actions.ActionError(`${type.label} cannot be ${m[3] === 'pull' ? 'pulled' : 'pushed'} from here.${type.hint ? ` ${type.hint}` : ''}`);
       const ctx = ctxFor(m[1], true);
-      const opts = { names: names(body.names), env: envOf(body.env), log: null };
+      const opts = { names: names(body.names), log: null };
       const verb = m[3];
       const what = opts.names.length ? `${opts.names.length} ${type.label.toLowerCase()}` : `all ${type.label.toLowerCase()}`;
-      const title = `${verb === 'pull' ? 'Pull' : 'Push'} ${what} ${verb === 'pull' ? 'from' : 'to'} ${acc.domain}${type.envs ? ` (${opts.env === 'dev' ? 'development' : 'production'})` : ''}`;
+      const title = `${verb === 'pull' ? 'Pull' : 'Push'} ${what} ${verb === 'pull' ? 'from' : 'to'} ${acc.domain}`;
       const job = jobs.start(title, (log) => sync[verb](m[2], ctx, { ...opts, log }));
       return [202, { job: jobs.view(job) }];
     }],
@@ -214,7 +242,7 @@ function makeRoutes(rootDir, baseUrlFor, ai) {
       account(m[1]);
       if (!info.isValidDomain(m[1])) throw new actions.ActionError('The folder name is not a domain: the agent needs a real account.');
       try {
-        return [202, await ai.send({ domain: m[1], slug: m[2], text: body.text, attachments: Array.isArray(body.attachments) ? body.attachments.map(String) : [], permissionMode: body.permissionMode, scopeEdits: typeof body.scopeEdits === 'boolean' ? body.scopeEdits : undefined, model: body.model === undefined ? undefined : (body.model || null), effort: body.effort === undefined ? undefined : (body.effort || null) })];
+        return [202, await ai.send({ domain: m[1], slug: m[2], text: body.text, context: workspace.describeContext(rootDir, m[1], body.context), attachments: Array.isArray(body.attachments) ? body.attachments.map(String) : [], permissionMode: body.permissionMode, scopeEdits: typeof body.scopeEdits === 'boolean' ? body.scopeEdits : undefined, model: body.model === undefined ? undefined : (body.model || null), effort: body.effort === undefined ? undefined : (body.effort || null) })];
       } catch (err) { throw Object.assign(new actions.ActionError(err.message), { status: err.status || 400 }); }
     }],
     ['GET', /^\/api\/accounts\/([^/]+)\/ai\/topics\/([a-z0-9-]+)\/events$/, async (m, body, url) => {
@@ -229,11 +257,42 @@ function makeRoutes(rootDir, baseUrlFor, ai) {
       try { return ai.answer(m[1], m[2], String(body.requestId), { behavior: body.behavior, answers: body.answers, message: body.message }); } catch (err) { throw new actions.ActionError(err.message); }
     }],
     ['POST', /^\/api\/accounts\/([^/]+)\/ai\/topics\/([a-z0-9-]+)\/stop$/, async (m) => { account(m[1]); return ai.stop(m[1], m[2]); }],
+    ['DELETE', /^\/api\/accounts\/([^/]+)\/ai\/topics\/([a-z0-9-]+)$/, async (m) => {
+      account(m[1]);
+      ai.close(m[1], m[2]);
+      try { return topics.deleteTopic(rootDir, m[1], m[2]); } catch (err) { throw new actions.ActionError(err.message); }
+    }],
     ['POST', /^\/api\/accounts\/([^/]+)\/ai\/topics\/([a-z0-9-]+)\/end$/, async (m) => { account(m[1]); return ai.close(m[1], m[2]); }],
     ['GET', /^\/api\/ai\/account$/, async () => ai.account()],
     ['GET', /^\/api\/ai\/limits$/, async () => ai.limits()],
     ['GET', /^\/api\/ai\/templates$/, async () => ({ templates: require('./ai/templates') })],
     ['GET', /^\/api\/accounts\/([^/]+)\/ai\/usage$/, async (m) => { account(m[1]); return topics.usage(rootDir, m[1]); }],
+    // ─── The page's editor: files of one script, site or design draft ───
+    ['GET', /^\/api\/accounts\/([^/]+)\/work\/design$/, async (m) => { account(m[1]); return { designs: workspace.listDesigns(rootDir, m[1]) }; }],
+    ['GET', /^\/api\/accounts\/([^/]+)\/work\/(scripts|sites)$/, async (m) => { account(m[1]); return { items: workspace.listItems(rootDir, m[1], m[2]) }; }],
+    ['POST', /^\/api\/accounts\/([^/]+)\/work\/design$/, async (m, body) => { account(m[1]); return [201, workspace.createDesign(rootDir, m[1], body)]; }],
+    ['POST', /^\/api\/accounts\/([^/]+)\/work\/design\/([^/]+)\/pages$/, async (m) => { account(m[1]); return [201, workspace.addPage(rootDir, m[1], m[2])]; }],
+    ['GET', /^\/api\/accounts\/([^/]+)\/work\/(scripts|sites|design)\/([^/]+)\/tree$/, async (m) => {
+      account(m[1]);
+      const out = { ...workspace.tree(rootDir, m[1], m[2], m[3]), preview: workspace.previewPath(previewSecret, rootDir, m[1], m[2], m[3]) };
+      if (m[2] === 'design') out.design = workspace.designMeta(workspace.itemDir(rootDir, m[1], m[2], m[3]), m[3]);
+      return out;
+    }],
+    ['GET', /^\/api\/accounts\/([^/]+)\/work\/(scripts|sites|design)\/([^/]+)\/file$/, async (m, body, url) => { account(m[1]); return workspace.readFile(rootDir, m[1], m[2], m[3], url.searchParams.get('path')); }],
+    ['POST', /^\/api\/accounts\/([^/]+)\/work\/(scripts|sites|design)\/([^/]+)\/file$/, async (m, body) => { account(m[1]); return workspace.writeFile(rootDir, m[1], m[2], m[3], body); }, { maxBody: FILE_BODY }],
+    ['DELETE', /^\/api\/accounts\/([^/]+)\/work\/(scripts|sites|design)\/([^/]+)$/, async (m, body, url) => {
+      const domain = m[1], kind = m[2], name = m[3];
+      account(domain);
+      workspace.deleteItem(rootDir, domain, kind, name);
+      if (url.searchParams.get('cloud') === 'true' && kind !== 'design') {
+        const apiKey = info.readApiKey(rootDir, domain);
+        if (!apiKey) throw new actions.ActionError('No API key for this account — cannot delete from the platform.');
+        const ctx = { rootDir, domain, apiKey };
+        const mod = kind === 'scripts' ? require('../../core/sync/scripts') : require('../../core/sync/sites');
+        await mod.deleteRemote(ctx, name);
+      }
+      return { ok: true };
+    }],
     ['GET', /^\/api\/jobs\/([0-9]+)$/, async (m) => {
       const job = jobs.get(m[1]);
       if (!job) throw Object.assign(new actions.ActionError('No such job.'), { status: 404 });
@@ -245,21 +304,31 @@ function makeRoutes(rootDir, baseUrlFor, ai) {
 function createServer({ rootDir, token, baseUrlFor, runtimeFactory, authStatus, usageProbe, usageMinMs }) {
   // A scripted runtime (the tests) gets no usage probe unless it brings one.
   const ai = createManager({ rootDir, runtimeFactory: runtimeFactory || require('./ai/claudeRuntime').createSession, authStatus, usageProbe: usageProbe || (runtimeFactory ? null : require('./ai/claudeRuntime').fetchUsage), usageMinMs });
-  const routes = makeRoutes(rootDir, baseUrlFor, ai);
+  // Derived from the page token, so a preview left open still loads after a restart.
+  const previewSecret = crypto.createHmac('sha256', token || crypto.randomBytes(16)).update('preview').digest();
+  const routes = makeRoutes(rootDir, baseUrlFor, ai, previewSecret);
   const server = http.createServer(async (req, res) => {
     try {
-      if (!isLocalHost(req.headers.host)) return send(res, 403, { error: 'Only reachable from this computer.' });
+      const previewHost = isPreviewHost(req.headers.host);
+      if (!previewHost && !isLocalHost(req.headers.host)) return send(res, 403, { error: 'Only reachable from this computer.' });
       const url = new URL(req.url, 'http://127.0.0.1');
+      if (previewHost && !/^\/(preview|vendor|ui\/static)\//.test(url.pathname)) return send(res, 404, { error: 'Only previews are served on this address.' });
       if (url.pathname === '/' || url.pathname === '/index.html') {
         if (req.method !== 'GET') return send(res, 405, { error: 'Method not allowed.' });
         const page = fs.readFileSync(PAGE);
-        res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Content-Length': page.length, 'Cache-Control': 'no-store' });
+        res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Content-Length': page.length, 'Cache-Control': 'no-store', 'X-Frame-Options': 'DENY', 'Content-Security-Policy': "frame-ancestors 'none'" });
         return res.end(page);
       }
       if (url.pathname.startsWith('/vendor/')) {
         if (req.method !== 'GET' && req.method !== 'HEAD') return send(res, 405, { error: 'Method not allowed.' });
         if (serveVendor(res, url.pathname)) return undefined;
         return send(res, 404, { error: 'Not found. Run npm install to get the design system packages.' });
+      }
+      if (url.pathname.startsWith('/preview/') || url.pathname.startsWith('/ui/static/')) {
+        if (req.method !== 'GET' && req.method !== 'HEAD') return send(res, 405, { error: 'Method not allowed.' });
+        if (url.pathname.startsWith('/preview/')) return workspace.servePreview(res, url.pathname, { rootDir, secret: previewSecret });
+        if (servePlatformStatic(res, url.pathname)) return undefined;
+        return send(res, 404, { error: 'Not found.' });
       }
       if (!url.pathname.startsWith('/api/')) return send(res, 404, { error: 'Not found.' });
       const att = ATTACH_PATH.exec(url.pathname);
@@ -283,12 +352,12 @@ function createServer({ rootDir, token, baseUrlFor, runtimeFactory, authStatus, 
         try { return send(res, 201, topics.saveAttachment(rootDir, domain, slug, buf)); } catch (err) { throw new actions.ActionError(err.message); }
       }
       let pathMatched = false;
-      for (const [method, re, handler] of routes) {
+      for (const [method, re, handler, options] of routes) {
         const m = re.exec(url.pathname);
         if (!m) continue;
         pathMatched = true;
         if (req.method !== method) continue;
-        const body = method === 'POST' ? await readBody(req) : {};
+        const body = method === 'POST' ? await readBody(req, options && options.maxBody) : {};
         const out = await handler(m, body, url);
         if (Array.isArray(out)) return send(res, out[0], out[1]);
         return send(res, 200, out);

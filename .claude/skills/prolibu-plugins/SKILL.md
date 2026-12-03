@@ -22,7 +22,7 @@ plugin shows and which options it takes, show the preview, and write only after 
 
 ```
 node .claude/skills/prolibu-plugins/scripts/plugin.js <command> <domain> <prefix> …
-  status          <domain> <prefix>                         local folder + both records
+  status          <domain> <prefix>                         local folder + the record
   preview-create  <domain> <prefix> '{"description": "..."}'  writes nothing; returns a version
   create          <domain> <prefix> '<json>' --version <v> --confirmed
   preview-publish <domain> <prefix>                         builds dist/ locally; returns a version
@@ -49,14 +49,13 @@ If `accounts/` has several domains, ask which one.
 
 ## Steps
 
-1. **Read.** `status <domain> <prefix>` — is there a local folder, a bundle, and records
-   `<prefix>` and `<prefix>-dev` on the server?
+1. **Read.** `status <domain> <prefix>` — is there a local folder, a bundle, and a record
+   `<prefix>` on the server?
 2. **Create (new plugins only).** `preview-create` with a one-line description; it blocks when
-   the folder is not empty, either code exists, or the account folder has no git repo (the CLI
+   the folder is not empty, the code exists, or the account folder has no git repo (the CLI
    would stop to ask for one). After a yes, `create … --version <v> --confirmed`. The CLI copies
-   the template, runs `npm install` and creates `<prefix>-dev` and `<prefix>`; the script then
-   turns both off, so nothing empty shows in the editor library. Only `<prefix>` ever gets a
-   bundle.
+   the template, runs `npm install` and creates the record `<prefix>`; the script then turns it
+   off, so nothing empty shows in the editor library.
 3. **Build the plugin** in `src/`: one component, the options form, styles and assets as in
    `references/plugin-model.md`, `references/form-schema.md` and
    `references/assets-and-styles.md`. Keep `containerId` as the template sets it
@@ -86,7 +85,7 @@ the steps.
   the first component, so a wrong id looks fine there and is blank in proposals.
 - **Options reach the plugin** as `payload.comCompConfig.model` in proposals and in the editor.
   `ctx.formSchemaModel.model` exists only in the local Studio.
-- **The editor's form is built from `optionsSchema`**, which `plugin prod` extracts from the
+- **The editor's form is built from `optionsSchema`**, which `plugin deploy` extracts from the
   first component's `formSchema`. It shows fewer field types than the Studio
   (`references/form-schema.md`).
 - **Publishing order.** The CLI patches description, name, version, `active: true`, the
@@ -109,7 +108,6 @@ the steps.
 | Plugin disappeared after a publish | Package without `<code>.js`; the server deleted the old bundle first | Fix the build so `dist/<code>.js` exists, then publish |
 | Options look different in the editor than in the Studio | The editor ignores `x-component`, dates, passwords, arrays | Use the field types in `references/form-schema.md` |
 | Images missing in the published proposal | `getAssetUrl` finds the base URL by script id, which the viewer does not set | See `references/assets-and-styles.md` |
-| `<prefix>-dev` shows in the library and does nothing | The CLI creates it active and never uploads a bundle to it | Ignore it, or deactivate it in the app |
 | 403 on create or publish | User is neither admin nor Developer, or cannot edit that record | Use an admin key or the creator's key |
 
 ## Verify
@@ -117,7 +115,7 @@ the steps.
 - `publish` reads the record back (the `package.json` version, active) and downloads the public
   bundle without a session to check it is the one just built. The server may keep the package's
   file id on a re-upload, so the id proves nothing.
-- `status` shows both records with only the safe fields.
+- `status` shows the record with only the safe fields.
 - The user opens a proposal preview with the plugin; the canvas alone proves nothing.
 
 ## Don't

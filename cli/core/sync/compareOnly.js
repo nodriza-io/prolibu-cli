@@ -8,15 +8,15 @@ function plugins() {
     async compare(ctx) {
       const dir = path.join(ctx.rootDir, 'accounts', ctx.domain, 'plugins');
       const rows = new Map();
-      for (const name of c.subDirs(dir)) rows.set(name, { name, local: { detail: 'folder' }, prod: null, dev: null });
+      for (const name of c.subDirs(dir)) rows.set(name, { name, local: { detail: 'folder' }, remote: null });
       const notes = [];
       if (ctx.apiKey) {
         const data = await c.get(ctx, `/v2/plugin?limit=500&select=${encodeURIComponent('pluginCode pluginName active updatedAt')}`);
         for (const p of Array.isArray(data.data) ? data.data : []) {
           if (!p.pluginCode) continue;
-          const { prefix, env } = c.splitCode(p.pluginCode);
-          if (!rows.has(prefix)) rows.set(prefix, { name: prefix, local: null, prod: null, dev: null });
-          rows.get(prefix)[env] = { code: p.pluginCode, name: p.pluginName || null, active: p.active !== false, updatedAt: p.updatedAt || null, detail: p.active === false ? 'inactive' : 'active' };
+          const name = p.pluginCode;
+          if (!rows.has(name)) rows.set(name, { name, local: null, remote: null });
+          rows.get(name).remote = { code: p.pluginCode, name: p.pluginName || null, active: p.active !== false, updatedAt: p.updatedAt || null, detail: p.active === false ? 'inactive' : 'active' };
         }
       } else {
         notes.push('No API key: only the local folder is shown.');

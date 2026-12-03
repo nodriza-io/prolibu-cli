@@ -10,7 +10,7 @@ the folder `public/plugins/<code>/` in the app's Files too.
 ## Icon
 
 `src/assets/icon.svg` (or `.png`, `.jpg`, `.jpeg`, `.gif`). The file must be named `icon.*`;
-`plugin prod` uploads it to the record's `icon`. It is also included in the zip when there are
+`plugin deploy` uploads it to the record's `icon`. It is also included in the zip when there are
 other assets.
 
 ## Other assets

@@ -86,15 +86,17 @@ Details and evidence are in `references/adapter-contract.md` and `references/out
   `process` fail at run time; `check` scans for them, following the adapter's own requires.
 - **Variables are the only memory.** `setVariable` saves at once (empty string allowed, `null`
   refused); the next run reads `variables`. Every deploy replaces them with `config.json`'s.
-- **`env` is `"dev"` for both CLI copies** (only codes ending in `-prod` get `"prod"`); the token
-  key `<vendor>-token-<env>` stays separate anyway because variables belong to each script.
+- **`env` follows the script's name** (only codes ending in `-prod` get `"prod"`, server-side);
+  the token key `<vendor>-token-<env>` stays separate anyway because variables belong to each
+  script record.
 - **OutboundIntegration** keeps only its known config keys, accepts five event names
   (`beforeCreate`, `beforeUpdate`, `afterCreate`, `afterUpdate`, `afterDelete`), and calls
   `handler(source, config, event)` with no record: read `eventData`.
 - **`before…` events save `doc` changes** with the record, so `refId`/`refUrl` set there need no
   second write. `after…` events do not save them.
 - **DataMapper swallows errors** in transforms and hooks (console only) and leaves the field out.
-- **Every active script that lists the object runs,** dev and prod copies included.
+- **Every active script that lists the object runs.** A folder cloned to test against keeps
+  the same `lifecycleHooks`, so its script fires too: keep the trigger on one of them.
 
 ## Symptoms
 

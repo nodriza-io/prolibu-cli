@@ -30,9 +30,9 @@ accounts/<domain>/
 Everything else on the record (`active`, `timeout`, `scheduledTask`, `runOnQuoteCalculate`,
 `scriptName`) is never sent by a deploy. Change it with the API helper; deploys keep it.
 
-`settings.json`: `minifyProductionCode` (minify, `prod` only) and `removeComments` (esbuild
-`minifySyntax` and no legal comments). Missing files are created with defaults on the first
-deploy: `{ "minifyProductionCode": false, "removeComments": true }`.
+`settings.json`: `minify` (esbuild `minify`, applied on every deploy) and `removeComments`
+(esbuild `minifySyntax` and no legal comments). Missing files are created with defaults on the
+first deploy: `{ "minify": false, "removeComments": true }`.
 
 ## Bundling
 
@@ -55,16 +55,15 @@ Every deploy runs esbuild on the entry: `bundle: true, platform: 'node', format:
 
 | Command | Does | Prompts | Use from an agent |
 | --- | --- | --- | --- |
-| `script dev --domain <d> --prefix <p> --no-git` | Creates `<p>-dev` (active) if missing, bundles, sends `config.json` fields and `code`, exits. Does not run the script. | Only for a missing API key, and for git without `--no-git` | Yes |
-| `script prod … --no-git` | Same for `<p>` (no suffix). Minifies if `minifyProductionCode`. | Same | Yes, after a production yes |
+| `script deploy --domain <d> --prefix <p> --no-git` | Creates the Script `<p>` (active) if missing, bundles, sends `config.json` fields and `code`, exits. Minifies if `minify`. Does not run the script. | Only for a missing API key, and for git without `--no-git` | Yes, after a yes on a production domain |
 | `… --file <name>` | Uses `<name>.js` as the entry. Same record. | | Yes |
 | `… --watch` | Also connects to the log socket and runs the script once. Then a change to the entry or `lib/` re-deploys the code and runs it; a change to `config.json` re-sends its fields and runs it; a change to `README.md` re-sends `readme`. Never exits. | `R` key reruns (TTY only) | Only in the background, killed after use |
-| `script create` | Copies `templates/script`, writes `profile.json`, creates **both** `<p>-dev` and `<p>` (active) with the unbundled template. | Repo URL (unless `--repo` or a git repo in `accounts/<d>/`), lifecycle hooks (unless a non-empty `--lifecycleHooks`), delete an existing folder, git init | No |
+| `script create` | Copies `templates/script`, writes `profile.json`, creates the Script `<p>` (active) with the unbundled template. | Repo URL (unless `--repo` or a git repo in `accounts/<d>/`), lifecycle hooks (unless a non-empty `--lifecycleHooks`), delete an existing folder, git init | No |
 | `script import --domain <d> --prefix <p> --repo <url>` | `git clone` into `scripts/<p>/`. Uploads nothing. | Only if the folder exists | Yes, for an existing repo |
-| `script sync` | Deploys several scripts. | Always (which scripts, which environment) | No |
+| `script sync` | Deploys several scripts. | Always (which scripts) | No |
 | `script test --domain <d> --prefix <p> [--file <name>]` | Runs jest on `scripts/<p>/test/<name>.test.js` with `DOMAIN` and `SCRIPT_PREFIX` set, then waits for keys. | Raw-mode keyboard: crashes without a TTY, hangs with one | No: run `DOMAIN=<d> SCRIPT_PREFIX=<p> npx jest accounts/<d>/scripts/<p>/test/<name>.test.js` |
 
-Exit codes of `script dev|prod`: a build error (for example "Could not resolve") exits 1. A
+Exit codes of `script deploy`: a build error (for example "Could not resolve") exits 1. A
 field the account rejects prints `Failed to PATCH <field> for <code>: {…}` and the command
 still exits 0 and uploads the rest. On a first deploy the record is created before bundling,
 so a build error leaves it with placeholder code.
@@ -77,11 +76,9 @@ so a build error leaves it with placeholder code.
 - `templates/test/index.test.js` has the same problem (`../../../../lib`, and `profile.json`
   two levels up); no command copies it.
 - The README's `require("lib/…")` examples do not resolve.
-- The production copy is named `<p>`, but the platform sets `env = "prod"` only for codes
-  ending in `-prod`, so `env` is `"dev"` in both copies.
-- `script create` prints "Scripts '<p>-dev' (development) and '<p>' (production) created".
-  Renaming the production copy to `<p>-prod` would need a migration: on an existing account
-  the next `script prod` would create a second active script and every hook would run twice.
+- The platform sets `env = "prod"` only for codes ending in `-prod`, so a Script named
+  anything else reads `env === "dev"` however it is used. Read `scriptCode`, or name the
+  folder `<p>-prod` if the script really needs `env === "prod"`.
 - `script create` rewrites `profile.json` with only `apiKey`.
 
 ## Local tests of a script

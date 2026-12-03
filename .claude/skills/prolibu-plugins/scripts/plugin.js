@@ -22,7 +22,7 @@ const { createClient, UsageError, DEFAULT_ROOT } = require('../../_shared/prolib
 
 const BLOCKED = 3;
 // Keeps the code usable as a JS global, a folder name and a URL segment, and leaves room for
-// the `-dev` and `-plugin` suffixes.
+// the `-plugin` suffix.
 const PREFIX_RE = /^[a-z0-9][a-z0-9-]{1,49}$/;
 const DOC_FIELDS = ['_id', 'pluginCode', 'pluginName', 'active', 'version', 'package', 'icon', 'updatedAt'];
 
@@ -116,23 +116,22 @@ function needWrite(flags) {
 
 async function previewCreate(client, ctx, prefix, input) {
   const local = readLocal(ctx.rootDir, client.domain, prefix);
-  const [dev, prod] = await Promise.all([getDoc(client, `${prefix}-dev`), getDoc(client, prefix)]);
+  const existing = await getDoc(client, prefix);
   const blockers = [];
   if (local.exists) blockers.push(`The folder ${path.relative(ctx.rootDir, local.dir)} is not empty: the CLI would stop to ask whether to delete it.`);
-  if (dev) blockers.push(`Plugin '${prefix}-dev' already exists on ${client.domain}.`);
-  if (prod) blockers.push(`Plugin '${prefix}' already exists on ${client.domain}.`);
+  if (existing) blockers.push(`Plugin '${prefix}' already exists on ${client.domain}.`);
   if (!fs.existsSync(path.join(ctx.rootDir, 'accounts', client.domain, '.git'))) {
     blockers.push(`accounts/${client.domain} has no git repo: the CLI would stop to ask for a repository URL. Set up the account repo first (prolibu-account-setup).`);
   }
   return {
     ok: blockers.length === 0,
     blockers,
-    creates: [`${prefix}-dev`, prefix],
+    creates: [prefix],
     description: input.description,
-    note: 'Both records are created and then turned off, so nothing empty shows in the editor library. '
-      + 'Only the prod code ever receives a bundle; dev work happens in the local Plugin Studio.',
+    note: 'The record is created and then turned off, so nothing empty shows in the editor library. '
+      + 'Dev work happens in the local Plugin Studio; the record receives a bundle only on deploy.',
     nextStep: blockers.length ? 'Tell the user what blocks the creation.' : `${STOP}create with this version and --confirmed.`,
-    version: hash({ prefix, input, local: local.exists, dev: dev && dev.updatedAt, prod: prod && prod.updatedAt }),
+    version: hash({ prefix, input, local: local.exists, existing: existing && existing.updatedAt }),
   };
 }
 
@@ -145,12 +144,12 @@ async function create(client, ctx, prefix, input, flags) {
   // can never be read as another flag (the CLI passes --repo to a shell).
   const args = ['plugin', 'create', '--domain', client.domain, '--prefix', prefix, `--description=${input.description}`, '--no-git'];
   const result = await ctx.runCli(args);
-  const created = await Promise.all([getDoc(client, `${prefix}-dev`), getDoc(client, prefix)]);
+  const created = await Promise.all([getDoc(client, prefix)]);
   const missing = preview.creates.filter((_, i) => !created[i]);
   if (result.code !== 0 || missing.length) {
     throw new Error(`plugin create did not finish (exit ${result.code}); missing on the server: ${missing.join(', ') || 'none'}.`);
   }
-  // The CLI creates both records active and empty; they would show in the editor library and render nothing.
+  // The CLI creates the record active and empty; it would show in the editor library and render nothing.
   for (const code of preview.creates) {
     const res = await client.request('PATCH', `/v2/plugin/${encodeURIComponent(code)}`, { data: { active: false }, confirmed: true });
     if (!res.ok) throw new Error(`Created, but could not turn '${code}' off (${res.status}). Turn it off in the app.`);
@@ -243,12 +242,11 @@ async function publish(client, ctx, prefix, flags) {
 
 async function status(client, ctx, prefix) {
   const local = readLocal(ctx.rootDir, client.domain, prefix);
-  const [dev, prod] = await Promise.all([getDoc(client, `${prefix}-dev`), getDoc(client, prefix)]);
+  const remote = await getDoc(client, prefix);
   return {
     prefix,
     local: { exists: local.exists, hasBundle: local.hasBundle, version: local.version },
-    dev: pickDoc(dev),
-    prod: pickDoc(prod),
+    remote: pickDoc(remote),
   };
 }
 

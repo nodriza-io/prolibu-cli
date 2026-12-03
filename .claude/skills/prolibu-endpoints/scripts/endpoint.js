@@ -3,7 +3,7 @@
 
 // Creates, updates, inspects and calls a Prolibu Endpoint (the record that exposes a Script
 // at /v2/endpoint/<method>/<routeName>). The Script itself is published with
-// `./prolibu script dev|prod`; this file only binds it to a URL and tests the URL.
+// `./prolibu script deploy`; this file only binds it to a URL and tests the URL.
 //
 //   endpoint.js list    <domain> [<part of routeName>]
 //   endpoint.js show    <domain> <routeName>
@@ -126,7 +126,6 @@ function warningsFor(endpoint, script) {
   if (script) {
     if (script.active === false) warnings.push(`Script ${script.scriptCode} is inactive: every call answers 400.`);
     if ((script.lifecycleHooks || []).length) warnings.push(`Script ${script.scriptCode} also runs on record changes (${script.lifecycleHooks.join(', ')}).`);
-    if (/-dev$/.test(script.scriptCode || '')) warnings.push(`Script ${script.scriptCode} is the dev copy; point the endpoint at the prod script before going live.`);
   }
   warnings.push('The route answers any HTTP verb, not only its method: the script cannot tell which verb was used.');
   return warnings;
@@ -252,7 +251,7 @@ async function buildPreview(client, rawPlan) {
   let script = null;
   if (plan.script) {
     script = await findScript(client, plan.script);
-    if (!script) blockers.push(`Script "${plan.script}" does not exist. Publish it first with ./prolibu script dev|prod.`);
+    if (!script) blockers.push(`Script "${plan.script}" does not exist. Publish it first with ./prolibu script deploy.`);
   } else if (current && typeof current.script === 'object') {
     script = current.script;
   }

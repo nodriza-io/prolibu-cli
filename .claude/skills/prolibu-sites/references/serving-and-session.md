@@ -7,8 +7,8 @@ against the server code and with live requests (last on 2026-11-03).
 
 | Field | Notes |
 | --- | --- |
-| `siteCode` | The URL slug. The CLI sets it: `<prefix>-dev` for `site dev`, `<prefix>` for `site prod`. Keep it to lowercase letters, digits and `-`. |
-| `siteName` | The CLI sets `<prefix> - Dev` / `<prefix> - Prod`. |
+| `siteCode` | The URL slug. It is the folder name under `sites/`, verbatim. Keep it to lowercase letters, digits and `-`. |
+| `siteName` | The CLI sets it to the folder name. |
 | `siteType` | `Static` (default) or `SPA`. Decides the storage folder and how paths are answered. |
 | `package` | The uploaded zip. Each upload replaces the whole folder. |
 | `active` | Default `true`. `false` makes every URL answer 403 at once; `true` brings it back. |
@@ -45,16 +45,16 @@ from the template's `config.json`) are not Site fields; the server drops them.
 
 The CLI sends `siteType` from `config.json` only when it creates the site. To change it:
 
-1. Change `siteType` in `config.json` (for `--watch` and future copies).
+1. Change `siteType` in `config.json` (for `--watch` and any future clone of the folder).
 2. `site.js settings-preview <domain> <siteCode> --site-type SPA`, a yes, then `settings`.
    From now until step 3 the site answers 403: the record points to a folder that is empty.
 3. Publish again (`site.js preview` → `publish`). The package unzips into the new folder.
 
-Do it for `-dev` and for the prod site separately.
+A clone of the folder is a separate Site: do it for each one.
 
 ## Publishing rules
 
-`scripts/site.js` applies these rules before it uploads; `./prolibu site dev|prod` checks none
+`scripts/site.js` applies these rules before it uploads; `./prolibu site deploy` checks none
 of them.
 
 - **The server deletes the live files before it validates the new zip.** A failed publish
@@ -135,7 +135,7 @@ The CLI writes `window.__PROLIBU_CONFIG__ = { domain, apiBaseUrl, isDev }` into
 
 | Command | Plain site (`public/`) | Build-tool site |
 | --- | --- | --- |
-| `site dev` / `site prod` (publish) | not written | written to `public/` if that folder exists (shipped, `isDev: false`); otherwise to the site folder, where it is **not** shipped |
+| `site deploy` (publish) | not written | written to `public/` if that folder exists (shipped, `isDev: false`); otherwise to the site folder, where it is **not** shipped |
 | `--watch` (local server) | written to `public/`, removed on exit | written to `public/` |
 
 A published page does not need it: use same-origin `/v2`. Do not reference it with an

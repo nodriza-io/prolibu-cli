@@ -5,7 +5,7 @@ prefix, type, template, git repo, overwrite, git init), runs `npm install` and c
 platform records at once. An agent copies the files by hand instead, the way `create.js` does:
 
 1. Copy `templates/site/` `config.json`, `settings.json`, `README.md` and `.gitignore` into
-   `accounts/<domain>/sites/<prefix>/`.
+   `accounts/<domain>/sites/<name>/`.
 2. Copy the chosen template over them (`templates/site/` for vanilla, `templates/site-react/`,
    `templates/site-vue/`), except its `config.json`.
 3. Set `config.json` `siteType`: `Static` for vanilla, `SPA` for React and Vue (they have routes).
@@ -59,9 +59,9 @@ build). Nothing else to fix:
 
 ## Any build tool
 
-`site dev|prod` build when `package.json` has a `build` script: `npm install` (if
+`site deploy` builds when `package.json` has a `build` script: `npm install` (if
 `node_modules` is missing or older than `package.json`), `npm run build`, then zip the folder
 named by `settings.json` `outputDir` (default `dist`). `site.js` publishes the same folder but
 does not build. That folder must contain `index.html` at its root. Assets must be referenced
-relatively (`./assets/…`). For a build `site dev|prod` also writes `_prolibu_config.js` into
+relatively (`./assets/…`). For a build `site deploy` also writes `_prolibu_config.js` into
 `public/`, so it ships in `dist/`; it holds only the domain and is not used by the templates.

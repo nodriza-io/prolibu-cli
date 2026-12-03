@@ -87,13 +87,13 @@ describe(`Testing script "${scriptPrefix}"`, () => {
 
     it('Should get script with findOne', async () => {
       console.log('Fetching script with prefix:', scriptPrefix);
-      const scriptDev = await prolibuApi.findOne('script', `${scriptPrefix}-dev`, {
+      const script = await prolibuApi.findOne('script', scriptPrefix, {
         select: 'scriptName',
       });
 
-      expect(scriptDev).toBeDefined();
-      expect(scriptDev).toHaveProperty('_id');
-      expect(scriptDev).toHaveProperty('scriptName');
+      expect(script).toBeDefined();
+      expect(script).toHaveProperty('_id');
+      expect(script).toHaveProperty('scriptName');
     });
   });
 });

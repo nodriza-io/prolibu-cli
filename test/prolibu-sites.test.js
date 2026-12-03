@@ -107,6 +107,8 @@ const crypto = require('crypto');
 const siteJs = require('../.claude/skills/prolibu-sites/scripts/site');
 
 const D = 'dev99.example.com';
+// The --prod gate keys off the account's domain, not off the site's code.
+const PROD_D = 'acme.example.com';
 const ME = 'a'.repeat(24);
 const OTHER = 'b'.repeat(24);
 const KEY = ['fake', 'admin', 'k'.repeat(16)].join('-');
@@ -239,6 +241,7 @@ describe('site.js', () => {
     backupRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'sitejs-bk-'));
     write(`accounts/${D}/profile.json`, JSON.stringify({ apiKey: KEY }));
     write(`accounts/${D}/profile.vendedor.json`, JSON.stringify({ apiKey: SELLER_KEY }));
+    write(`accounts/${PROD_D}/profile.json`, JSON.stringify({ apiKey: KEY }));
     calls2 = [];
     state = { key: KEY, site: null, files: {}, maxMB: 20, admin: true, scanner: false, blockExt: [], liveZip: null, servedIndexSha: null };
   });
@@ -337,17 +340,18 @@ describe('site.js', () => {
     const { code, json } = await run('preview', D, 'demo-dev', goodSite());
     expect(code).toBe(0);
     expect(json.action).toBe('create');
-    expect(json.site).toMatchObject({ siteCode: 'demo-dev', siteName: 'demo - Dev', siteType: 'Static' });
+    expect(json.site).toMatchObject({ siteCode: 'demo-dev', siteName: 'demo-dev', siteType: 'Static' });
     expect(json.nextStep).toContain('STOP HERE');
     expect(json.nextStep).toContain(`--version ${json.version}`);
     expect(writes()).toHaveLength(0);
   });
 
-  test('publish refuses without --confirmed, with a stale version, or on a prod code without --prod', async () => {
+  test('publish refuses without --confirmed, with a stale version, or on a production account without --prod', async () => {
     const dir = goodSite();
     const { json } = await run('preview', D, 'demo-dev', dir);
     expect((await run('publish', D, 'demo-dev', dir, '--version', json.version)).code).toBe(2);
-    expect((await run('publish', D, 'demo', dir, '--version', json.version, '--confirmed')).code).toBe(2);
+    // The gate is the account's domain: acme looks like production, dev99 does not.
+    expect((await run('publish', PROD_D, 'demo-dev', dir, '--version', json.version, '--confirmed')).code).toBe(2);
     expect(err).toContain('--prod');
     write(`accounts/${D}/sites/demo/public/index.html`, PAGE.replace('v1', 'v2'));
     expect((await run('publish', D, 'demo-dev', dir, '--version', json.version, '--confirmed')).code).toBe(3);

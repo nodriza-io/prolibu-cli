@@ -6,8 +6,7 @@ const script = require('../.claude/skills/prolibu-scripts/scripts/script');
 
 const D = 'dev99.example.com';
 const P = 'my-hook';
-const DEV_ID = 'a'.repeat(24);
-const PROD_ID = 'b'.repeat(24);
+const SCRIPT_ID = 'a'.repeat(24);
 const OTHER_ID = 'c'.repeat(24);
 const BUNDLE = '// bundle\n(async function main() {})();\n';
 
@@ -80,15 +79,14 @@ beforeEach(() => {
     runs: 0,
     timeout: false,
     scripts: {
-      [`${P}-dev`]: {
-        _id: DEV_ID, scriptCode: `${P}-dev`, active: true, timeout: 30000, lifecycleHooks: [],
+      [P]: {
+        _id: SCRIPT_ID, scriptCode: P, active: true, timeout: 30000, lifecycleHooks: [],
         variables: [{ key: 'apiKey', value: 'ACCOUNT-SECRET' }], code: BUNDLE, updatedAt: 'T1',
       },
-      [P]: { _id: PROD_ID, scriptCode: P, active: true, lifecycleHooks: [] },
     },
     runResult: { output: { ok: true }, eventData: { query: {}, body: {} }, error: null, timeMs: 12 },
-    logs: [log('old', DEV_ID, 'before the run')],
-    newLogs: [log('n1', DEV_ID, 'from this run'), log('n2', OTHER_ID, 'another script')],
+    logs: [log('old', SCRIPT_ID, 'before the run')],
+    newLogs: [log('n1', SCRIPT_ID, 'from this run'), log('n2', OTHER_ID, 'another script')],
   };
 });
 afterEach(() => {
@@ -101,18 +99,15 @@ describe('status', () => {
     expect(await run(['status', D, P])).toBe(0);
     const res = JSON.parse(out);
     expect(res).toMatchObject({
-      scriptCode: `${P}-dev`, _id: DEV_ID, inSync: true, code: { matchesBundle: true },
+      scriptCode: P, _id: SCRIPT_ID, inSync: true, code: { matchesBundle: true },
       variables: { localKeys: ['apiKey'], accountKeys: ['apiKey'], droppedOnNextDeploy: [] },
-      otherCopy: { scriptCode: P, _id: PROD_ID },
     });
     expect(out).not.toContain('SECRET');
   });
 
-  test('--env prod checks <prefix>, not <prefix>-prod', async () => {
-    state.scripts[P] = { ...state.scripts[`${P}-dev`], _id: PROD_ID, scriptCode: P };
+  test('the folder name is the scriptCode, with no suffix added', async () => {
     writeLocal();
-    expect(await run(['status', D, P, '--env', 'prod'])).toBe(0);
-    expect(JSON.parse(out)).toMatchObject({ scriptCode: P, _id: PROD_ID, otherCopy: { scriptCode: `${P}-dev` } });
+    expect(await run(['status', D, P])).toBe(0);
     expect(calls[0].path).toBe(`/v2/script/${P}`);
   });
 
@@ -132,7 +127,7 @@ describe('status', () => {
   });
 
   test('variables saved by setVariable are flagged as dropped on the next deploy', async () => {
-    state.scripts[`${P}-dev`].variables.push({ key: 'cursor', value: '42' });
+    state.scripts[P].variables.push({ key: 'cursor', value: '42' });
     writeLocal();
     expect(await run(['status', D, P])).toBe(0);
     const res = JSON.parse(out);
@@ -140,16 +135,8 @@ describe('status', () => {
     expect(res.warnings.join(' ')).toContain('drops them');
   });
 
-  test('warns when both copies are active with a trigger', async () => {
-    state.scripts[`${P}-dev`].lifecycleHooks = ['Contact'];
-    state.scripts[P] = { _id: PROD_ID, scriptCode: P, active: true, lifecycleHooks: ['Contact'] };
-    writeLocal({ config: { variables: [{ key: 'apiKey', value: 'x' }], lifecycleHooks: ['Contact'] } });
-    expect(await run(['status', D, P])).toBe(0);
-    expect(JSON.parse(out).warnings.join(' ')).toContain('both run on every event');
-  });
-
   test('an inactive script is a problem', async () => {
-    state.scripts[`${P}-dev`].active = false;
+    state.scripts[P].active = false;
     writeLocal();
     expect(await run(['status', D, P])).toBe(3);
     expect(JSON.parse(out).problems.join(' ')).toContain('inactive');
@@ -158,7 +145,7 @@ describe('status', () => {
   test('not deployed: blocked, with the deploy command', async () => {
     expect(await run(['status', D, 'new-one'])).toBe(3);
     expect(err).toContain('BLOCKED');
-    expect(err).toContain(`./prolibu script dev --domain ${D} --prefix new-one --no-git`);
+    expect(err).toContain(`./prolibu script deploy --domain ${D} --prefix new-one --no-git`);
   });
 });
 
@@ -172,7 +159,7 @@ describe('run', () => {
   test('runs by _id with the query, and returns only this run\'s log lines of this script', async () => {
     expect(await run(['run', D, P, '--query', 'dealId=123', '--query', 'note=a b', '--confirmed'])).toBe(0);
     const runCall = calls.find((c) => c.path === '/v2/script/run');
-    expect(runCall.query).toEqual({ scriptId: DEV_ID, dealId: '123', note: 'a b' });
+    expect(runCall.query).toEqual({ scriptId: SCRIPT_ID, dealId: '123', note: 'a b' });
     const res = JSON.parse(out);
     expect(res.output).toEqual({ ok: true });
     expect(res.error).toBeNull();
@@ -181,7 +168,7 @@ describe('run', () => {
 
   test('a failed script answers 200 with error: exit 1 and the stack is shown', async () => {
     state.runResult = { output: null, error: 'boom', errorStack: 'Error: boom\n    at line 12:3', timeMs: 5 };
-    state.newLogs = [log('f1', DEV_ID, 'boom', 'Failure')];
+    state.newLogs = [log('f1', SCRIPT_ID, 'boom', 'Failure')];
     expect(await run(['run', D, P, '--confirmed'])).toBe(1);
     const res = JSON.parse(out);
     expect(res).toMatchObject({ error: 'boom', errorStack: 'Error: boom\n    at line 12:3' });
@@ -189,7 +176,7 @@ describe('run', () => {
   });
 
   test('an inactive script is not run', async () => {
-    state.scripts[`${P}-dev`].active = false;
+    state.scripts[P].active = false;
     expect(await run(['run', D, P, '--confirmed'])).toBe(3);
     expect(state.runs).toBe(0);
   });
@@ -208,14 +195,14 @@ describe('run', () => {
 
 describe('logs', () => {
   test('keeps only this script\'s lines and respects --limit', async () => {
-    state.logs = [log('1', DEV_ID, 'a'), log('2', OTHER_ID, 'b'), log('3', DEV_ID, 'c'), log('4', DEV_ID, 'd')];
+    state.logs = [log('1', SCRIPT_ID, 'a'), log('2', OTHER_ID, 'b'), log('3', SCRIPT_ID, 'c'), log('4', SCRIPT_ID, 'd')];
     expect(await run(['logs', D, P, '--limit', '2'])).toBe(0);
     expect(JSON.parse(out).logs.map((l) => l.message)).toEqual(['a', 'c']);
   });
 });
 
 describe('usage', () => {
-  test('rejects a bad prefix or env before sending anything', async () => {
+  test('rejects a bad name or an unknown flag before sending anything', async () => {
     expect(await run(['status', D, '../x'])).toBe(2);
     expect(await run(['status', D, P, '--env', 'staging'])).toBe(2);
     expect(calls).toHaveLength(0);

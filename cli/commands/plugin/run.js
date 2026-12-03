@@ -64,8 +64,7 @@ module.exports = async function runPlugin(mode, flags) {
   }
   port = settings.port || port;
 
-  // Plugin code (with -dev suffix for dev mode)
-  const pluginCode = mode === 'dev' ? `${pluginPrefix}-dev` : pluginPrefix;
+  const pluginCode = pluginPrefix;
   const pluginName = pascalCase(pluginPrefix);
 
   // Ensure plugin exists on the API

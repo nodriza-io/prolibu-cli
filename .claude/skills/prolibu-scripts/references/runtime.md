@@ -30,8 +30,8 @@ the entry ends with `(async function main() { await Events.init(); })();`.
 | `variables` | `[{ key, value }]` as they were when the run started. |
 | `setVariable(key, value)` | Async. Saves the pair on the script right away and resolves with `{ variables }`. The `variables` global does not change in this run. `null` or `undefined` values are rejected. |
 | `localDomain` | The account's host, for calls to its own API. |
-| `scriptCode` | This script's code, e.g. `my-hook-dev`. |
-| `env` | `"prod"` when `scriptCode` ends with `-prod`, else `"dev"`. The CLI's production copy is `<prefix>`, so it gets `"dev"` too. |
+| `scriptCode` | This script's code, which is its folder name, e.g. `my-hook`. |
+| `env` | `"prod"` when `scriptCode` ends with `-prod`, else `"dev"`. Name the folder `<something>-prod` if the script needs `"prod"`; otherwise branch on `scriptCode`. |
 | `locale` | The account's locale preferences. |
 | `lifecycleHooks` | The objects listed on the script. |
 | `requestUser` | Only when someone called the script: `_id`, `firstName`, `lastName`, `email`, `company`, `isAdmin`, `roles`. Absent in hooks and schedules: test with `typeof requestUser !== 'undefined'`. |
@@ -80,8 +80,9 @@ Record payloads are JSON copies: dates and ids are strings, and encrypted fields
 - Saving a script whose `lifecycleHooks` name an object that is not enabled fails with
   "The specified model is not enabled for lifecycle hooks." (or "Lifecycle hooks are not
   enabled."). A script already saved that way fails on **every** run, manual runs included.
-- **Every active script that lists the object runs, one after the other,** on each event.
-  The CLI's dev and production copies share `config.json`, so both run unless one is inactive.
+- **Every active script that lists the object runs, one after the other,** on each event. A
+  folder cloned to test against keeps the same `config.json`, so its Script fires too unless
+  one of the two is inactive.
 - **Changing the record.** After a run the platform compares the `eventData.doc` and
   `eventData.payload` it sent with what the script left, and copies back the top-level fields
   that changed. In a `before…` event, changes to `eventData.doc` are saved with the record.
@@ -127,7 +128,7 @@ Record payloads are JSON copies: dates and ids are strings, and encrypted fields
   returns their secrets encrypted, and the sandbox cannot decrypt them.
 - `setVariable` saves immediately and is visible on the next run. Store strings
   (`String(n)`, `JSON.stringify(obj)`).
-- Every `./prolibu script dev|prod` replaces the whole list with `config.json`'s. Values a
+- Every `./prolibu script deploy` replaces the whole list with `config.json`'s. Values a
   script saved with `setVariable` (tokens, cursors) are lost on the next deploy unless they
   are also in `config.json`.
 

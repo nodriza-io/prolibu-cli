@@ -126,78 +126,79 @@ describe('sync modules', () => {
     expect(fs.readFileSync(path.join(out, 'css', 'style.css'), 'utf8')).toBe('body{}');
   });
 
-  it('compares scripts by prefix with production and development copies', async () => {
+  it('compares scripts by name: one folder, one record', async () => {
     const r = await scripts.compare(ctx);
     const by = Object.fromEntries(r.rows.map((x) => [x.name, x]));
-    expect(Object.keys(by)).toEqual(['hook-a', 'hook-b']);
+    // hook-b-dev is its own record, not a copy paired with some hook-b.
+    expect(Object.keys(by)).toEqual(['hook-a', 'hook-b-dev']);
     expect(by['hook-a'].local.detail).toContain('hooks: Contact');
-    expect(by['hook-a'].prod.code).toBe('hook-a');
-    expect(by['hook-a'].dev).toBeNull();
-    expect(by['hook-b'].local).toBeNull();
-    expect(by['hook-b'].dev.detail).toContain('inactive');
+    expect(by['hook-a'].remote.code).toBe('hook-a');
+    expect(by['hook-b-dev'].local).toBeNull();
+    expect(by['hook-b-dev'].remote.detail).toContain('inactive');
   });
 
-  it('pushes a script: bundles, creates the dev copy and patches its fields', async () => {
+  it('pushes a script: bundles it and patches the record named after the folder', async () => {
     mock.calls.length = 0;
-    const r = await scripts.push(ctx, { names: ['hook-a'], env: 'dev', log });
+    const r = await scripts.push(ctx, { names: ['hook-a'], log });
     expect(r).toEqual({ ok: 1, failed: 0 });
     const bundle = fs.readFileSync(path.join(root, 'accounts', DOMAIN, 'scripts', 'hook-a', 'dist', 'bundle.js'), 'utf8');
     expect(bundle).toContain('42');
-    expect(mock.calls.some((c) => c.method === 'POST' && c.path === '/v2/script' && c.body.scriptCode === 'hook-a-dev')).toBe(true);
-    const patched = mock.calls.filter((c) => c.method === 'PATCH' && c.path === '/v2/script/hook-a-dev').map((c) => Object.keys(c.body)[0]);
+    // hook-a already exists on the platform, so it is patched and never re-created.
+    expect(mock.calls.some((c) => c.method === 'POST' && c.path === '/v2/script')).toBe(false);
+    const patched = mock.calls.filter((c) => c.method === 'PATCH' && c.path === '/v2/script/hook-a').map((c) => Object.keys(c.body)[0]);
     expect(patched).toEqual(['variables', 'lifecycleHooks', 'readme', 'code']);
-    expect(mock.db.script.get('hook-a-dev').readme).toBe('# hook a\n');
-    expect(mock.db.script.get('hook-a-dev').code).toBe(bundle);
-    expect(lines.join('\n')).toContain('✓ hook-a pushed (hook-a-dev)');
+    expect(mock.db.script.get('hook-a').readme).toBe('# hook a\n');
+    expect(mock.db.script.get('hook-a').code).toBe(bundle);
+    expect(lines.join('\n')).toContain('✓ hook-a pushed');
   });
 
   it('pulls a script into a new folder from the bundled code', async () => {
-    const r = await scripts.pull(ctx, { names: ['hook-b'], env: 'dev', log });
+    const r = await scripts.pull(ctx, { names: ['hook-b-dev'], log });
     expect(r).toEqual({ ok: 1, failed: 0 });
-    const dir = path.join(root, 'accounts', DOMAIN, 'scripts', 'hook-b');
+    const dir = path.join(root, 'accounts', DOMAIN, 'scripts', 'hook-b-dev');
     expect(fs.readFileSync(path.join(dir, 'index.js'), 'utf8')).toBe('// bundled b');
     expect(fs.readFileSync(path.join(dir, 'dist', 'bundle.js'), 'utf8')).toBe('// bundled b');
     expect(JSON.parse(fs.readFileSync(path.join(dir, 'config.json'), 'utf8'))).toEqual({ variables: [{ key: 'B' }], lifecycleHooks: ['Deal'], readme: '# b', git: { repositoryUrl: 'https://x/y.git' } });
     expect(fs.readFileSync(path.join(dir, 'README.md'), 'utf8')).toBe('# b');
     // Pulling again keeps the existing index.js.
     fs.writeFileSync(path.join(dir, 'index.js'), '// mine');
-    await scripts.pull(ctx, { names: ['hook-b'], env: 'dev', log });
+    await scripts.pull(ctx, { names: ['hook-b-dev'], log });
     expect(fs.readFileSync(path.join(dir, 'index.js'), 'utf8')).toBe('// mine');
-    expect((await scripts.pull(ctx, { names: ['nope'], env: 'prod', log })).failed).toBe(1);
+    expect((await scripts.pull(ctx, { names: ['nope'], log })).failed).toBe(1);
   });
 
-  it('pulls every production script when no names are given', async () => {
-    const r = await scripts.pull(ctx, { env: 'prod', log });
-    expect(r.ok).toBe(1);
+  it('pulls every script on the platform when no names are given', async () => {
+    const r = await scripts.pull(ctx, { log });
+    expect(r.ok).toBe(2);
     expect(fs.existsSync(path.join(root, 'accounts', DOMAIN, 'scripts', 'hook-a', 'dist', 'bundle.js'))).toBe(true);
   });
 
   it('compares and pulls sites, writing the published package into public/', async () => {
     const r = await sites.compare(ctx);
     const by = Object.fromEntries(r.rows.map((x) => [x.name, x]));
-    expect(Object.keys(by)).toEqual(['landing', 'portal']);
-    expect(by.landing.prod.published).toBe(true);
-    expect(by.portal.dev.detail).toContain('no package');
-    const p = await sites.pull(ctx, { names: ['landing'], env: 'prod', log });
+    expect(Object.keys(by)).toEqual(['landing', 'portal', 'portal-dev']);
+    expect(by.landing.remote.published).toBe(true);
+    expect(by.portal.remote).toBeNull();
+    expect(by['portal-dev'].remote.detail).toContain('no package');
+    const p = await sites.pull(ctx, { names: ['landing'], log });
     expect(p).toEqual({ ok: 1, failed: 0 });
     const dir = path.join(root, 'accounts', DOMAIN, 'sites', 'landing');
     expect(fs.readFileSync(path.join(dir, 'public', 'css', 'style.css'), 'utf8')).toBe('body{}');
     expect(JSON.parse(fs.readFileSync(path.join(dir, 'config.json'), 'utf8')).siteType).toBe('Static');
-    expect((await sites.pull(ctx, { names: ['portal'], env: 'dev', log })).failed).toBe(1);
+    expect((await sites.pull(ctx, { names: ['portal-dev'], log })).failed).toBe(1);
     expect(lines.join('\n')).toContain('has no published package');
   });
 
-  it('pushes a site: metadata then the zipped package', async () => {
+  it('pushes a site: creates the record named after the folder, then the zipped package', async () => {
     mock.calls.length = 0;
-    const r = await sites.push(ctx, { names: ['portal'], env: 'dev', log });
+    const r = await sites.push(ctx, { names: ['portal'], log });
     expect(r).toEqual({ ok: 1, failed: 0 });
-    const pkg = mock.calls.find((c) => c.method === 'PATCH' && c.path === '/v2/site/portal-dev' && c.multipart);
+    expect(mock.calls.some((c) => c.method === 'POST' && c.path === '/v2/site' && c.body.siteCode === 'portal')).toBe(true);
+    const pkg = mock.calls.find((c) => c.method === 'PATCH' && c.path === '/v2/site/portal' && c.multipart);
     expect(pkg).toBeTruthy();
-    expect(mock.db.site.get('portal-dev').package).toBe('pkg-up');
-    expect(fs.existsSync(path.join(root, 'accounts', DOMAIN, 'sites', 'portal', 'dist.zip'))).toBe(true);
-    const created = await sites.push(ctx, { names: ['portal'], env: 'prod', log });
-    expect(created.ok).toBe(1);
+    expect(mock.db.site.get('portal').package).toBe('pkg-up');
     expect(mock.db.site.get('portal').siteType).toBe('SPA');
+    expect(fs.existsSync(path.join(root, 'accounts', DOMAIN, 'sites', 'portal', 'dist.zip'))).toBe(true);
   });
 
   it('refuses package downloads from unexpected hosts', () => {
@@ -275,8 +276,7 @@ describe('sync modules', () => {
     try {
       const cmp = await call(`/api/accounts/${DOMAIN}/sync/scripts`);
       expect(cmp.status).toBe(200);
-      expect(cmp.data.envs).toBe(true);
-      expect(cmp.data.rows.map((r) => r.name)).toEqual(['hook-a', 'hook-b']);
+      expect(cmp.data.rows.map((r) => r.name)).toEqual(['hook-a', 'hook-b-dev']);
       expect((await call(`/api/accounts/${DOMAIN}/sync/nope`)).status).toBe(404);
       expect((await call(`/api/accounts/${DOMAIN}/sync/plugins/push`, { method: 'POST', body: {} })).status).toBe(400);
       const meta = await call('/api/accounts');

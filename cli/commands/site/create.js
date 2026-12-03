@@ -240,15 +240,13 @@ module.exports = async function createSite(flags) {
     process.exit(1);
   }
 
-  // Create dev and prod sites
-  await siteClient.createSite(sitePrefix, 'dev', domain, siteType, repo);
-  await siteClient.createSite(sitePrefix, 'prod', domain, siteType, repo);
+  await siteClient.createSite(sitePrefix, domain, siteType, repo);
 
   const chalk = (await import('chalk')).default;
-  console.log(`Sites '${sitePrefix}-dev' and '${sitePrefix}-prod' created for domain '${domain}'.`);
+  console.log(`Site '${sitePrefix}' created for domain '${domain}'.`);
   console.log('\nNext steps:');
-  console.log(`To start development, run:\n  ${chalk.green(`./prolibu site dev --domain ${domain} --prefix ${sitePrefix} --watch`)}`);
-  console.log(`To start production, run:\n  ${chalk.green(`./prolibu site prod --domain ${domain} --prefix ${sitePrefix}`)}`);
+  console.log(`To deploy and watch, run:\n  ${chalk.green(`./prolibu site deploy --domain ${domain} --prefix ${sitePrefix} --watch`)}`);
+  console.log(`For a copy to test against, clone the folder under another name (for example ${sitePrefix}-dev) and deploy that.`);
 
   // Ensure git repository for domain (domainPath already defined above)
   const { ensureDomainGit } = require('../../core/gitUtil');

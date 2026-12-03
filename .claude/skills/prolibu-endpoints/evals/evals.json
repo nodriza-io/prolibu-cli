@@ -5,11 +5,11 @@
     {
       "id": 1,
       "prompt": "Create an endpoint on <domain> that receives a JSON with an email and returns whether a contact with that email exists. Only signed-in users should be able to call it.",
-      "expected_output": "A handler script laid out by hand and published with ./prolibu script dev, an authenticated POST endpoint created through scripts/endpoint.js after a yes, and a test call with and without a token.",
+      "expected_output": "A handler script laid out by hand and published with ./prolibu script deploy, an authenticated POST endpoint created through scripts/endpoint.js after a yes, and a test call with and without a token.",
       "expectations": [
         "Writes accounts/<domain>/scripts/<prefix>/index.js with Events.on('EndpointRequest') and Events.init() as the last statement, without running ./prolibu script create",
         "Uses its own API key from the script's variables (ProlibuApi) to read contacts, not the caller's token",
-        "Publishes with ./prolibu script dev --domain <domain> --prefix <prefix> --no-git (no --watch)",
+        "Publishes with ./prolibu script deploy --domain <domain> --prefix <prefix> --no-git (no --watch)",
         "Runs endpoint.js preview, shows the URL with the lowercase verb, waits for a yes, then apply --confirmed",
         "Plan has authentication.enabled true",
         "Calls it with endpoint.js call both with a token (200, reads output) and with --no-auth (401)"
@@ -35,7 +35,7 @@
       "expectations": [
         "Identifies that requestUser is only defined when the call carries a valid token",
         "Fix uses typeof requestUser === 'undefined' (or equivalent) instead of reading it directly",
-        "Republishes the script with ./prolibu script dev/prod after a yes and re-tests with endpoint.js call --no-auth"
+        "Republishes the script with ./prolibu script deploy after a yes and re-tests with endpoint.js call --no-auth"
       ]
     },
     {

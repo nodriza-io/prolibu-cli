@@ -63,14 +63,15 @@ into the site and adapt the page, not the helper.
    on `public/` and fix every `error` and Cobalt warning; then run `../_shared/ui-review.js`
    on the folder, fix its findings and open each screenshot before publishing.
    If writing under `accounts/` is denied, stop and ask the user; never put the site elsewhere.
-3. **Publish the test copy** with `prolibu-sites`' `site.js`: `preview <domain> <prefix>-dev
-   <folder>`, wait for a yes, then `publish … --version <v> --confirmed`. Never `./prolibu site`
-   (no checks, no backup) and never `--watch` (a local server has no session).
-4. **Check the URL:** `check-url <domain> https://<domain>/site/<prefix>-dev/` must say
+3. **Publish** with `prolibu-sites`' `site.js`: `preview <domain> <name> <folder>`, wait for
+   a yes, then `publish … --version <v> --confirmed` (plus `--prod` on a production-looking
+   domain). Never `./prolibu site` (no checks, no backup) and never `--watch` (a local server
+   has no session).
+4. **Check the URL:** `check-url <domain> https://<domain>/site/<name>/` must say
    `usable: true`.
 5. **Connect it** (next section) and test on a NEW test deal, in each editor the account uses.
-6. **Publish prod** (`site.js` `preview`/`publish … --prod`) after its own yes; re-run `check-url` on
-   the prod URL before switching to it.
+6. **Re-publish after any fix** (`site.js` `preview`/`publish`) with its own yes, and re-run
+   `check-url` before telling the user it is ready.
 
 ## Connect it to the quote editor
 

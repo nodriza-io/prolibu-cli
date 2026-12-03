@@ -75,13 +75,13 @@ Output is JSON. Exit codes: 0 ok, 1 API error (or a call that did not answer 2xx
    key is there. Without a `config.json`, the first publish writes one with
    `"variables": []`, which then wipes the variables set in the app.
 3. **Publish the script** after a yes:
-   `./prolibu script dev --domain <domain> --prefix <prefix> --no-git`. It creates or updates
-   the Script `<prefix>-dev`. Never add `--watch`: it waits for key presses.
+   `./prolibu script deploy --domain <domain> --prefix <name> --no-git`. It creates or updates
+   the Script `<name>`. Never add `--watch`: it waits for key presses.
 4. **Preview the Endpoint.** Plan, inline in single quotes:
 
    ```json
    { "routeName": "orders-push", "endpointName": "Orders push", "method": "POST",
-     "script": "<prefix>-dev", "authentication": { "enabled": true, "requiredRoles": [] } }
+     "script": "<name>", "authentication": { "enabled": true, "requiredRoles": [] } }
    ```
 
    `script` takes a scriptCode or a Script `_id`. `authentication.enabled` is required on a
@@ -93,8 +93,9 @@ Output is JSON. Exit codes: 0 ok, 1 API error (or a call that did not answer 2xx
    `call <domain> <routeName> --confirmed --data '{…}'` and the same with `--no-auth`.
    An authenticated endpoint must answer 401 without a token; a public one must reject a
    wrong secret in `output`.
-7. **Go live.** Publish the prod copy (`./prolibu script prod --domain <d> --prefix <p>
-   --no-git`, Script `<prefix>`), then preview and apply the plan with `"script": "<prefix>"`.
+7. **Go live.** The endpoint already points at the Script it will run. Re-deploy the script
+   after any last change (`./prolibu script deploy --domain <d> --prefix <p> --no-git`) and
+   re-test. On a production-looking domain, say so and get the user's yes first.
 
 ## How the platform behaves
 
@@ -159,8 +160,8 @@ The full contract, the webhook and proxy examples, and every error shape are in
 - Echo, log or store `eventData.headers`: they carry the caller's token and cookies.
 - Put a third-party key in a site bundle or a URL; keep it in the script's variables.
 - Throw provider errors or anything with a credential; return `{ ok: false, reason }`.
-- Plan one `routeName` for two verbs, use uppercase route names, or leave a live endpoint on
-  a `-dev` script.
+- Plan one `routeName` for two verbs, use uppercase route names, or point a live endpoint at
+  a script the user only meant to test with.
 - Create the Endpoint with a hand-made `POST /v2/endpoint`; use `scripts/endpoint.js`.
 
 ## Writing to an account

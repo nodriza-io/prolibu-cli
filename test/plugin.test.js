@@ -472,7 +472,7 @@ profile.json
   describe('Prod Command', () => {
     it('should execute prod command without errors', () => {
       let prodError = null;
-      const cmd = `./prolibu plugin prod \
+      const cmd = `./prolibu plugin deploy \
         --domain ${config.domain} \
         --prefix ${pluginCode}`;
 

@@ -4,8 +4,7 @@ module.exports = async function siteHandler(command, flags, args) {
     console.log('');
     console.log('Commands:');
     console.log('  create   Create a new site');
-    console.log('  dev      Run site in development mode');
-    console.log('  prod     Run site in production mode');
+    console.log('  deploy   Build the site and publish it to the platform');
     console.log('  sync     Sync multiple sites to the platform');
     console.log('  import   Import site from git repository');
     console.log('');
@@ -25,9 +24,9 @@ module.exports = async function siteHandler(command, flags, args) {
   if (command === 'create') {
     const createSite = require('./create');
     await createSite(flags, args);
-  } else if (command === 'dev' || command === 'prod') {
+  } else if (command === 'deploy') {
     const runSite = require('./run');
-    await runSite(command, flags, args);
+    await runSite(flags, args);
   } else if (command === 'sync') {
     const syncSites = require('./sync');
     await syncSites(flags);
@@ -36,7 +35,7 @@ module.exports = async function siteHandler(command, flags, args) {
     await importSite(flags, args);
   } else {
     console.error(`❌ Unknown command: ${command}`);
-    console.log('Available commands: create, dev, prod, sync, import');
+    console.log('Available commands: create, deploy, sync, import');
     process.exit(1);
   }
 };

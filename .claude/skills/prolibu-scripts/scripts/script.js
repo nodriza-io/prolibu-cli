@@ -1,19 +1,19 @@
 #!/usr/bin/env node
 'use strict';
 
-// Checks and runs a script deployed with `./prolibu script dev|prod`, the parts the CLI
+// Checks and runs a script deployed with `./prolibu script deploy`, the parts the CLI
 // leaves to you:
-//   - `./prolibu script dev` exits 0 even when a field was rejected, so `status` compares
+//   - `./prolibu script deploy` exits 0 even when a field was rejected, so `status` compares
 //     the account with the local folder;
 //   - a run by scriptCode can execute stale cached code, so `run` always runs by _id;
 //   - console.log is never stored and logs cannot be filtered by script on the server,
 //     so `run` and `logs` pick this script's stored log lines.
 //
-//   script.js status <domain> <prefix> [--env dev|prod]
-//   script.js run    <domain> <prefix> [--env dev|prod] [--query key=value]... --confirmed
-//   script.js logs   <domain> <prefix> [--env dev|prod] [--limit <n>]
+//   script.js status <domain> <name>
+//   script.js run    <domain> <name> [--query key=value]... --confirmed
+//   script.js logs   <domain> <name> [--limit <n>]
 //
-// --env dev (default) is the script `<prefix>-dev`; --env prod is the script `<prefix>`.
+// <name> is both the folder under accounts/<domain>/scripts/ and the scriptCode.
 // Every command accepts --profile <name> (reads accounts/<domain>/profile.<name>.json).
 // Exit codes: 0 ok, 1 API error or the run failed, 2 usage error (nothing sent),
 // 3 blocked: not deployed, inactive, or out of sync (nothing run).
@@ -31,15 +31,10 @@ const LOG_PAGE = 100;
 const LOG_SETTLE_MS = 800;
 const RUN_TIMEOUT_MS = 310000;
 const SCRIPT_FIELDS = '_id scriptCode scriptName active timeout lifecycleHooks variables scheduledTask runOnQuoteCalculate code updatedAt';
-const SIBLING_FIELDS = '_id scriptCode active lifecycleHooks scheduledTask runOnQuoteCalculate';
 
 class Blocked extends Error {}
 
 // ─── Pure helpers ──────────────────────────────────────────────────────────────
-
-function scriptCodeFor(prefix, env) {
-  return env === 'prod' ? prefix : `${prefix}-dev`;
-}
 
 function readJson(file) {
   try {
@@ -81,7 +76,7 @@ function fires(script) {
 }
 
 // Compares what the account holds with the local folder. Variable values are never printed.
-function compare(local, account, sibling) {
+function compare(local, account) {
   const problems = [];
   const warnings = [];
   const config = local.config || {};
@@ -100,7 +95,7 @@ function compare(local, account, sibling) {
       problems.push('The code on the account differs from dist/bundle.js. Deploy again and read the CLI output for "Failed to PATCH code".');
     }
   } else {
-    warnings.push('No local dist/bundle.js: deploy with ./prolibu script dev|prod to build and upload it.');
+    warnings.push('No local dist/bundle.js: deploy with ./prolibu script deploy to build and upload it.');
   }
 
   const localHooks = config.lifecycleHooks;
@@ -117,10 +112,6 @@ function compare(local, account, sibling) {
   }
   if (droppedOnNextDeploy.length) {
     warnings.push(`The account has variables that config.json does not (${droppedOnNextDeploy.join(', ')}), probably saved by setVariable. The next deploy replaces the whole list and drops them.`);
-  }
-
-  if (sibling && fires(account) && fires(sibling)) {
-    warnings.push(`Both ${account.scriptCode} and ${sibling.scriptCode} are active with hooks, a schedule or quote calculation: both run on every event. Keep triggers on one copy.`);
   }
 
   return {
@@ -195,13 +186,11 @@ async function recentLogs(client) {
 // ─── Commands ──────────────────────────────────────────────────────────────────
 
 async function cmdStatus(client, ctx) {
-  const scriptCode = scriptCodeFor(ctx.prefix, ctx.env);
-  const otherCode = scriptCodeFor(ctx.prefix, ctx.env === 'prod' ? 'dev' : 'prod');
+  const scriptCode = ctx.prefix;
   const local = readLocal(ctx.rootDir, client.domain, ctx.prefix);
   const account = await findScript(client, scriptCode, SCRIPT_FIELDS);
-  if (!account) throw new Blocked(`${scriptCode} is not on ${client.domain}. Deploy it with ./prolibu script ${ctx.env} --domain ${client.domain} --prefix ${ctx.prefix} --no-git.`);
-  const sibling = await findScript(client, otherCode, SIBLING_FIELDS);
-  const result = compare(local, account, sibling);
+  if (!account) throw new Blocked(`${scriptCode} is not on ${client.domain}. Deploy it with ./prolibu script deploy --domain ${client.domain} --prefix ${ctx.prefix} --no-git.`);
+  const result = compare(local, account);
   return {
     domain: client.domain,
     scriptCode,
@@ -213,13 +202,6 @@ async function cmdStatus(client, ctx) {
     updatedAt: account.updatedAt,
     localFolder: local.exists ? path.relative(ctx.rootDir, local.dir) : null,
     ...result,
-    otherCopy: sibling ? {
-      scriptCode: sibling.scriptCode,
-      _id: sibling._id,
-      active: sibling.active,
-      lifecycleHooks: sibling.lifecycleHooks || [],
-      scheduledTask: sibling.scheduledTask || null,
-    } : null,
     inSync: result.problems.length === 0,
   };
 }
@@ -228,7 +210,7 @@ async function cmdRun(client, ctx) {
   if (!ctx.flags.confirmed) {
     throw new UsageError('Refusing to run without --confirmed. A run executes the code on the account: tell the user what it does and ask first.');
   }
-  const scriptCode = scriptCodeFor(ctx.prefix, ctx.env);
+  const scriptCode = ctx.prefix;
   const params = parseQuery(ctx.flags.query);
   const script = await findScript(client, scriptCode, '_id scriptCode active');
   if (!script) throw new Blocked(`${scriptCode} is not on ${client.domain}. Deploy it first.`);
@@ -272,7 +254,7 @@ async function cmdRun(client, ctx) {
 }
 
 async function cmdLogs(client, ctx) {
-  const scriptCode = scriptCodeFor(ctx.prefix, ctx.env);
+  const scriptCode = ctx.prefix;
   const script = await findScript(client, scriptCode, '_id scriptCode');
   if (!script) throw new Blocked(`${scriptCode} is not on ${client.domain}.`);
   const lines = (await recentLogs(client))
@@ -291,7 +273,7 @@ async function cmdLogs(client, ctx) {
 
 function parseCli(argv) {
   const positional = [];
-  const flags = { env: 'dev', query: [], limit: 20 };
+  const flags = { query: [], limit: 20 };
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i];
     const next = () => {
@@ -300,14 +282,12 @@ function parseCli(argv) {
       return argv[i];
     };
     if (arg === '--confirmed') flags.confirmed = true;
-    else if (arg === '--env') flags.env = next();
     else if (arg === '--query') flags.query.push(next());
     else if (arg === '--limit') flags.limit = Math.min(Math.max(Number(next()) || 20, 1), LOG_PAGE);
     else if (arg === '--profile') flags.profile = next();
     else if (arg.startsWith('--')) throw new UsageError(`Unknown option ${arg}.`);
     else positional.push(arg);
   }
-  if (!['dev', 'prod'].includes(flags.env)) throw new UsageError('--env must be dev or prod.');
   return { command: positional[0], domain: positional[1], prefix: positional[2], extra: positional.slice(3), flags };
 }
 
@@ -326,7 +306,7 @@ async function main(argv, opts = {}) {
     } = parseCli(argv);
     const handler = COMMANDS[command];
     if (!handler || !domain || !prefix || extra.length) {
-      throw new UsageError('Usage: script.js <status|run|logs> <domain> <prefix> [--env dev|prod] … (see the header of this file)');
+      throw new UsageError('Usage: script.js <status|run|logs> <domain> <name> … (see the header of this file)');
     }
     if (!PREFIX_RE.test(prefix)) throw new UsageError('Invalid prefix. Letters, digits, dash and underscore only.');
     client = createClient({
@@ -335,7 +315,7 @@ async function main(argv, opts = {}) {
       ...(command === 'run' ? { timeoutMs: RUN_TIMEOUT_MS } : {}),
     });
     const result = await handler(client, {
-      rootDir, prefix, env: flags.env, flags, sleep,
+      rootDir, prefix, flags, sleep,
     });
     stdout.write(`${hide(JSON.stringify(result, null, 2))}\n`);
     if (command === 'status' && !result.inSync) return BLOCKED;
@@ -360,5 +340,5 @@ if (require.main === module) {
 }
 
 module.exports = {
-  main, compare, newLogLines, parseQuery, scriptCodeFor,
+  main, compare, newLogLines, parseQuery,
 };

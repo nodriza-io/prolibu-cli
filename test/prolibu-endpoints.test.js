@@ -172,10 +172,6 @@ describe('preview and apply', () => {
     expect(calls.some((c) => c.method === 'PATCH' || c.method === 'POST')).toBe(false);
   });
 
-  test('warns about a dev script', async () => {
-    await run(['preview', D, plan({ endpointName: 'Orders push', method: 'POST', script: 'orders-dev', authentication: { enabled: true } })]);
-    expect(json().warnings.join(' ')).toContain('dev copy');
-  });
 });
 
 describe('call', () => {

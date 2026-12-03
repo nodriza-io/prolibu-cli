@@ -33,6 +33,8 @@ function systemAppend({ domain, production, topic, seed }) {
     `Its folder is accounts/${domain}/ and its API key is in accounts/${domain}/profile.json: use it through the skills' scripts, never print it.`,
     'Follow AGENTS.md: pick the prolibu-* skill for the task and follow .claude/skills/_shared/WRITE-FLOW.md before writing to the account.',
     'Keep replies short and concrete. Use AskUserQuestion when you need a decision from the person.',
+    'The page has a code editor for scripts and sites, a live preview of a site, and a Design tab. A message may start with a [Page context: …] line naming what the person has open: treat it as what "this file" or "this page" means.',
+    `Design drafts for proposals live in accounts/${domain}/design/<name>/: design.json ({ "title", "type": "layout" | "content" | "snippet", "width", "height" in px; a snippet has "height": null) and one self-contained HTML file per page (page-1.html, page-2.html…), each exactly width × height px with its CSS inline and its images inside the draft folder. The Design tab shows those pages as you write them. A draft is a local design to review: the platform's API cannot create or edit a design (see prolibu-document-design), so never present a draft as published.`,
     '',
     `Topic: "${topic.title}" (files in accounts/${domain}/ai/${topic.slug}/: subject.md, summary.md).`,
   ];

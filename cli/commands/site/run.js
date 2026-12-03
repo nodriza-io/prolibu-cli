@@ -1,4 +1,4 @@
-module.exports = async function runSite(env, flags, args) {
+module.exports = async function runSite(flags, args) {
   const inquirer = await import('inquirer');
   const path = require('path');
   const siteClient = require('../../../api/siteClient');
@@ -52,5 +52,5 @@ module.exports = async function runSite(env, flags, args) {
   const domainPath = path.join(process.cwd(), 'accounts', domain);
   await ensureDomainGit(domainPath, domain, flags.noGit);
 
-  await siteClient.runDevSite(sitePrefix, env, domain, apiKey, watchFlag, port, extensions);
+  await siteClient.runDevSite(sitePrefix, domain, apiKey, watchFlag, port, extensions);
 };

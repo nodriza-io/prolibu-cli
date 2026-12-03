@@ -1,6 +1,7 @@
-// Sites: accounts/<domain>/sites/<prefix>/public/ ↔ the Site records <prefix> (production) and
-// <prefix>-dev (development). Push mirrors ./prolibu site sync (metadata, then public/ zipped
-// as the package). Pull downloads the published package and writes it into public/.
+// Sites: accounts/<domain>/sites/<name>/public/ ↔ the Site record whose siteCode is <name>.
+// One folder, one record: to keep a copy for testing, clone the folder under another name.
+// Push mirrors ./prolibu site sync (metadata, then public/ zipped as the package). Pull
+// downloads the published package and writes it into public/.
 const fs = require('fs');
 const path = require('path');
 const axios = require('axios');
@@ -45,14 +46,14 @@ async function listRemote(ctx) {
 
 async function compare(ctx) {
   const rows = new Map();
-  for (const [name, local] of localSites(ctx)) rows.set(name, { name, local, prod: null, dev: null });
+  for (const [name, local] of localSites(ctx)) rows.set(name, { name, local, remote: null });
   const notes = [];
   if (ctx.apiKey) {
     for (const s of await listRemote(ctx)) {
       if (!s.siteCode) continue;
-      const { prefix, env } = c.splitCode(s.siteCode);
-      if (!rows.has(prefix)) rows.set(prefix, { name: prefix, local: null, prod: null, dev: null });
-      rows.get(prefix)[env] = remoteView(s);
+      const name = s.siteCode;
+      if (!rows.has(name)) rows.set(name, { name, local: null, remote: null });
+      rows.get(name).remote = remoteView(s);
     }
   } else {
     notes.push('No API key: only the local folder is shown.');
@@ -60,17 +61,17 @@ async function compare(ctx) {
   return { rows: [...rows.values()].sort(c.byName), notes };
 }
 
-async function pushOne(ctx, prefix, env, log) {
-  const folder = path.join(sitesDir(ctx), prefix);
+async function pushOne(ctx, name, log) {
+  const folder = path.join(sitesDir(ctx), name);
   const publicDir = path.join(folder, 'public');
-  if (!fs.existsSync(publicDir)) throw new Error('no public/ folder (build-tool sites are published with ./prolibu site prod)');
-  const code = c.codeFor(prefix, env);
+  if (!fs.existsSync(publicDir)) throw new Error('no public/ folder (build-tool sites are published with ./prolibu site deploy)');
+  const code = name;
   const configPath = path.join(folder, 'config.json');
   const config = c.readJson(configPath, {}) || {};
   const siteType = config.siteType || 'Static';
   const existing = await c.getOrNull(ctx, `/v2/site/${encodeURIComponent(code)}?select=_id%20siteCode`);
   if (!existing) {
-    await c.post(ctx, '/v2/site', { siteCode: code, siteName: `${prefix} - ${env === 'dev' ? 'Dev' : 'Prod'}`, siteType, active: true });
+    await c.post(ctx, '/v2/site', { siteCode: code, siteName: name, siteType, active: true });
     log(`  created ${code} on the platform`);
   }
   const readmePath = path.join(folder, 'README.md');
@@ -105,8 +106,8 @@ function storageUrlAllowed(url, ctx) {
   return u.hostname === ctx.domain || /^([a-z0-9.-]+\.)?amazonaws\.com$/.test(u.hostname);
 }
 
-async function pullOne(ctx, prefix, env, log) {
-  const code = c.codeFor(prefix, env);
+async function pullOne(ctx, name, log) {
+  const code = name;
   const s = await c.getOrNull(ctx, `/v2/site/${encodeURIComponent(code)}?select=${encodeURIComponent(SELECT)}`);
   if (!s) throw new Error(`${code} is not on the platform`);
   const pkgId = c.idOf(s.package);
@@ -124,7 +125,7 @@ async function pullOne(ctx, prefix, env, log) {
   } catch (err) {
     throw new Error(`package download failed: ${err.response ? err.response.status : err.code || err.message}`);
   }
-  const folder = path.join(sitesDir(ctx), prefix);
+  const folder = path.join(sitesDir(ctx), name);
   const publicDir = path.join(folder, 'public');
   if (fs.existsSync(publicDir)) fs.rmSync(publicDir, { recursive: true, force: true });
   const count = extractZip(buf, publicDir);
@@ -132,23 +133,25 @@ async function pullOne(ctx, prefix, env, log) {
   const config = c.readJson(configPath, {}) || {};
   config.siteType = s.siteType || config.siteType || 'Static';
   c.writeJson(configPath, config);
-  log(`  ${count} file(s) written to sites/${prefix}/public/`);
+  log(`  ${count} file(s) written to sites/${name}/public/`);
   return code;
 }
 
-async function push(ctx, { names, env = 'prod', log }) {
+async function push(ctx, { names, log }) {
   const list = names && names.length ? names : [...localSites(ctx).keys()];
-  log(`Pushing ${list.length} site(s) to ${ctx.domain} as ${c.envLabel(env)} copies`);
-  return c.runEach(list, log, (n) => pushOne(ctx, n, env, log), 'pushed');
+  log(`Pushing ${list.length} site(s) to ${ctx.domain}`);
+  return c.runEach(list, log, (n) => pushOne(ctx, n, log), 'pushed');
 }
 
-async function pull(ctx, { names, env = 'prod', log }) {
+async function pull(ctx, { names, log }) {
   let list = names && names.length ? names : null;
-  if (!list) {
-    list = (await listRemote(ctx)).filter((s) => s.siteCode && s.package).map((s) => c.splitCode(s.siteCode)).filter((x) => x.env === env).map((x) => x.prefix);
-  }
-  log(`Pulling ${list.length} site(s) from ${ctx.domain} (${c.envLabel(env)} copies)`);
-  return c.runEach(list, log, (n) => pullOne(ctx, n, env, log), 'pulled');
+  if (!list) list = (await listRemote(ctx)).filter((s) => s.siteCode && s.package).map((s) => s.siteCode);
+  log(`Pulling ${list.length} site(s) from ${ctx.domain}`);
+  return c.runEach(list, log, (n) => pullOne(ctx, n, log), 'pulled');
 }
 
-module.exports = { compare, push, pull, pushOne, pullOne, localSites, storageUrlAllowed };
+async function deleteRemote(ctx, name) {
+  try { await c.del(ctx, `/v2/site/${encodeURIComponent(name)}`); } catch (err) { if (err.status !== 404) throw err; }
+}
+
+module.exports = { compare, push, pull, pushOne, pullOne, deleteRemote, localSites, storageUrlAllowed };

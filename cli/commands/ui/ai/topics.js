@@ -196,6 +196,17 @@ function updateTopic(rootDir, domain, slug, patch) {
   return entry;
 }
 
+function deleteTopic(rootDir, domain, slug) {
+  const index = readIndex(rootDir, domain);
+  const i = index.topics.findIndex((t) => t.slug === slug);
+  if (i === -1) throw new Error(`No topic '${slug}'.`);
+  index.topics.splice(i, 1);
+  writeIndex(rootDir, domain, index);
+  const dir = topicDir(rootDir, domain, slug);
+  fs.rmSync(dir, { recursive: true, force: true });
+  return { ok: true };
+}
+
 function sessionsDir(rootDir, domain, slug) {
   return path.join(topicDir(rootDir, domain, slug), 'sessions');
 }
@@ -283,6 +294,7 @@ function appendMessage({ rootDir, domain, slug, session, message, secret }) {
   if (steps) m.steps = steps;
   if (message.usage) m.usage = message.usage;
   if (Array.isArray(message.attachments) && message.attachments.length) m.attachments = message.attachments.filter((a) => a && ATTACH_RE.test(a.file)).map((a) => ({ file: a.file, mediaType: a.mediaType }));
+  if (message.context && message.context.kind && message.context.name) m.context = { kind: String(message.context.kind), name: String(message.context.name), file: message.context.file ? String(message.context.file) : undefined };
   if (message.error && message.error.kind) m.error = { kind: String(message.error.kind).slice(0, 40), message: clip(redact(String(message.error.message || ''), secret), MAX_TOOL_TEXT) };
   session.messages.push(m);
   saveSession(session);
@@ -375,5 +387,5 @@ function usage(rootDir, domain) {
 }
 
 module.exports = {
-  PERMISSION_MODES, EFFORTS, MAX_IMAGE_BYTES, MAX_ATTACHMENTS, sniffImage, attachmentPath, saveAttachment, readAttachments, usage, aiDir, topicDir, slugify, currentUser, redact, listTopics, createTopic, updateTopic, getTopic, startSession, appendMessage, setProviderSession, regenerateTranscript, writeTopicFile, listSessions,
+  PERMISSION_MODES, EFFORTS, MAX_IMAGE_BYTES, MAX_ATTACHMENTS, sniffImage, attachmentPath, saveAttachment, readAttachments, usage, aiDir, topicDir, slugify, currentUser, redact, listTopics, createTopic, updateTopic, deleteTopic, getTopic, startSession, appendMessage, setProviderSession, regenerateTranscript, writeTopicFile, listSessions,
 };

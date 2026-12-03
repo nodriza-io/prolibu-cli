@@ -410,7 +410,7 @@ async function runChecks({ file, rootDir, config, objectType, tokenRe, unauthori
     globalThis.lifecycleHooks = [];
     globalThis.eventName = 'ApiRun';
     globalThis.eventData = {};
-    globalThis.scriptCode = 'adapter-check-dev';
+    globalThis.scriptCode = 'adapter-check';
     setRun([]);
 
     const vendorDir = path.dirname(file);

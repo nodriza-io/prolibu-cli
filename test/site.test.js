@@ -135,7 +135,7 @@ describe('Prolibu CLI - Sites', () => {
 
   describe('Dev Command', () => {
     it('should execute dev command and upload site package', () => {
-      const cmd = `./site dev \
+      const cmd = `./site deploy \
         --domain ${config.domain} \
         --prefix ${siteCode} \
         --apikey ${config.apiKey}`;
@@ -162,7 +162,7 @@ describe('Prolibu CLI - Sites', () => {
       const axios = require('axios');
       const apiKey = config.apiKey;
       const domain = config.domain;
-      const siteCodeRemote = `${siteCode}-dev`;
+      const siteCodeRemote = siteCode;
       const baseUrl = `https://${domain}/v2/site/${siteCodeRemote}`;
       const headers = { Authorization: `Bearer ${apiKey}` };
 

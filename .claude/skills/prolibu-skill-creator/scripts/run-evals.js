@@ -53,7 +53,7 @@ function defaultTools(cwd) {
     }
   }
   return tools.concat([
-    'Bash(./prolibu script dev:*)', 'Bash(./prolibu site dev:*)',
+    'Bash(./prolibu script deploy:*)', 'Bash(./prolibu site deploy:*)',
     'Bash(./prolibu object list:*)', 'Bash(./prolibu object pull:*)',
     'Bash(ls:*)', 'Bash(mkdir:*)', 'Bash(cp:*)',
     'Read', 'Glob', 'Grep',

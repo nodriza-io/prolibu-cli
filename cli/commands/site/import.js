@@ -66,6 +66,5 @@ module.exports = async function importSite(flags) {
 
   const chalk = (await import('chalk')).default;
   console.log('\nNext steps:');
-  console.log(`To start development, run:\n  ${chalk.green(`./prolibu site dev --domain ${domain} --prefix ${sitePrefix} --watch`)}`);
-  console.log(`To start production, run:\n  ${chalk.green(`./prolibu site prod --domain ${domain} --prefix ${sitePrefix}`)}`);
+  console.log(`To deploy and watch, run:\n  ${chalk.green(`./prolibu site deploy --domain ${domain} --prefix ${sitePrefix} --watch`)}`);
 };

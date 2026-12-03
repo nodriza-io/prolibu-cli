@@ -1,4 +1,4 @@
-module.exports = async function runScript(env, flags, args) {
+module.exports = async function runScript(flags, args) {
   const inquirer = await import('inquirer');
   const path = require('path');
   const apiClient = require('../../../api/scriptClient');
@@ -36,6 +36,6 @@ module.exports = async function runScript(env, flags, args) {
   await ensureDomainGit(domainPath, domain, flags.noGit);
 
   const { runPrompts } = require('../../core/prompts');
-  await runPrompts(env, scriptPrefix, domain);
-  await apiClient.runDevScript(scriptPrefix, env, domain, watchFlag, fileName);
+  await runPrompts('deploy', scriptPrefix, domain);
+  await apiClient.runDevScript(scriptPrefix, domain, watchFlag, fileName);
 };

@@ -226,7 +226,7 @@ function listLocalResources(dir) {
     }
     resources[type.key] = items;
   }
-  const known = new Set(['scripts', 'sites', 'plugins', 'vt', 'objects']);
+  const known = new Set(['scripts', 'sites', 'plugins', 'vt', 'objects', 'design']);
   resources.other = subDirs(dir).filter((name) => !known.has(name)).map((name) => ({ name, detail: '' }));
   return resources;
 }

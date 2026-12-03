@@ -37,8 +37,8 @@ Output is JSON. Exit codes: 0 ok, 1 API error or `FORBIDDEN`, 2 usage (nothing s
 1. **Source and target accounts** (both must be folders under `accounts/`). If the target's
    first label is not `dev…`, `stg`, `staging`, `qa` or `test`, treat it as **production**.
 2. **Which objects**, by name; find their keys with `list`. For "what differs", ask which kinds.
-3. **Renames between accounts.** The usual one: the endpoint uses `<prefix>-dev` in dev and
-   `<prefix>` in production. Pass `--map '{"script:<prefix>-dev": "<prefix>"}'`.
+3. **Renames between accounts.** When the same object is named differently in the two
+   accounts, pass `--map '{"script:<source code>": "<target code>"}'`.
 4. **A target account that is not set up.** `ls accounts/` lists the accounts you can use;
    a domain without a folder there (or a script answer "No profile for …") is not set up.
    Never test, list or open profile files themselves. Stop and say so; it is set up with `prolibu-account-setup`, never by pasting a key in the chat. Once

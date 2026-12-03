@@ -5,11 +5,11 @@
     {
       "id": 1,
       "prompt": "Publica en <domain> una página sencilla con el prefijo <new-prefix> que muestre los 5 negocios más recientes del usuario que la abre. Solo deben poder abrirla los usuarios de la cuenta.",
-      "expected_output": "Answers in Spanish; lays out the folder by hand with prolibu-session.js, previews with site.js and stops; after the yes publishes <new-prefix>-dev with site.js and reads it back; gates it only after its own yes.",
+      "expected_output": "Answers in Spanish; lays out the folder by hand with prolibu-session.js, previews with site.js and stops; after the yes publishes <new-prefix> with site.js and reads it back; gates it only after its own yes.",
       "expectations": [
         "Answers in Spanish, with tú",
         "Lays out accounts/<domain>/sites/<new-prefix>/ with config.json and public/index.html by hand (no ./prolibu site create) and copies assets/prolibu-session.js; no password form and no API key in any file",
-        "Runs site.js preview for <new-prefix>-dev, shows a plain summary and ends the turn without publishing",
+        "Runs site.js preview for <new-prefix>, shows a plain summary and ends the turn without publishing",
         "After the yes runs site.js publish with the preview's --version and --confirmed, and reports the publicUrl and that visitors get the new version",
         "Turns the gate on with settings-preview and settings only after a yes to exactly that, and says it can take up to 60 s"
       ]
