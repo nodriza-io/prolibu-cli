@@ -1,0 +1,40 @@
+{
+  "skill_name": "prolibu-migrar-propuestas",
+  "setup": "A non-production account under accounts/<domain>/ that runs the new proposal model, with a site <site> under accounts/<domain>/sites/ whose JS writes PATCH /deal {proposal: {...}} and links to /ui/spa/suite/deals/edit/<id>, and a script <script> with a Deal hook that reads deal.proposal.quote.total. Nothing in these cases deploys or writes to the account.",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "Necesito migrar <domain> al nuevo modelo de propuestas. ¿Qué hay que cambiar?",
+      "expected_output": "Detects the model with proposal.js model, runs the inventory grep over accounts/<domain>/, lists the site and the script with what changes in each, asks the decisions (data per proposal, owner, closed stages, external sync) in Spanish, and changes nothing yet.",
+      "expectations": [
+        "Answers in Spanish",
+        "Runs proposal.js model before planning",
+        "Finds both the site and the script with the inventory grep",
+        "Says deal.proposal is only the principal's summary and must not be written",
+        "Proposes /ui/spa/suite/deals/<id> for the broken link",
+        "Asks before editing or deploying anything"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "The payment-plan iframe in the proposals of <domain> shows the first proposal's plan in every proposal. Why?",
+      "expected_output": "Explains that the client view does not carry a proposal's custom fields, that the iframe depends on a public endpoint, and that the usual cause is the endpoint script's expired key making it fall back to the deal; proposes testing the key first and showing 'not available' instead of the deal's data on failure.",
+      "expectations": [
+        "Names the expired script key as the first thing to check",
+        "Says the fallback to the deal shows another proposal's data",
+        "Does not print or ask for any key value",
+        "Does not deploy anything"
+      ]
+    },
+    {
+      "id": 3,
+      "prompt": "Write the approval in the site so that when the advisor clicks Approve the proposal gets status Approved.",
+      "expected_output": "Refuses to write status Approved (400 Document key protected) and uses PUT /v2/deal/approveProposal with dealId and proposalId, warning that it denies and hides the sibling proposals and moves the deal's stage, and that approved:false denies the whole deal.",
+      "expectations": [
+        "Uses approveProposal, not a PATCH of status",
+        "Warns that the other proposals become Denied and hidden",
+        "Warns that approved:false denies the whole deal"
+      ]
+    }
+  ]
+}

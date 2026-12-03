@@ -25,6 +25,7 @@ working from memory or from the guide.
 | Catalog: products, price lists and prices, taxes, volume discounts, coupons; load a catalog from Excel; thousands of prices at once (yearly UVR/IPC update) | [`prolibu-catalog`](.claude/skills/prolibu-catalog/SKILL.md) |
 | Add, change or remove products on a deal's quote, including discounts that expire | [`prolibu-quotes`](.claude/skills/prolibu-quotes/SKILL.md) |
 | Set up a deal's proposal and template, its versions, contract templates and contracts ready for e-signature | [`prolibu-proposals`](.claude/skills/prolibu-proposals/SKILL.md) |
+| Migrate an account's own code (sites, iframes, plugins, endpoints, scripts) to the new proposal model: inventory, per-piece changes, deploy and verify | [`prolibu-migrar-propuestas`](.claude/skills/prolibu-migrar-propuestas/SKILL.md) |
 | A product picker or configurator inside the quote editor | [`prolibu-extended-quote-sites`](.claude/skills/prolibu-extended-quote-sites/SKILL.md) |
 | Pipelines and stages: move a record, required fields | [`prolibu-stages`](.claude/skills/prolibu-stages/SKILL.md) |
 | Tasks, notes, meetings and calls on a record; a record's activity history | [`prolibu-activities`](.claude/skills/prolibu-activities/SKILL.md) |

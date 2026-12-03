@@ -59,3 +59,6 @@ comes from the app's Share button.
 
 Cloning a proposal, choosing the principal, reordering, publishing, deleting, and editing
 quote lines on a proposal record. `prolibu-quotes` still writes the deal-model quote.
+
+To move an account's own sites, iframes, endpoints and scripts to this model, use
+`prolibu-migrar-propuestas`.
