@@ -65,8 +65,9 @@ an asset other than the icon).
 
 `plugin create` makes one record, `<prefix>`, named after the folder. Nothing in the platform
 ever loads a plugin from the developer's machine. Local development is the **Plugin Studio**
-that `plugin dev` serves with Vite (`index.html` with `context.json` as sample data). With
-`--watch` it pushes `config.json`'s description and `README.md` to the record.
+that `plugin dev` serves with Vite (`index.html` with `context.json` as sample data). It is
+local only: it needs no API key and neither reads nor writes the record. The description and
+`README.md` reach the record on `plugin deploy`.
 
 The Studio listens on the local network (`--host`) and exposes a publish endpoint that runs
 `plugin deploy` with the local key and no authentication. Run it only on a trusted network and

@@ -10,8 +10,9 @@ module.exports = async function runPlugin(mode, flags) {
 
   let domain = flags.domain;
   let pluginPrefix = flags.prefix || flags.pluginPrefix;
-  let watch = flags.watch || flags.w;
   let port = flags.port || 4500;
+  // The dev server is local: only a deploy reads or writes the account.
+  const deploying = mode !== 'dev';
 
   // 1. Domain
   if (!domain) {
@@ -36,8 +37,8 @@ module.exports = async function runPlugin(mode, flags) {
   }
 
   // Get API key from profile
-  const apiKey = config.get('apiKey', domain);
-  if (!apiKey) {
+  const apiKey = deploying ? config.get('apiKey', domain) : null;
+  if (deploying && !apiKey) {
     console.error(`No API key found for domain '${domain}'. Run 'prolibu plugin create' first.`);
     process.exit(1);
   }
@@ -68,10 +69,12 @@ module.exports = async function runPlugin(mode, flags) {
   const pluginName = pascalCase(pluginPrefix);
 
   // Ensure plugin exists on the API
-  const pluginData = await pluginClient.ensurePluginExists(domain, apiKey, pluginCode);
-  if (!pluginData) {
-    console.error(`Could not ensure plugin '${pluginCode}' exists on the server.`);
-    process.exit(1);
+  if (deploying) {
+    const pluginData = await pluginClient.ensurePluginExists(domain, apiKey, pluginCode);
+    if (!pluginData) {
+      console.error(`Could not ensure plugin '${pluginCode}' exists on the server.`);
+      process.exit(1);
+    }
   }
 
   const chalk = (await import('chalk')).default;
@@ -101,11 +104,6 @@ module.exports = async function runPlugin(mode, flags) {
       console.error(chalk.red(`Failed to start Vite: ${err.message}`));
       process.exit(1);
     });
-
-    // Watch for config changes and sync to API
-    if (watch) {
-      setupWatchers(domain, apiKey, pluginCode, pluginDir, configPath, readmePath, chalk);
-    }
 
     // Handle process termination
     process.on('SIGINT', () => {
@@ -234,48 +232,3 @@ module.exports = async function runPlugin(mode, flags) {
     }
   }
 };
-
-// Setup file watchers for dev mode
-function setupWatchers(domain, apiKey, pluginCode, pluginDir, configPath, readmePath, chalk) {
-  const fs = require('fs');
-  const pluginClient = require('../../../api/pluginClient');
-
-  console.log(chalk.gray('[WATCH] Watching for config and README changes...\n'));
-
-  // Watch config.json
-  if (fs.existsSync(configPath)) {
-    fs.watchFile(configPath, { interval: 500 }, async (curr, prev) => {
-      if (curr.mtime !== prev.mtime) {
-        try {
-          const configData = JSON.parse(fs.readFileSync(configPath, 'utf8'));
-
-          if (configData.variables) {
-            await pluginClient.patchPlugin(domain, apiKey, pluginCode, configData.variables, 'variables');
-          }
-          if (configData.description) {
-            await pluginClient.patchPlugin(domain, apiKey, pluginCode, configData.description, 'description');
-          }
-
-          console.log(chalk.green(`[SYNC] config.json synced to '${pluginCode}'`));
-        } catch (err) {
-          console.error(chalk.red(`[ERROR] Failed to sync config.json: ${err.message}`));
-        }
-      }
-    });
-  }
-
-  // Watch README.md
-  if (fs.existsSync(readmePath)) {
-    fs.watchFile(readmePath, { interval: 500 }, async (curr, prev) => {
-      if (curr.mtime !== prev.mtime) {
-        try {
-          const readme = fs.readFileSync(readmePath, 'utf8');
-          await pluginClient.patchPlugin(domain, apiKey, pluginCode, readme, 'readme');
-          console.log(chalk.green(`[SYNC] README.md synced to '${pluginCode}'`));
-        } catch (err) {
-          console.error(chalk.red(`[ERROR] Failed to sync README.md: ${err.message}`));
-        }
-      }
-    });
-  }
-}

@@ -63,11 +63,9 @@ If `accounts/` has several domains, ask which one.
 4. **Try it locally.** Tell the user to run, in their own terminal,
    `./prolibu plugin dev --domain <domain> --prefix <prefix>` and open
    `http://localhost:<port>` (port from `settings.json`, 4500 by default; `--port` is ignored).
-   That is the Plugin Studio. It writes nothing as long as the record exists (step 2) and
-   `--watch` is left out: with `--watch` it pushes the description and `README.md` to the
-   record, and for a code that has no record it creates one, active and empty. Never start it
-   yourself: it runs until stopped. Its "publish" button publishes the plugin for the whole
-   account; do not use it.
+   That is the Plugin Studio: a local server that reads and writes nothing on the account.
+   Never start it yourself: it runs until stopped. Its "publish" button is the exception: it
+   runs a deploy and publishes the plugin for the whole account; do not use it.
 5. **Preview the publish.** `preview-publish` builds `dist/` and blocks when `dist/<prefix>.js`
    is missing or no `containerId` is `<prefix>-plugin` / `<prefix>`. Tell the user the version
    change, whether it goes live, and that the bundle is public.
@@ -94,8 +92,7 @@ the steps.
 - **Publishing order.** The CLI patches description, name, version, `active: true`, the
   options schema, readme and icon, then uploads the package last. A failed package leaves the
   metadata new and the bundle gone.
-- **`config.json` `variables` never reach the server** (the record has no such field), even
-  though `--watch` prints `[SYNC]`.
+- **`config.json` `variables` never reach the server**: the record has no such field.
 - **Everything published is public**: the bundle, every file in `src/assets` and the package
   zip are served without a session. Deactivating or deleting the record does not reliably stop
   that; the files stay under Files › `public/plugins/<code>/`.
@@ -127,7 +124,7 @@ the steps.
   `accounts/<d>/profile.json` (`create` rewrites that file on every run). `--profile` is refused
   for `create` and `publish`, because the CLI always writes with `profile.json`.
 - Run any `./prolibu plugin` command by hand from an agent, or the Studio's publish button.
-- Trust `[DONE]` or `[SYNC]` from the CLI.
+- Trust `[DONE]` from the CLI.
 - Rename `containerId`, add a named export, or ship more than one component expecting the
   editor to show the others' options.
 - Put keys, tokens, customer data or anything private in the bundle or `src/assets`.
