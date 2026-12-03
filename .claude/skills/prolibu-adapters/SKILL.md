@@ -71,7 +71,7 @@ If `lib/vendors/<vendor>/` already exists, extend that adapter instead of adding
 7. **Wire it.** `outbound <vendor> --domain <d> --prefix <p>` previews the hook script; agree the
    failure policy, then `--confirmed`. It covers Contact; for Company or Deal add a config entry
    with its own map and target, and list the object in `lifecycleHooks`. Lay out `config.json` with `lifecycleHooks: ["Contact"]`
-   and no `variables` key, and deploy to dev with the `prolibu-scripts` skill.
+   and no `variables` key, and deploy it with the `prolibu-scripts` skill.
 8. **Hand over what only the user can do:** an admin enables lifecycle hooks for the object; the
    user stores `<vendor>-base-url`, `<vendor>-api-key` (or client id/secret/token URL) as script
    variables in the app; they try one QA record against the vendor's sandbox.
@@ -126,7 +126,8 @@ Details and evidence are in `references/adapter-contract.md` and `references/out
 - Put credentials, tokens or customer data in code, tests, commands, `config.json` or logs.
 - Call the real vendor from tests or from `check`; never ask the user for production keys.
 - Retry 429/5xx inside a hook, or add network calls to the constructor.
-- Deploy to production or activate both script copies without the user's explicit yes.
+- Deploy on a production account, or leave a script and a clone of it both active, without the
+  user's explicit yes.
 - Edit another vendor's adapter in the same change without saying so.
 
 ## Writing to an account

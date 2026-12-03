@@ -12,7 +12,7 @@ const SELLER_KEY = 'seller-key-654321';
 const WS_FULL = 'a'.repeat(24);
 const WS_OFF = 'b'.repeat(24);
 const WS_MINE = 'c'.repeat(24);
-const SITE_OK = `https://${D}/site/qa-skills-xq-dev/`;
+const SITE_OK = `https://${D}/site/qa-skills-xq/`;
 
 let rootDir;
 let out;
@@ -36,7 +36,7 @@ function freshState() {
       { _id: WS_MINE, workspaceName: 'Mine', updatedAt: 'T3' },
     ],
     sites: [
-      { _id: '1'.repeat(24), siteCode: 'qa-skills-xq-dev', active: true, package: 'pkg' },
+      { _id: '1'.repeat(24), siteCode: 'qa-skills-xq', active: true, package: 'pkg' },
       { _id: '2'.repeat(24), siteCode: 'other', active: true, package: 'pkg' },
       { _id: '3'.repeat(24), siteCode: 'unpublished', active: true },
     ],

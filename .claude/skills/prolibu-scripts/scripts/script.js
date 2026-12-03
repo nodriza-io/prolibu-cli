@@ -68,13 +68,6 @@ function variableKeys(list) {
   return (Array.isArray(list) ? list : []).map((v) => v && v.key).filter(Boolean);
 }
 
-function fires(script) {
-  if (!script || !script.active) return false;
-  return (script.lifecycleHooks || []).length > 0
-    || Boolean(script.scheduledTask && script.scheduledTask.periodicity)
-    || script.runOnQuoteCalculate === true;
-}
-
 // Compares what the account holds with the local folder. Variable values are never printed.
 function compare(local, account) {
   const problems = [];

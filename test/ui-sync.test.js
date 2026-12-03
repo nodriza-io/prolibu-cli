@@ -95,7 +95,7 @@ describe('sync modules', () => {
     write(path.join(acc, 'scripts', 'hook-a', 'lib', 'x.js'), 'module.exports = () => 42;\n');
     write(path.join(acc, 'scripts', 'hook-a', 'config.json'), JSON.stringify({ variables: [{ key: 'A', value: '1' }], lifecycleHooks: ['Contact'] }));
     write(path.join(acc, 'scripts', 'hook-a', 'README.md'), '# hook a\n');
-    mock.seed('script', { scriptCode: 'hook-a', scriptName: 'hook-a', active: true, lifecycleHooks: ['Contact'], code: '//prod' });
+    mock.seed('script', { scriptCode: 'hook-a', scriptName: 'hook-a', active: true, lifecycleHooks: ['Contact'], code: '// on the platform' });
     mock.seed('script', { scriptCode: 'hook-b-dev', scriptName: 'hook-b', active: false, lifecycleHooks: ['Deal'], variables: [{ key: 'B' }], readme: '# b', code: '// bundled b', git: { repositoryUrl: 'https://x/y.git' } });
     write(path.join(acc, 'sites', 'portal', 'public', 'index.html'), '<h1>portal</h1>');
     write(path.join(acc, 'sites', 'portal', 'config.json'), JSON.stringify({ siteType: 'SPA' }));

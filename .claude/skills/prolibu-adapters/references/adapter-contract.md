@@ -17,7 +17,7 @@ adapter must work with only what the sandbox gives (details in
 | --- | --- |
 | global `axios` (a real axios: `create`, `get`, `post`, interceptors) | `require('axios')`, any Node built-in (`crypto`, `fs`, `http`…) |
 | `variables` (`[{ key, value }]` at the start of the run), `setVariable(key, value)` | `process`, `Buffer`, `URL`, `fetch`, `atob`, `btoa`, `TextEncoder` |
-| `env` (`"prod"` only when the script code ends in `-prod`; the CLI's copies get `"dev"`) | `module`, `global` |
+| `env` (`"prod"` only when the script code ends in `-prod`; any other name gets `"dev"`) | `module`, `global` |
 | `URLSearchParams`, timers, ECMAScript built-ins, `console` | |
 
 For base64 (a Basic auth header) write it by hand; for SHA-256/HMAC use `lib/utils/hmacSha256`.

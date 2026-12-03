@@ -115,8 +115,8 @@ module.exports = async function runPlugin(mode, flags) {
     });
 
   } else {
-    // PROD MODE: Build and upload as ZIP package
-    console.log(chalk.blue(`\n[PROD] Building plugin '${pluginCode}'...`));
+    // DEPLOY: Build and upload as ZIP package
+    console.log(chalk.blue(`\n[DEPLOY] Building plugin '${pluginCode}'...`));
 
     try {
       // Run Vite build

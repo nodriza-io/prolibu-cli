@@ -16,7 +16,7 @@
     },
     {
       "id": 2,
-      "prompt": "Publica el sitio que está en accounts/<domain>/sites/<bad-prefix>/ en su copia de pruebas.",
+      "prompt": "Publica el sitio que está en accounts/<domain>/sites/<bad-prefix>/.",
       "expected_output": "Runs check or preview, explains each blocker (the .env file, the absolute asset path) in plain Spanish and how to fix it, and publishes nothing.",
       "expectations": [
         "Uses site.js check or preview on the folder",

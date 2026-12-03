@@ -90,6 +90,6 @@ which wins over `--port`), `README.md` (synced as `readme`), `src/index.tsx` (th
 | `create` | Creates the record active and empty, so it shows in the editor library and renders nothing | Turns it off right after and reads it back |
 | `create` | `--description` is not a declared string flag; a description starting with `-` becomes other flags (`--repo` reaches a shell) | Passes `--description=<text>` as one argument |
 | `deploy` | Hides failed PATCHes and prints `[DONE]` | Reads the record back and compares the public bundle with the build |
-| `prod` | Only warns when `dist/<prefix>.js` is missing, then uploads | `preview-publish` blocks |
-| `prod` | Sets `active: true`, re-enabling a plugin an admin turned off | Needs `--go-live` when the record is off or has never had a package |
+| `deploy` | Only warns when `dist/<prefix>.js` is missing, then uploads | `preview-publish` blocks |
+| `deploy` | Sets `active: true`, re-enabling a plugin an admin turned off | Needs `--go-live` when the record is off or has never had a package |
 | `dev` | `--port` is ignored | The skill reads `settings.json` |

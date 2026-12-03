@@ -133,23 +133,23 @@ describe('Prolibu CLI - Sites', () => {
     });
   });
 
-  describe('Dev Command', () => {
-    it('should execute dev command and upload site package', () => {
+  describe('Deploy Command', () => {
+    it('should deploy and upload the site package', () => {
       const cmd = `./site deploy \
         --domain ${config.domain} \
         --prefix ${siteCode} \
         --apikey ${config.apiKey}`;
         
-      let devError = null;
+      let deployError = null;
       try {
         execSync(cmd, { stdio: 'inherit' });
       } catch (e) {
-        devError = e;
+        deployError = e;
       }
-      expect(devError).toBeNull();
+      expect(deployError).toBeNull();
     });
 
-    it('should create dist.zip after dev command', () => {
+    it('should create dist.zip after the deploy', () => {
       const distZipPath = path.join(siteFolder, 'dist.zip');
       expect(fs.existsSync(distZipPath)).toBe(true);
       

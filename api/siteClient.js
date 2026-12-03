@@ -185,9 +185,6 @@ async function createSite(sitePrefix, domain, siteType, gitRepo) {
 }
 
 /**
- * Runs the site in the specified environment and watches for changes
- */
-/**
  * Detect if a site project uses a build tool (Vite, etc.)
  * Returns { hasBuild, packageJson, buildScript, devScript, outputDir } or null
  */

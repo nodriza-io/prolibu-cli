@@ -178,7 +178,7 @@ function cmdOutbound(positional, flags, ctx) {
     file: rel,
     lifecycleHooks: ['Contact'],
     variables,
-    nextStep: 'Lay out config.json and deploy with the prolibu-scripts skill (dev first). The user stores the variables '
+    nextStep: 'Lay out config.json and deploy with the prolibu-scripts skill. The user stores the variables '
       + 'in the app; never put their values in this repo.',
   };
 }

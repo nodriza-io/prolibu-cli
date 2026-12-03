@@ -337,10 +337,10 @@ describe('site.js', () => {
   });
 
   test('preview of a new site writes nothing and tells the agent to stop', async () => {
-    const { code, json } = await run('preview', D, 'demo-dev', goodSite());
+    const { code, json } = await run('preview', D, 'demo', goodSite());
     expect(code).toBe(0);
     expect(json.action).toBe('create');
-    expect(json.site).toMatchObject({ siteCode: 'demo-dev', siteName: 'demo-dev', siteType: 'Static' });
+    expect(json.site).toMatchObject({ siteCode: 'demo', siteName: 'demo', siteType: 'Static' });
     expect(json.nextStep).toContain('STOP HERE');
     expect(json.nextStep).toContain(`--version ${json.version}`);
     expect(writes()).toHaveLength(0);
@@ -348,24 +348,27 @@ describe('site.js', () => {
 
   test('publish refuses without --confirmed, with a stale version, or on a production account without --prod', async () => {
     const dir = goodSite();
-    const { json } = await run('preview', D, 'demo-dev', dir);
-    expect((await run('publish', D, 'demo-dev', dir, '--version', json.version)).code).toBe(2);
+    const { json } = await run('preview', D, 'demo', dir);
+    expect((await run('publish', D, 'demo', dir, '--version', json.version)).code).toBe(2);
     // The gate is the account's domain: acme looks like production, dev99 does not.
+    expect((await run('publish', PROD_D, 'demo', dir, '--version', json.version, '--confirmed')).code).toBe(2);
+    expect(err).toContain('--prod');
+    // A code that ends in -dev earns no exemption on a production account.
     expect((await run('publish', PROD_D, 'demo-dev', dir, '--version', json.version, '--confirmed')).code).toBe(2);
     expect(err).toContain('--prod');
     write(`accounts/${D}/sites/demo/public/index.html`, PAGE.replace('v1', 'v2'));
-    expect((await run('publish', D, 'demo-dev', dir, '--version', json.version, '--confirmed')).code).toBe(3);
+    expect((await run('publish', D, 'demo', dir, '--version', json.version, '--confirmed')).code).toBe(3);
     expect(writes()).toHaveLength(0);
   });
 
   test('publish creates the site, uploads the zip as multipart and reads back what visitors get', async () => {
     const dir = goodSite();
-    const { json: p } = await run('preview', D, 'demo-dev', dir);
-    const { code, json } = await run('publish', D, 'demo-dev', dir, '--version', p.version, '--confirmed');
+    const { json: p } = await run('preview', D, 'demo', dir);
+    const { code, json } = await run('publish', D, 'demo', dir, '--version', p.version, '--confirmed');
     expect(code).toBe(0);
     expect(json.action).toBe('created');
     const w = writes();
-    expect(w.map((c) => `${c.method} ${c.path} ${c.multipart}`)).toEqual(['POST /v2/site false', 'PATCH /v2/site/demo-dev true']);
+    expect(w.map((c) => `${c.method} ${c.path} ${c.multipart}`)).toEqual(['POST /v2/site false', 'PATCH /v2/site/demo true']);
     expect(json.package.storedMatches).toBe(true);
     expect(json.live).toMatchObject({ status: 200, servesNewVersion: true });
     expect(json.live.assets).toEqual([{ path: 'style.css', status: 200 }]);
@@ -375,20 +378,20 @@ describe('site.js', () => {
 
   test('a replace saves the live package first, and publishing that backup rolls back', async () => {
     const dir = goodSite();
-    let { json: p } = await run('preview', D, 'demo-dev', dir);
-    await run('publish', D, 'demo-dev', dir, '--version', p.version, '--confirmed');
+    let { json: p } = await run('preview', D, 'demo', dir);
+    await run('publish', D, 'demo', dir, '--version', p.version, '--confirmed');
     const v1Sha = state.servedIndexSha;
     write(`accounts/${D}/sites/demo/public/index.html`, PAGE.replace('v1', 'v2'));
-    ({ json: p } = await run('preview', D, 'demo-dev', dir));
+    ({ json: p } = await run('preview', D, 'demo', dir));
     expect(p.action).toBe('replace');
     expect(p.replaces.sha256).toBe(sha(state.liveZip));
-    const { json } = await run('publish', D, 'demo-dev', dir, '--version', p.version, '--confirmed');
+    const { json } = await run('publish', D, 'demo', dir, '--version', p.version, '--confirmed');
     expect(json.backup.sha256).toBe(p.replaces.sha256);
     expect(fs.existsSync(json.backup.path)).toBe(true);
     expect(state.servedIndexSha).not.toBe(v1Sha);
-    ({ json: p } = await run('preview', D, 'demo-dev', json.backup.path));
+    ({ json: p } = await run('preview', D, 'demo', json.backup.path));
     expect(p.blockers).toEqual([]);
-    const back = await run('publish', D, 'demo-dev', json.backup.path, '--version', p.version, '--confirmed');
+    const back = await run('publish', D, 'demo', json.backup.path, '--version', p.version, '--confirmed');
     expect(back.code).toBe(0);
     expect(state.servedIndexSha).toBe(v1Sha);
     expect(back.json.live.servesNewVersion).toBe(true);
@@ -396,20 +399,20 @@ describe('site.js', () => {
 
   test('a backup that does not match its checksum stops the publish before any write', async () => {
     const dir = goodSite();
-    let { json: p } = await run('preview', D, 'demo-dev', dir);
-    await run('publish', D, 'demo-dev', dir, '--version', p.version, '--confirmed');
+    let { json: p } = await run('preview', D, 'demo', dir);
+    await run('publish', D, 'demo', dir, '--version', p.version, '--confirmed');
     state.files[state.site.package].sha256 = 'f'.repeat(64);
     calls2 = [];
-    ({ json: p } = await run('preview', D, 'demo-dev', dir));
-    const { code } = await run('publish', D, 'demo-dev', dir, '--version', p.version, '--confirmed');
+    ({ json: p } = await run('preview', D, 'demo', dir));
+    const { code } = await run('publish', D, 'demo', dir, '--version', p.version, '--confirmed');
     expect(code).toBe(1);
     expect(err).toContain('checksum');
     expect(writes()).toHaveLength(0);
   });
 
   test('a site created by another user is blocked: the server would empty it', async () => {
-    state.site = { siteCode: 'demo-dev', siteName: 'x', siteType: 'Static', createdBy: OTHER, updatedAt: 't0' };
-    const { code, json } = await run('preview', D, 'demo-dev', goodSite());
+    state.site = { siteCode: 'demo', siteName: 'x', siteType: 'Static', createdBy: OTHER, updatedAt: 't0' };
+    const { code, json } = await run('preview', D, 'demo', goodSite());
     expect(code).toBe(3);
     expect(json.blockers.map((b) => b.rule)).toEqual(['notCreator']);
     expect(json.nextStep).toContain('do not publish');
@@ -418,9 +421,9 @@ describe('site.js', () => {
   });
 
   test('the creator is named when the key may read users', async () => {
-    state.site = { siteCode: 'demo-dev', siteName: 'x', siteType: 'Static', createdBy: OTHER, updatedAt: 't0' };
+    state.site = { siteCode: 'demo', siteName: 'x', siteType: 'Static', createdBy: OTHER, updatedAt: 't0' };
     state.otherUserReadable = true;
-    const { json } = await run('preview', D, 'demo-dev', goodSite());
+    const { json } = await run('preview', D, 'demo', goodSite());
     expect(json.blockers[0].creator).toMatchObject({ name: 'Producto QA', email: 'producto@example.com' });
     expect(json.blockers[0].message).toMatch(/^Producto QA \(producto@example\.com\) created this site.*also for an admin.*Producto QA's API key/);
   });
@@ -451,27 +454,27 @@ describe('site.js', () => {
 
   test('a failed upload after a backup tells how to put the old site back', async () => {
     const dir = goodSite();
-    let { json: p } = await run('preview', D, 'demo-dev', dir);
-    await run('publish', D, 'demo-dev', dir, '--version', p.version, '--confirmed');
+    let { json: p } = await run('preview', D, 'demo', dir);
+    await run('publish', D, 'demo', dir, '--version', p.version, '--confirmed');
     write(`accounts/${D}/sites/demo/public/index.html`, PAGE.replace('v1', 'v3'));
-    ({ json: p } = await run('preview', D, 'demo-dev', dir));
+    ({ json: p } = await run('preview', D, 'demo', dir));
     state.uploadFails = true;
-    const { code } = await run('publish', D, 'demo-dev', dir, '--version', p.version, '--confirmed');
+    const { code } = await run('publish', D, 'demo', dir, '--version', p.version, '--confirmed');
     expect(code).toBe(1);
     expect(err).toContain('prolibu-sites-backups');
   });
 
   test('settings preview and apply change only what differs, and read back the gate', async () => {
     const dir = goodSite();
-    const { json: p } = await run('preview', D, 'demo-dev', dir);
-    await run('publish', D, 'demo-dev', dir, '--version', p.version, '--confirmed');
+    const { json: p } = await run('preview', D, 'demo', dir);
+    await run('publish', D, 'demo', dir, '--version', p.version, '--confirmed');
     calls2 = [];
-    const { json: sp } = await run('settings-preview', D, 'demo-dev', '--gate', 'on', '--active', 'on');
+    const { json: sp } = await run('settings-preview', D, 'demo', '--gate', 'on', '--active', 'on');
     expect(sp.changes).toEqual({ authenticationRequired: { from: false, to: true } });
     expect(sp.nextStep).toContain('STOP HERE');
     expect(writes()).toHaveLength(0);
-    expect((await run('settings', D, 'demo-dev', '--gate', 'on', '--version', 'stale', '--confirmed')).code).toBe(3);
-    const { code, json } = await run('settings', D, 'demo-dev', '--gate', 'on', '--version', sp.version, '--confirmed');
+    expect((await run('settings', D, 'demo', '--gate', 'on', '--version', 'stale', '--confirmed')).code).toBe(3);
+    const { code, json } = await run('settings', D, 'demo', '--gate', 'on', '--version', sp.version, '--confirmed');
     expect(code).toBe(0);
     expect(json.live.gated).toBe(true);
     expect(writes().map((c) => c.method)).toEqual(['PATCH']);

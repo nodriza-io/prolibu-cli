@@ -192,7 +192,7 @@ describe('create', () => {
     await run(['preview-create', D, P, JSON.stringify({ description: evil })]);
     const v = json().version;
     out = '';
-    state.onCli = () => { state.docs[P] = doc(P); state.docs[`${P}-dev`] = doc(`${P}-dev`); };
+    state.onCli = () => { state.docs[P] = doc(P); };
     await run(['create', D, P, JSON.stringify({ description: evil }), '--version', v, '--confirmed']);
     const args = cliCalls[0];
     expect(args.filter((a) => a.startsWith('--description'))).toEqual([`--description=${evil}`]);
@@ -225,7 +225,7 @@ describe('preview-publish', () => {
     expect(json().blockers.join(' ')).toMatch(/containerId/);
   });
 
-  test('goes live when the prod record is active but has never had a package', async () => {
+  test('goes live when the record is active but has never had a package', async () => {
     writeLocalPlugin();
     state.docs[P] = doc(P, { package: null });
     expect(await run(['preview-publish', D, P])).toBe(0);
@@ -308,7 +308,7 @@ describe('publish', () => {
     expect(cliCalls).toHaveLength(0);
   });
 
-  test('needs --go-live when the prod plugin is inactive', async () => {
+  test('needs --go-live when the plugin is inactive', async () => {
     writeLocalPlugin();
     state.docs[P] = doc(P, { active: false });
     const v = await previewVersion();
@@ -316,7 +316,7 @@ describe('publish', () => {
     expect(cliCalls).toHaveLength(0);
   });
 
-  test('needs --go-live when the prod plugin does not exist yet', async () => {
+  test('needs --go-live when the plugin does not exist yet', async () => {
     writeLocalPlugin();
     const v = await previewVersion();
     expect(await run(['publish', D, P, '--version', v, '--confirmed'])).toBe(2);

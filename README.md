@@ -680,7 +680,7 @@ When in watch mode, Prolibu CLI establishes a socket.io connection to stream con
 
 - Live output directly in your terminal
 - Automatic reconnection if connection drops
-- Filtered logs (only your script + environment)
+- Filtered logs (only your script)
 - Color-coded disconnect/reconnect messages
 - Error reporting and stack traces
 
@@ -748,7 +748,7 @@ my-site/
     ├── index.html
     ├── styles.css
     ├── script.js
-    ├── _prolibu_config.js  # Auto-generated in dev mode
+    ├── _prolibu_config.js  # Auto-generated while deploy --watch serves locally
     └── assets/
         └── logo.png
 ```
@@ -951,7 +951,7 @@ Uses **Jest** for automated testing of CLI commands and generated script structu
 
 - Script creation and template file generation
 - Validation of `profile.json` and `config.json` configuration
-- Execution of CLI commands (`create`, `dev`, etc.) and error handling
+- Execution of CLI commands (`create`, `deploy`, etc.) and error handling
 
 ### Where are the CLI tests?
 

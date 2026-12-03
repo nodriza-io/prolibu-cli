@@ -118,9 +118,9 @@ reads the key itself). Answer in the user's language, in plain words.
    takes up to 60 s. Assets (JS, images) stay public either way. The gate is per site: a clone
    kept for testing needs its own.
 
-**Trying it out on a clone is optional.** There is no second copy to publish to and no
-dev-then-prod ladder. When a site is customer-facing and the user wants a dress rehearsal,
-offer to clone the folder under another name and publish that first. What always applies is
+**Trying it out on a clone is optional.** There is no second copy to publish to. When a site
+is customer-facing and the user wants a dress rehearsal, offer to clone the folder under
+another name and publish that first. What always applies is
 [`../_shared/WRITE-FLOW.md`](../_shared/WRITE-FLOW.md) and the `--prod` gate above.
 
 ## Pages that read many records

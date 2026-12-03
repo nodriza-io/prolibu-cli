@@ -82,7 +82,7 @@ beforeEach(() => {
   err = '';
   calls = [];
   state = {
-    scripts: { app: scriptDoc(SCRIPT, 'orders'), other: scriptDoc(OTHER_SCRIPT, 'orders-dev') },
+    scripts: { app: scriptDoc(SCRIPT, 'orders'), other: scriptDoc(OTHER_SCRIPT, 'orders-old') },
     endpoint: null,
   };
 });

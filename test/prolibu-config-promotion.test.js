@@ -109,7 +109,7 @@ function seed() {
       stage: [{ _id: STAGE, stageCode: 'task-todo', stageName: 'To do', stageType: 'Task.stage', protected: '-requiredFields', requiredFields: ['description'], updatedAt: 'S1' }],
       file: [{ _id: FILE, fileName: 'icon.png' }],
       script: [{
-        _id: SCRIPT, scriptCode: 'orders-dev', scriptName: 'Orders', active: true, lifecycleHooks: [], code: 'output = 1;',
+        _id: SCRIPT, scriptCode: 'orders-v1', scriptName: 'Orders', active: true, lifecycleHooks: [], code: 'output = 1;',
         variables: [{ key: 'hmac', value: SECRET_VAR }], collaborators: [USER], updatedAt: 'S2',
       }],
       endpoint: [{
@@ -196,7 +196,7 @@ describe('export', () => {
     const bundle = JSON.parse(fs.readFileSync(file, 'utf8'));
     expect(bundle.objects.map((o) => o.kind)).toEqual(['script', 'customFilter', 'endpoint']);
     const ep = bundle.objects.find((o) => o.kind === 'endpoint');
-    expect(ep.data.script.$ref).toMatchObject({ model: 'Script', value: 'orders-dev' });
+    expect(ep.data.script.$ref).toMatchObject({ model: 'Script', value: 'orders-v1' });
     const cf = bundle.objects.find((o) => o.kind === 'customFilter');
     expect(cf.data.filter.stage.$in[0].$ref).toMatchObject({ model: 'Stage', value: 'task-todo' });
     expect(cf.data.filter.assignee.$ref).toMatchObject({ model: 'User', value: 'ana@example.com' });
@@ -231,7 +231,7 @@ describe('export', () => {
 describe('preview and apply', () => {
   test('creates the script before the endpoint and binds the endpoint to the new script', async () => {
     const file = await exportBundle([{ kind: 'endpoint', key: 'orders' }]);
-    const map = JSON.stringify({ 'script:orders-dev': 'orders' });
+    const map = JSON.stringify({ 'script:orders-v1': 'orders' });
     const { code, plan } = await previewJson(STG, file, ['--map', map]);
     expect(code).toBe(0);
     expect(plan.totals).toMatchObject({ create: 2, blocked: 0 });
@@ -262,14 +262,14 @@ describe('preview and apply', () => {
     const { plan } = await previewJson(STG, file);
     expect(await run(['apply', STG, file, '--version', plan.version])).toBe(2);
     expect(await run(['apply', STG, file, '--confirmed'])).toBe(2);
-    db[STG].script = [{ _id: id(200), scriptCode: 'orders-dev', scriptName: 'x', code: '', updatedAt: 'Z' }];
+    db[STG].script = [{ _id: id(200), scriptCode: 'orders-v1', scriptName: 'x', code: '', updatedAt: 'Z' }];
     expect(await run(['apply', STG, file, '--version', plan.version, '--confirmed'])).toBe(3);
     expect(err).toMatch(/changed since the preview/);
     expect(writes(STG)).toHaveLength(0);
   });
 
   test('an update keeps the target\'s variables and only sends what changed', async () => {
-    db[STG].script = [{ _id: id(201), scriptCode: 'orders-dev', scriptName: 'Old name', active: true, lifecycleHooks: [], code: 'output = 1;', variables: [{ key: 'hmac', value: 'prod-value' }], collaborators: [T_USER], updatedAt: 'U9' }];
+    db[STG].script = [{ _id: id(201), scriptCode: 'orders-v1', scriptName: 'Old name', active: true, lifecycleHooks: [], code: 'output = 1;', variables: [{ key: 'hmac', value: 'prod-value' }], collaborators: [T_USER], updatedAt: 'U9' }];
     const file = await exportBundle([{ kind: 'endpoint', key: 'orders' }], { dependencies: true });
     const { plan } = await previewJson(STG, file);
     const step = plan.steps.find((s) => s.kind === 'script');
@@ -371,7 +371,7 @@ describe('preview and apply', () => {
   test('--map and --override must name objects in the bundle and cannot carry secrets', async () => {
     const file = await exportBundle([{ kind: 'endpoint', key: 'orders' }]);
     expect(await run(['preview', STG, file, '--map', '{"script:nope":"x"}'])).toBe(2);
-    expect(await run(['preview', STG, file, '--override', '{"script:orders-dev":{"variables":[{"key":"a","value":"b"}]}}'])).toBe(2);
+    expect(await run(['preview', STG, file, '--override', '{"script:orders-v1":{"variables":[{"key":"a","value":"b"}]}}'])).toBe(2);
   });
 });
 

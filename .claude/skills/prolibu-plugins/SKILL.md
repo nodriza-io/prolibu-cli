@@ -15,7 +15,7 @@ server deletes the published bundle before it checks a new package**, so a packa
 `<code>.js` at its root takes the live plugin down.
 
 `scripts/plugin.js` does the fragile parts in code: it checks the code, the folder and the
-bundle before anything runs, drives `./prolibu plugin create|prod` without a terminal (the CLI
+bundle before anything runs, drives `./prolibu plugin create|deploy` without a terminal (the CLI
 hangs an agent when it asks a question), and reads the record back, because the CLI prints
 `[DONE]` even when an upload failed. Your job is the conversation: agree on the code, what the
 plugin shows and which options it takes, show the preview, and write only after a clear yes.
@@ -63,8 +63,11 @@ If `accounts/` has several domains, ask which one.
 4. **Try it locally.** Tell the user to run, in their own terminal,
    `./prolibu plugin dev --domain <domain> --prefix <prefix>` and open
    `http://localhost:<port>` (port from `settings.json`, 4500 by default; `--port` is ignored).
-   That is the Plugin Studio; nothing reaches the account. Never start it yourself: it runs
-   until stopped. Its "publish" button publishes to production; do not use it.
+   That is the Plugin Studio. It writes nothing as long as the record exists (step 2) and
+   `--watch` is left out: with `--watch` it pushes the description and `README.md` to the
+   record, and for a code that has no record it creates one, active and empty. Never start it
+   yourself: it runs until stopped. Its "publish" button publishes the plugin for the whole
+   account; do not use it.
 5. **Preview the publish.** `preview-publish` builds `dist/` and blocks when `dist/<prefix>.js`
    is missing or no `containerId` is `<prefix>-plugin` / `<prefix>`. Tell the user the version
    change, whether it goes live, and that the bundle is public.

@@ -1599,7 +1599,7 @@
   const turnRunning = (domain) => Boolean(ai.domain === domain && ai.live && ai.live.running);
   const routeSoon = () => queueMicrotask(() => writeRoute({ replace: true }));
 
-  // ─── Lists: what has a folder on this computer; for scripts and sites, plus the platform's copies ───
+  // ─── Lists: what has a folder on this computer; for scripts and sites, plus what the platform holds ───
   function wbListOf(domain, kind) {
     const k = `${domain}/${kind}`;
     if (!wb.lists[k]) wb.lists[k] = { data: null, error: null, loading: false, sig: '' };

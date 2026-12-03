@@ -79,7 +79,7 @@ const _ = require('lodash');
  * Check if script exists, create if not
  * @param {string} domain - Domain (e.g., 'dev11.prolibu.com')
  * @param {string} apiKey - API key for authentication
- * @param {string} scriptCode - Script code (e.g., 'deal-report-dev')
+ * @param {string} scriptCode - Script code (e.g., 'deal-report')
  * @returns {Promise<boolean>} true if exists or created successfully
  */
 async function ensureScriptExists(domain, apiKey, scriptCode) {

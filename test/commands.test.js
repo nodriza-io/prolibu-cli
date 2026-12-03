@@ -78,9 +78,9 @@ describe('Prolibu CLI - Scripts', () => {
     });
   });
 
-  describe('Dev Command', () => {
-    it('should execute dev command "no --watch" without errors', () => {
-      let devError = null;
+  describe('Deploy Command', () => {
+    it('should deploy "no --watch" without errors', () => {
+      let deployError = null;
       const cmd = `./script deploy \
         --domain ${config.domain} \
         --prefix ${scriptCode}`;
@@ -88,12 +88,12 @@ describe('Prolibu CLI - Scripts', () => {
       try {
         execSync(cmd, { stdio: 'inherit' });
       } catch (e) {
-        devError = e;
+        deployError = e;
       }
-      expect(devError).toBeNull();
+      expect(deployError).toBeNull();
     });
 
-    it('should check all have been uploaded after dev command', () => {
+    it('should check all have been uploaded after the deploy', () => {
       const axios = require('axios');
       const apiKey = config.apiKey;
       const domain = config.domain;
@@ -165,22 +165,22 @@ describe('Prolibu CLI - Scripts', () => {
       });
     });
 
-    it('should update index.js with console.log and publish with dev', () => {
+    it('should update index.js with console.log and deploy again', () => {
       const newCode = `console.log('hola mundo!');output=1980;// comment`;
       fs.writeFileSync(path.join(scriptFolder, 'index.js'), newCode);
       expect(fs.readFileSync(path.join(scriptFolder, 'index.js'), 'utf8')).toBe(newCode);
 
-      let devError = null;
+      let deployError = null;
       const cmd = `./script deploy --domain ${config.domain} --prefix ${scriptCode}`;
       try {
         execSync(cmd, { stdio: 'inherit' });
       } catch (e) {
-        devError = e;
+        deployError = e;
       }
-      expect(devError).toBeNull();
+      expect(deployError).toBeNull();
     });
 
-    it('should check all code has been uploaded after dev command', () => {
+    it('should check all code has been uploaded after the second deploy', () => {
       const axios = require('axios');
       const apiKey = config.apiKey;
       const domain = config.domain;
@@ -206,9 +206,9 @@ describe('Prolibu CLI - Scripts', () => {
     });
   });
 
-  describe('Prod Command', () => {
-    it('should execute prod command "no --watch" without errors', () => {
-      let prodError = null;
+  describe('Deploy strips comments', () => {
+    it('should deploy again "no --watch" without errors', () => {
+      let redeployError = null;
       const cmd = `./script deploy \
         --domain ${config.domain} \
         --prefix ${scriptCode}`;
@@ -216,12 +216,12 @@ describe('Prolibu CLI - Scripts', () => {
       try {
         execSync(cmd, { stdio: 'inherit' });
       } catch (e) {
-        prodError = e;
+        redeployError = e;
       }
-      expect(prodError).toBeNull();
+      expect(redeployError).toBeNull();
     });
 
-    it('should check all code has been uploaded after prod command', () => {
+    it('should have uploaded the code without its comments', () => {
       const axios = require('axios');
       const apiKey = config.apiKey;
       const domain = config.domain;
@@ -332,7 +332,7 @@ describe('Prolibu CLI - Scripts', () => {
       );
     });
 
-    it('should upload all config fields when running dev command', () => {
+    it('should upload all config fields when deploying', () => {
       const axios = require('axios');
       const configPath = path.join(scriptFolder, 'config.json');
       const configData = JSON.parse(fs.readFileSync(configPath, 'utf8'));
@@ -348,7 +348,7 @@ describe('Prolibu CLI - Scripts', () => {
       
       fs.writeFileSync(configPath, JSON.stringify(configData, null, 2));
       
-      // Run dev to upload
+      // Deploy to upload
       const cmd = `./script deploy --domain ${config.domain} --prefix ${scriptCode}`;
       execSync(cmd, { stdio: 'inherit' });
       
@@ -523,9 +523,9 @@ describe('Prolibu CLI - Sites', () => {
     });
   });
 
-  describe('Dev Command', () => {
-    it('should execute dev command "no --watch" without errors', () => {
-      let devError = null;
+  describe('Deploy Command', () => {
+    it('should deploy "no --watch" without errors', () => {
+      let deployError = null;
       const cmd = `./site deploy \
         --domain ${config.domain} \
         --prefix ${siteCode}`;
@@ -533,12 +533,12 @@ describe('Prolibu CLI - Sites', () => {
       try {
         execSync(cmd, { stdio: 'inherit' });
       } catch (e) {
-        devError = e;
+        deployError = e;
       }
-      expect(devError).toBeNull();
+      expect(deployError).toBeNull();
     });
 
-    it('should create dist.zip after dev command', () => {
+    it('should create dist.zip after the deploy', () => {
       const distZipPath = path.join(siteFolder, 'dist.zip');
       expect(fs.existsSync(distZipPath)).toBe(true);
       

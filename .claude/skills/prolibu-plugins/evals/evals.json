@@ -1,6 +1,6 @@
 {
   "skill_name": "prolibu-plugins",
-  "setup": "A non-production account under accounts/<domain>/ with an admin or Developer key in profile.json. A published test plugin <plugin> created with this skill (local folder and prod record). For eval 3, a local copy <broken> of that plugin with package.json name <broken> and containerId \"example-plugin\" in src/index.tsx (no server record needed).",
+  "setup": "A non-production account under accounts/<domain>/ with an admin or Developer key in profile.json. A published test plugin <plugin> created with this skill (local folder and its record). For eval 3, a local copy <broken> of that plugin with package.json name <broken> and containerId \"example-plugin\" in src/index.tsx (no server record needed).",
   "evals": [
     {
       "id": 1,

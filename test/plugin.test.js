@@ -469,9 +469,9 @@ profile.json
     });
   });
 
-  describe('Prod Command', () => {
-    it('should execute prod command without errors', () => {
-      let prodError = null;
+  describe('Deploy Command', () => {
+    it('should deploy without errors', () => {
+      let deployError = null;
       const cmd = `./prolibu plugin deploy \
         --domain ${config.domain} \
         --prefix ${pluginCode}`;
@@ -479,12 +479,12 @@ profile.json
       try {
         execSync(cmd, { stdio: 'inherit' });
       } catch (e) {
-        prodError = e;
+        deployError = e;
       }
-      expect(prodError).toBeNull();
+      expect(deployError).toBeNull();
     });
 
-    it('should create dist folder with bundle after prod command', () => {
+    it('should create dist folder with bundle after the deploy', () => {
       const distPath = path.join(pluginFolder, 'dist');
       expect(fs.existsSync(distPath)).toBe(true);
 

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 'use strict';
 
-// Guarded wrapper around `./prolibu plugin create|prod` (see ../SKILL.md).
+// Guarded wrapper around `./prolibu plugin create|deploy` (see ../SKILL.md).
 //
 //   plugin.js status          <domain> <prefix>
 //   plugin.js preview-create  <domain> <prefix> '{"description": "..."}'      writes nothing
@@ -172,7 +172,7 @@ async function previewPublish(client, ctx, prefix) {
   if (!before.exists) throw new Blocked(`No local plugin at ${path.relative(ctx.rootDir, before.dir)}. Create it first.`);
   await ctx.build(before.dir);
   const local = readLocal(ctx.rootDir, client.domain, prefix);
-  const prod = await getDoc(client, prefix);
+  const record = await getDoc(client, prefix);
   const blockers = [];
   let bundleSha = null;
   if (!local.hasBundle) {
@@ -181,8 +181,8 @@ async function previewPublish(client, ctx, prefix) {
     bundleSha = crypto.createHash('sha256').update(fs.readFileSync(local.bundlePath)).digest('hex');
     blockers.push(...bundleProblems(prefix, local.bundlePath));
   }
-  const live = pickDoc(prod);
-  const goesLive = !prod || prod.active === false || !refId(prod.package);
+  const live = pickDoc(record);
+  const goesLive = !record || record.active === false || !refId(record.package);
   return {
     ok: blockers.length === 0,
     blockers,
@@ -194,7 +194,7 @@ async function previewPublish(client, ctx, prefix) {
     nextStep: blockers.length
       ? 'Tell the user what blocks the publish.'
       : `${STOP}publish with this version and --confirmed${goesLive ? ', plus --go-live only if the user agreed to turn the plugin on for the account' : ''}.`,
-    version: hash({ prefix, bundleSha, localVersion: local.version, prod: prod && prod.updatedAt }),
+    version: hash({ prefix, bundleSha, localVersion: local.version, record: record && record.updatedAt }),
     bundleSha,
   };
 }
@@ -220,7 +220,7 @@ async function publish(client, ctx, prefix, flags) {
   if (preview.version !== flags.version) throw new Blocked('The plugin or the local build changed since the preview. Run preview-publish again.');
   if (preview.blockers.length) throw new Blocked(preview.blockers.join(' '));
   if (preview.goesLive && !flags.goLive) {
-    throw new UsageError('The prod plugin is inactive or new, and publishing turns it on for the account. Ask the user, then add --go-live.');
+    throw new UsageError('The plugin is inactive or new, and publishing turns it on for the account. Ask the user, then add --go-live.');
   }
   const result = await ctx.runCli(['plugin', 'deploy', '--domain', client.domain, '--prefix', prefix]);
   const after = await getDoc(client, prefix);

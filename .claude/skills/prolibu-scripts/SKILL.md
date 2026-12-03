@@ -163,7 +163,6 @@ command, file and known CLI bug: `references/cli.md`.
 | `Script is not active` | `active: false` | `PATCH {"active": true}` on that `_id` |
 | `ReferenceError: requestUser is not defined` | No caller (hook, schedule, anonymous call) | `typeof requestUser !== 'undefined'` |
 | `env` is `"dev"` on a live script | The `scriptCode` does not end in `-prod` | Read `scriptCode`, or name the folder `<something>-prod` |
-| `deploy --watch` shows output but no console lines | The CLI listens on the wrong channel | Use `script.js run` and `logs` |
 
 ## Verify
 

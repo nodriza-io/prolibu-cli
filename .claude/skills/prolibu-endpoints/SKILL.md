@@ -150,7 +150,7 @@ The full contract, the webhook and proxy examples, and every error shape are in
 
 ## Verify
 
-- `show <domain> <routeName>`: right script (the prod one when live), `active`, the auth
+- `show <domain> <routeName>`: the right script, `active`, the auth
   you agreed.
 - `call` with and without a token answers as expected, and the response has `output`.
 
