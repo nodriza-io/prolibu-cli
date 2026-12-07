@@ -34,6 +34,7 @@ working from memory or from the guide.
 | Reports and dashboards: build, add pages, combine reports, goals vs. actuals, zeros | [`prolibu-reports-dashboards`](.claude/skills/prolibu-reports-dashboards/SKILL.md) |
 | Custom report page or site, export of all records, reading many records: report first, one streamed read, sort only by `_id` | [`prolibu-reports-dashboards`](.claude/skills/prolibu-reports-dashboards/SKILL.md) + [`_shared/HEAVY-READS.md`](.claude/skills/_shared/HEAVY-READS.md) |
 | Native AI agents: instructions, model, skills, actions, scheduled and record-event triggers, runs and token cost | [`prolibu-ai-agents`](.claude/skills/prolibu-ai-agents/SKILL.md) |
+| AI brand designer of the design editor (✦): status, "Marca ·" brand skills with a validated design-tokens block, general rule skills, brand photos linked to skills, why the ✦ is hidden | [`prolibu-designer-agent`](.claude/skills/prolibu-designer-agent/SKILL.md) |
 | Virtual tours: create, upload scenes, update, download | [`prolibu-virtual-tours`](.claude/skills/prolibu-virtual-tours/SKILL.md) |
 | Commercial exceptions and product rules: why a rule blocks a quote, request, approve or reject an exception, create or edit rules | [`prolibu-commercial-exceptions`](.claude/skills/prolibu-commercial-exceptions/SKILL.md) |
 | Booking calendars: setup, free slots, book, move, cancel or confirm appointments, quote-booking diagnosis | [`prolibu-calendars`](.claude/skills/prolibu-calendars/SKILL.md) |
