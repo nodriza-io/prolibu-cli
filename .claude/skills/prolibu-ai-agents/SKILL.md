@@ -123,7 +123,7 @@ Details and evidence: `references/agents-model.md`.
 | "agent user missing or inactive" | Its user is inactive or "AI agent" is off | An admin turns it on in Users |
 | "agent has no providerCredential" | No LLM credential | `set.providerCredential` with an id the user gives |
 | "Invalid model … for provider" | Model not offered by that credential | Pick one from `models`, or leave it empty |
-| The agent ignores a skill | Prompt or inactive skill, or a designer agent | `show` → `ignoredSkills`; use an active agent skill |
+| The agent ignores a skill | Prompt or inactive skill | `show` → `ignoredSkills`; use an active agent skill. A designer agent's skills are listed under `designerContextSkills` instead: see `prolibu-designer-agent` |
 | The agent did something nobody asked | Empty catalog: every platform tool | Give it skills/actions; see `reach` |
 | A trigger never fires | Off, wrong `modelName` case, no agent, inactive skill, or bad cron | `triggers`, then `runs` → `failures` |
 | An action "needs a person to confirm" in a trigger | `needsConfirmation` with nobody watching | Change the task, or the action, with the user |
@@ -150,3 +150,6 @@ Follow [`../_shared/WRITE-FLOW.md`](../_shared/WRITE-FLOW.md): domain, reads onl
 explicit yes, write, read back. `preview` is the summary and `apply` the write. For code that
 runs on events without an LLM, see `prolibu-scripts`; to notify outside systems,
 `prolibu-webhooks`; for objects and how they relate, `prolibu-platform-map`.
+
+The designer agent (surface `designStudio`) uses its skills as brand context, not modes: set up its
+brand guides, photos and skill list with `prolibu-designer-agent`.

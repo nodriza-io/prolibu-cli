@@ -167,6 +167,10 @@ describe('computeReach', () => {
     expect(agentJs.computeReach({ skills: [SK_AGENT], actions: [ACT_UPDATE] }, skillsMap(), actions).writes).toEqual([]);
     const designer = agentJs.computeReach({ skills: [SK_AGENT], actions: [], surfaces: ['designStudio'] }, skillsMap(), actionsMap());
     expect(designer.catalogEmpty).toBe(true);
+    // Its skills are context for the designer screen, not skills the router ignores.
+    expect(designer.ignoredSkills).toEqual([]);
+    expect(designer.designerContextSkills.map((x) => x.id)).toEqual([SK_AGENT]);
+    expect(agentJs.computeReach({ skills: [SK_AGENT], actions: [] }, skillsMap(), actionsMap()).designerContextSkills).toBeUndefined();
   });
 });
 
