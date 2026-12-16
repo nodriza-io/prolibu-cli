@@ -67,17 +67,33 @@ function write(record, body) {
   boot();
 }
 
-// A fake of the endpoints the script uses, shaped after the verified server behavior.
+// What nginx in front of an account answers while its server is gone (seen live on a new object:
+// the object was saved, the server restarted, and the write's answer was this page).
+const badGateway = () => ({ status: 502, text: async () => '<html>\r\n<head><title>502 Bad Gateway</title></head>\r\n<body>\r\n<center><h1>502 Bad Gateway</h1></center>\r\n</body>\r\n</html>\r\n' });
+
+// state.gateway: a gateway answers 502 while the servers start. state.cutWrites: a write is
+// saved, but the restart cuts its answer off with that 502.
 async function fakeFetch(url, init) {
+  const res = await answer(url, init);
+  if (state.cutWrites && init.method !== 'GET' && res.status < 300) return badGateway();
+  return res;
+}
+
+function gone() {
+  if (state.gateway) return badGateway();
+  throw new TypeError('fetch failed');
+}
+
+// A fake of the endpoints the script uses, shaped after the verified server behavior.
+async function answer(url, init) {
   const u = new URL(url);
   const body = init.body && JSON.parse(init.body);
   calls.push({ method: init.method, path: u.pathname, query: Object.fromEntries(u.searchParams), body });
+  if (down()) return gone();
   if (u.pathname === '/prlversion') {
-    if (down()) throw new TypeError('fetch failed');
     const birth = state.bootedAt || 0;
     return respond(200, { uptime: uptime(clock - birth + 3600000 * (state.bootedAt ? 0 : 1)), podBirth: new Date(birth).toISOString() });
   }
-  if (down()) throw new TypeError('fetch failed');
   const m = init.method;
   if (m === 'GET' && u.pathname === '/v2/customfield') return respond(200, { pagination: { count: state.records.length }, data: state.records });
   if (m === 'GET' && u.pathname.startsWith('/v2/customfield/')) {
@@ -350,6 +366,44 @@ describe('commands', () => {
     state.dropWrite = true;
     expect(await run(['apply', D, plan({ add: [{ name: 'x', type: 'string', label: 'X' }] }), '--version', '2026-10-01T00:00:00.000Z', '--confirmed'])).toBe(0);
     expect(json().write).toBe('unknown');
+  });
+
+  test('a 502 from the gateway as the write restarts the account is not a failure: it waits, then reads back', async () => {
+    state.gateway = true;
+    state.cutWrites = true;
+    expect(await run(['apply', D, plan({ add: [{ name: 'x', type: 'string', label: 'X' }] }), '--version', '2026-10-01T00:00:00.000Z', '--confirmed'])).toBe(0);
+    const r = json();
+    expect(r).toMatchObject({ saved: true, write: 'unknown', record: { state: 'loaded' }, restart: { restarted: true } });
+    expect(r.fields.map((f) => f.name)).toContain('x');
+  });
+
+  test('a new object whose two writes the restarts cut off is still created, filled and verified', async () => {
+    state.gateway = true;
+    state.cutWrites = true;
+    const p = JSON.stringify({ createObject: 'Pet', add: [{ name: 'age', type: 'number', label: 'Age' }] });
+    expect(await run(['apply', D, p, '--version', 'new-object', '--confirmed'])).toBe(0);
+    const r = json();
+    expect(r).toMatchObject({ saved: true, object: 'Pet', customObject: { restPath: '/v2/pet' }, problems: [] });
+    expect(r.restarts.map((x) => x.restarted)).toEqual([true, true]);
+    expect(calls.filter((c) => c.method === 'POST').map((c) => c.path)).toEqual(['/v2/cob', '/v2/customfield']);
+  });
+
+  test('an account still restarting from an earlier write is waited for before the checks', async () => {
+    state.gateway = true;
+    state.restartAt = clock - 1;
+    state.bootedAt = clock + 30000;
+    expect(await run(['apply', D, plan({ add: [{ name: 'x', type: 'string', label: 'X' }] }), '--version', '2026-10-01T00:00:00.000Z', '--confirmed'])).toBe(0);
+    expect(json().saved).toBe(true);
+    expect(calls.filter((c) => c.method !== 'GET')).toHaveLength(1);
+  });
+
+  test('a read that meets a restart outside a write says so in one line, without the HTML page', async () => {
+    state.gateway = true;
+    state.restartAt = clock - 1;
+    state.bootedAt = clock + 30000;
+    expect(await run(['show', D, 'deal'])).toBe(1);
+    expect(err).toContain('answered 502: 502 Bad Gateway');
+    expect(err).not.toContain('<');
   });
 
   test('a rejected write stops before any wait', async () => {

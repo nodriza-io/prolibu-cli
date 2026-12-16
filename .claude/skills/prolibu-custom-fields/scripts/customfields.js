@@ -60,6 +60,11 @@ const RESTART_NOTE = 'Saving restarts every server of the account to load the ne
 
 class Blocked extends Error {}
 
+// What the gateway in front of an account answers while the server behind it is gone. A write
+// restarts the account, and the restart can cut the write's own answer off this way (nginx's
+// "502 Bad Gateway"), or meet a read made while it lasts. Neither is the platform refusing.
+const GATEWAY_STATUSES = new Set([502, 503, 504]);
+
 // ─── Pure helpers ──────────────────────────────────────────────────────────────
 
 function clone(value) {
@@ -438,15 +443,36 @@ function liveCheck(definition, liveSchema) {
 
 // ─── API steps ─────────────────────────────────────────────────────────────────
 
-async function call(client, method, path, opts) {
-  const res = await client.request(method, path, opts);
-  if (!res.ok) {
-    const body = isPlainObject(res.body) ? res.body : { error: res.body };
-    const err = new Error(`${method} ${path.split('?')[0]} answered ${res.status}: ${body.error || body.message || 'no message'}`);
-    err.status = res.status;
+// One request. A connection that drops (no answer at all) is marked, so the steps after a write
+// can tell the restart from an error.
+async function ask(client, method, path, opts) {
+  try {
+    return await client.request(method, path, opts);
+  } catch (err) {
+    if (!(err instanceof UsageError)) err.dropped = true;
     throw err;
   }
+}
+
+function apiError(method, path, res) {
+  const body = isPlainObject(res.body) ? res.body : { error: res.body };
+  let text = body.error || body.message || 'no message';
+  // A gateway's error page is HTML: its title says it all.
+  if (typeof text === 'string' && /^\s*</.test(text)) text = (/<title>([^<]*)<\/title>/i.exec(text) || [])[1] || 'an HTML error page';
+  const err = new Error(`${method} ${path.split('?')[0]} answered ${res.status}: ${String(text).trim()}`);
+  err.status = res.status;
+  return err;
+}
+
+async function call(client, method, path, opts) {
+  const res = await ask(client, method, path, opts);
+  if (!res.ok) throw apiError(method, path, res);
   return res.body;
+}
+
+// The restart, not an error: the connection dropped, or the gateway answered for a server that is gone.
+function metRestart(err) {
+  return Boolean(err) && (err.dropped === true || GATEWAY_STATUSES.has(err.status));
 }
 
 function rows(body) {
@@ -463,7 +489,8 @@ async function loadCobs(client) {
 
 // The app reads every object's live schema from /v2/user/me (modelSchemas). Admins see all objects.
 async function loadLiveSchemas(client) {
-  const res = await client.request('GET', '/v2/user/me');
+  const res = await ask(client, 'GET', '/v2/user/me');
+  if (GATEWAY_STATUSES.has(res.status)) throw apiError('GET', '/v2/user/me', res);
   if (!res.ok || !isPlainObject(res.body) || !isPlainObject(res.body.modelSchemas)) return null;
   return res.body.modelSchemas;
 }
@@ -563,12 +590,20 @@ async function ruleChecks(client, objectName, current, next) {
   return { checks, blockers, warnings };
 }
 
-async function prepare(client, ctx, plan) {
-  // One call at a time: parallel reads add up on the shared database.
+// The account's state a plan is checked against. One call at a time: parallel reads add up on
+// the shared database.
+async function readAccount(client, ctx) {
   const records = await loadRecords(client);
   const cobs = await loadCobs(client);
   const liveSchemas = await loadLiveSchemas(client);
   const info = await serverInfo(ctx);
+  return { records, cobs, liveSchemas, info };
+}
+
+// `pre` is the account's state already read (readAccount), for previews of several plans in a
+// row. A write always reads it again.
+async function prepare(client, ctx, plan, pre = null) {
+  const { records, cobs, liveSchemas, info } = pre || await readAccount(client, ctx);
   const knownModels = new Set([...Object.keys(liveSchemas || {}), ...cobs.map((c) => c.modelName)]);
   const blockers = [];
   const warnings = [];
@@ -635,12 +670,20 @@ async function prepare(client, ctx, plan) {
   };
 }
 
+// Tells a caller (the CLI's web page) where a write is; the command line passes no onStep.
+function step(ctx, name, detail = {}) {
+  if (typeof ctx.onStep === 'function') {
+    try { ctx.onStep(name, detail); } catch { /* the caller's display is not the write's business */ }
+  }
+}
+
 // Polls until the account answers from new server processes (two in a row), then until the API answers.
 async function waitForRestart(client, ctx, appliedAt) {
   let streak = 0;
   let sawNew = false;
   while (ctx.now() - appliedAt < ctx.timeoutMs) {
     await ctx.sleep(ctx.pollMs);
+    step(ctx, 'restarting', { seconds: Math.round((ctx.now() - appliedAt) / 1000) });
     const info = await serverInfo(ctx);
     if (info && restartedSince(info, appliedAt, ctx.now())) {
       sawNew = true;
@@ -652,7 +695,11 @@ async function waitForRestart(client, ctx, appliedAt) {
         } catch {
           res = null;
         }
-        if (res && res.ok) return { restarted: true, seconds: Math.round((ctx.now() - appliedAt) / 1000) };
+        if (res && res.ok) {
+          const seconds = Math.round((ctx.now() - appliedAt) / 1000);
+          step(ctx, 'restarted', { seconds });
+          return { restarted: true, seconds };
+        }
         streak = 0;
       }
     } else {
@@ -662,21 +709,43 @@ async function waitForRestart(client, ctx, appliedAt) {
   return { restarted: false, sawNewServer: sawNew, seconds: Math.round((ctx.now() - appliedAt) / 1000) };
 }
 
-// Sends one write. A dropped connection is not a failure: the restart can cut the answer off.
-async function send(client, request) {
-  try {
-    const res = await client.request(request.method, request.path, { data: request.body, confirmed: true });
-    if (!res.ok) {
-      const body = isPlainObject(res.body) ? res.body : { error: res.body };
-      const err = new Error(`${request.method} ${request.path} answered ${res.status}: ${body.error || body.message || 'no message'}`);
-      err.status = res.status;
-      throw err;
+// Reads around a write. While the account restarts a read can still meet it (a server of the
+// account still starting, or the restart a write started cutting in): wait and read again, for
+// up to the restart's own time limit. `since` is when the wait began, for the seconds shown;
+// before the write, the step is "unavailable" (nothing was written yet).
+async function whileRestarting(ctx, since, read, stepName = 'restarting') {
+  const start = ctx.now();
+  let waited = false;
+  for (;;) {
+    try {
+      const out = await read();
+      if (waited && stepName === 'restarting') step(ctx, 'restarted', { seconds: Math.round((ctx.now() - since) / 1000) });
+      return out;
+    } catch (err) {
+      if (!metRestart(err) || ctx.now() - start >= ctx.timeoutMs) throw err;
+      waited = true;
+      step(ctx, stepName, { seconds: Math.round((ctx.now() - since) / 1000) });
+      await ctx.sleep(ctx.pollMs);
     }
-    return { outcome: 'saved', body: res.body };
-  } catch (err) {
-    if (err instanceof UsageError || err.status) throw err;
-    return { outcome: 'unknown', note: `The connection dropped (${err.message}); the write may have been saved. Reading back after the restart.` };
   }
+}
+
+// Sends one write. The restart it starts can cut its own answer off: the connection drops, or
+// the gateway answers 502–504 for the server that just went away. That is not a failure: the
+// write is read back once the account answers again.
+async function send(client, request) {
+  let res;
+  try {
+    res = await client.request(request.method, request.path, { data: request.body, confirmed: true });
+  } catch (err) {
+    if (err instanceof UsageError) throw err;
+    return { outcome: 'unknown', note: `The connection dropped (${err.message}) as the account restarted. Reading the write back once it answers.` };
+  }
+  if (res.ok) return { outcome: 'saved', body: res.body };
+  if (GATEWAY_STATUSES.has(res.status)) {
+    return { outcome: 'unknown', note: `The account restarted before answering (${res.status}). Reading the write back once it answers.` };
+  }
+  throw apiError(request.method, request.path, res);
 }
 
 // ─── Commands ──────────────────────────────────────────────────────────────────
@@ -753,9 +822,10 @@ async function cmdPreview(client, [planArg], flags, ctx) {
   };
 }
 
-async function settle(client, ctx, recordId) {
+async function settle(client, ctx, recordId, since) {
+  step(ctx, 'verifying');
   await ctx.sleep(ctx.settleMs);
-  return call(client, 'GET', `/v2/customfield/${recordId}`);
+  return whileRestarting(ctx, since, () => call(client, 'GET', `/v2/customfield/${recordId}`));
 }
 
 function compareSaved(saved, next) {
@@ -781,9 +851,11 @@ function compareSaved(saved, next) {
 
 async function applyCreateObject(client, ctx, p) {
   const appliedAt = ctx.now();
+  step(ctx, 'sending', { what: 'object' });
   const write = await send(client, p.requests[0]);
+  step(ctx, 'written', { what: 'object', outcome: write.outcome });
   const restart = await waitForRestart(client, ctx, appliedAt);
-  const cobs = await loadCobs(client);
+  const cobs = await whileRestarting(ctx, appliedAt, () => loadCobs(client));
   const cob = (write.body && write.body._id && cobs.find((c) => c._id === write.body._id))
     || cobs.find((c) => c.modelName.toLowerCase() === p.objectName.toLowerCase() || c.modelName.toLowerCase() === p.objectName.toLowerCase().replace(/s$/, ''));
   const problems = [];
@@ -792,33 +864,38 @@ async function applyCreateObject(client, ctx, p) {
   }
   if (!restart.restarted) problems.push('The restart could not be confirmed in time. Run "show" in a minute before anything else.');
   const restPath = `/v2/${cob.modelName.toLowerCase()}`;
-  const probe = await client.request('GET', `${restPath}?limit=1`).catch(() => ({ ok: false }));
-  if (!probe.ok) problems.push(`${restPath} does not answer yet.`);
+  const probe = await whileRestarting(ctx, appliedAt, () => call(client, 'GET', `${restPath}?limit=1`)).then(() => true, () => false);
+  if (!probe) problems.push(`${restPath} does not answer yet.`);
   const result = { saved: false, object: cob.modelName, customObject: { _id: cob._id, restPath }, restarts: [restart] };
   if (problems.length || !p.built.changes.length) return { ...result, saved: !problems.length, problems };
 
   const cfRequest = buildRequest(null, p.built.next, { objectName: cob.modelName });
   const cfAppliedAt = ctx.now();
-  await send(client, cfRequest);
+  step(ctx, 'sending', { what: 'fields' });
+  const cfWrite = await send(client, cfRequest);
+  step(ctx, 'written', { what: 'fields', outcome: cfWrite.outcome });
   const cfRestart = await waitForRestart(client, ctx, cfAppliedAt);
   result.restarts.push(cfRestart);
-  const records = await loadRecords(client);
+  const records = await whileRestarting(ctx, cfAppliedAt, () => loadRecords(client));
   const record = records.find((r) => r.objectAssigned === cob.modelName);
   if (!record) return { ...result, problems: ['The custom object exists, but its Custom Field record was not saved.'] };
-  return finish(client, ctx, { ...result, objectName: cob.modelName, recordId: record._id, next: p.built.next, restart: cfRestart, expectActive: true });
+  return finish(client, ctx, {
+    ...result, objectName: cob.modelName, recordId: record._id, next: p.built.next, restart: cfRestart, appliedAt: cfAppliedAt, expectActive: true,
+  });
 }
 
-async function finish(client, ctx, { objectName, recordId, next, restart, expectActive, ...rest }) {
+async function finish(client, ctx, { objectName, recordId, next, restart, appliedAt, expectActive, ...rest }) {
   const problems = [];
   if (!restart.restarted) problems.push('The restart could not be confirmed in time; what follows may be the state before it.');
-  const saved = await settle(client, ctx, recordId);
+  const saved = await settle(client, ctx, recordId, appliedAt);
   problems.push(...compareSaved(saved, next));
   const kind = statusKind(saved);
   if (expectActive && saved.active === false) problems.push(`The server switched the record off: ${saved.status}`);
   if (expectActive && kind !== 'loaded') problems.push(`The fields did not load: ${saved.status || 'no status yet'}.`);
-  const liveSchemas = await loadLiveSchemas(client);
+  const liveSchemas = await whileRestarting(ctx, appliedAt, () => loadLiveSchemas(client));
   const live = expectActive ? liveCheck(saved, liveSchemas && liveSchemas[objectName]) : { checked: false };
   if (live.checked && live.missing.length) problems.push(`Not live yet: ${live.missing.join(', ')}.`);
+  step(ctx, 'verified', { fields: summarizeFields(saved).length, problems: problems.length });
   return {
     ...rest,
     saved: problems.length === 0,
@@ -828,6 +905,7 @@ async function finish(client, ctx, { objectName, recordId, next, restart, expect
     restart,
     live,
     fields: summarizeFields(saved),
+    savedRecord: saved,
     problems,
   };
 }
@@ -837,17 +915,28 @@ async function cmdApply(client, [planArg], flags, ctx) {
   if (!flags.version) throw new UsageError('Missing --version. Run preview first and pass its version: apply only saves what the user saw.');
   if (!flags.confirmed) throw new UsageError('Refusing to write without --confirmed. Run preview, show it to the user and wait for a yes.');
   const plan = readPlan(planArg, ctx.rootDir);
-  const p = await prepare(client, ctx, plan);
-  if (p.version !== flags.version) throw new Blocked('The Custom Field record changed since the preview. Run preview again and show the user.');
+  const { savedRecord, ...result } = await applyPlan(client, ctx, plan, flags.version);
+  return result;
+}
+
+// Writes a plan the user saw in a preview: `version` is that preview's version, so a record
+// changed since then is refused. Reads everything again first. Exported for the CLI's web page,
+// which calls it only after the person pressed Publish there.
+async function applyPlan(client, ctx, plan, version) {
+  // The account may still be restarting from an earlier write (the object before this one).
+  const p = await whileRestarting(ctx, ctx.now(), () => prepare(client, ctx, plan), 'unavailable');
+  if (p.version !== version) throw new Blocked('The Custom Field record changed since the preview. Run preview again and show the user.');
   if (p.blockers.length) throw new Blocked(p.blockers.join(' '));
   if (p.kind === 'createObject') return applyCreateObject(client, ctx, p);
 
   const request = p.requests[0];
   const appliedAt = ctx.now();
+  step(ctx, 'sending', { what: p.kind });
   const write = await send(client, request);
+  step(ctx, 'written', { what: p.kind, outcome: write.outcome });
   const restart = await waitForRestart(client, ctx, appliedAt);
   if (p.kind === 'delete') {
-    const records = await loadRecords(client);
+    const records = await whileRestarting(ctx, appliedAt, () => loadRecords(client));
     const still = records.find((r) => r.objectAssigned === p.objectName);
     const problems = still ? ['The Custom Field record is still there.'] : [];
     if (!restart.restarted) problems.push('The restart could not be confirmed in time.');
@@ -857,14 +946,14 @@ async function cmdApply(client, [planArg], flags, ctx) {
   if (!recordId) {
     recordId = write.body && write.body._id;
     if (!recordId) {
-      const created = (await loadRecords(client)).find((r) => r.objectAssigned === p.objectName);
+      const created = (await whileRestarting(ctx, appliedAt, () => loadRecords(client))).find((r) => r.objectAssigned === p.objectName);
       if (!created) return { saved: false, object: p.objectName, restart, problems: ['The Custom Field record was not created.'] };
       recordId = created._id;
     }
   }
   const expectActive = p.record ? (p.record.active !== false || plan.reactivate === true) : true;
   return finish(client, ctx, {
-    objectName: p.objectName, recordId, next: p.built.next, restart, expectActive, write: write.outcome,
+    objectName: p.objectName, recordId, next: p.built.next, restart, appliedAt, expectActive, write: write.outcome,
   });
 }
 
@@ -939,6 +1028,11 @@ if (require.main === module) {
   main(process.argv.slice(2)).then((code) => { process.exitCode = code; });
 }
 
+// The CLI's web page (Data model tab) uses the same checks, preview and write as the command
+// line: readAccount, prepare and applyPlan, with validateRoute and validateField for its live
+// validation.
 module.exports = {
-  main, buildDefinition, buildRequest, validateField, keyFromLabel, listFields, statusKind, restartedSince, parseUptime, compareSaved,
+  main, buildDefinition, buildRequest, validateField, validateRoute, keyFromLabel, listFields, statusKind, restartedSince, parseUptime, compareSaved,
+  readAccount, prepare, applyPlan, typeName, isFieldNode, sameJson, setIn, getIn,
+  Blocked, STATUS_TEXT, RESTART_NOTE, COB_RESERVED, TYPES,
 };

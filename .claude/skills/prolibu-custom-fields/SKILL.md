@@ -129,6 +129,12 @@ Details, sources of each status and the CLI commands are in
   minute on a dev account. The script detects the new servers on the public `/prlversion`
   (shorter uptime than the time since the write), as the app does. Group all changes into one
   plan.
+- **The restart can cut the write's own answer off.** The server saves, restarts, and the
+  gateway answers `502 Bad Gateway` (or the connection drops) before the answer leaves. Seen
+  live on a new custom object (Dec 2026): saved, and the new server up one second later. The
+  script treats it as the restart, not a refusal: it waits for the account, reads the write
+  back and verifies it (`"write": "unknown"` in its output). A read that meets the restart
+  waits the same way.
 - **Writes before the restart lose the values.** The API drops fields it does not know yet,
   without an error. Write values only after `apply` returns.
 - **A failed load switches everything off.** On start, a field that cannot be built sets the
@@ -157,6 +163,7 @@ Details, sources of each status and the CLI commands are in
 | "Index sync error … E11000 duplicate key … dup key" | A unique index over repeated values | Fix the repeated values, or drop `unique`, then reactivate |
 | Field defined but `live.missing` lists it | Switched off, or the restart has not happened yet | `show` again in a minute; then the row above |
 | Value sent but not saved, no error | Written before the restart, or wrong path (`customFields.x` vs root) | Check `recordPath`; write again after `apply` |
+| A write answered "502 Bad Gateway" | The restart cut its answer off; it was most likely saved | Do not send it again: `show` once the account answers (a new object may exist without its fields: preview again and apply the fields) |
 | "Document not found by primaryKey '[object Object]'" | A link sent as an object | Send the `_id` string |
 | 400 "Only string fields can be indexed." | `index` on a non-text field | Drop `index` |
 | 400 "The type is required in customFields." / "Invalid attribute name." | Hand-made payload | Use the script |
