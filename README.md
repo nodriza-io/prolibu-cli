@@ -157,22 +157,55 @@ to run from a pipe or a script; agents use the flag commands below).
   `accounts/<domain>/profile.json` with mode 0600, added to the repository's `.gitignore`
   and checked against the account (`GET /v2/user/me`): it shows who the key acts as and
   whether it is admin. The key is never printed or sent back to the page.
-- **Inside an account**: one tab per object type. Scripts, Sites, Custom Objects and Custom
-  Fields compare the local folder with the platform row by row (one folder, one platform
-  record, matched by name) and offer **Pull all**
-  (platform → `accounts/<domain>/…`) and **Push all** (local → platform), or the arrows on one
-  row, each after a confirmation that says what is overwritten. A log shows every step while the
-  job runs; custom objects wait for the account's restart after each write. Plugins and virtual
-  tours are compared only (their deploys stay with `plugin deploy` and `vt pull`); "Other" lists
-  the endpoints, webhooks and forms on the platform. The header checks or replaces the key and
-  runs `git pull` and `git push` (refused when `profile.json` is not git-ignored).
+- **Inside an account**: one tab per object type. Scripts and Sites compare the local folder
+  with the platform row by row (one folder, one platform record, matched by name) and offer
+  **Pull all** (platform → `accounts/<domain>/…`) and **Push all** (local → platform), or the
+  arrows on one row, each after a confirmation that says what is overwritten. A log shows every
+  step while the job runs. Plugins and virtual tours are compared only (their deploys stay with
+  `plugin deploy` and `vt pull`); "Other" lists the endpoints, webhooks and forms on the
+  platform. The header checks or replaces the key and runs `git pull` and `git push` (refused
+  when `profile.json` is not git-ignored).
 
   | Tab | Pull writes | Push sends |
   |---|---|---|
   | Scripts | `config.json`, `README.md`, `dist/bundle.js`; `index.js` only when missing | bundled `index.js`, variables, lifecycle hooks, readme, git |
   | Sites | the published package into `public/` | `public/` zipped as the package, after `config.json` metadata |
-  | Custom Objects | `objects/Cob/<Model>.json` | create or update, then wait for the restart |
-  | Custom Fields | `objects/CustomField/<Object>.json` | create or update, then wait for the restart |
+
+- **Data model** tab: every custom object and every object with custom fields, one clean file
+  per object in `accounts/<domain>/objects/<Object>.json`. The tab lists them (custom objects,
+  then standard objects, with their load errors), and shows one object as a table of fields
+  with the built-in ones as context, as the form people fill (conditions evaluated as you type),
+  as a diagram of which object links to which, or as the JSON itself. Fields are edited in the
+  panel beside the table, or by the AI panel, which edits the same files; a new field's key is
+  written from its label as it is typed, the way the app makes it (`Color` → `color`,
+  `Fecha de nacimiento` → `fechaDeNacimiento`), until the key is typed by hand. New, changed and
+  removed fields show in green, amber and red against what the platform has, and the file is
+  checked with the rules of the `prolibu-custom-fields` skill as it is saved. Nothing reaches
+  the account until **Publish**: it shows every change with its risk (a new required rule counts
+  the records left without a value and needs its own yes; a unique rule over repeated values,
+  an error, or a change made in the app since the pull blocks that object), then sends the
+  objects one at a time through the skill's engine, waits for each restart of the account and
+  reads the result back. Each object published restarts the account once; a new custom object
+  twice, and the dialog lists its steps as they happen: create the object, restart, send its
+  fields, restart again, check that they are live. While the account restarts it does not
+  answer (its gateway says 502, sometimes to the write itself): the dialog shows the wait and
+  goes on when the account is back.
+
+  ```json
+  {
+    "object": "Contact",
+    "kind": "standard",
+    "version": "2026-11-25T19:48:20.732Z",
+    "fields":    { "birthday": { "label": "Cumpleaños", "type": "date" } },
+    "overrides": { "lost.reason": { "type": "string", "enum": ["Price", "Timing"] } }
+  }
+  ```
+
+  `kind` is `custom` for a custom object (its fields all go in `fields`) or `standard`.
+  `fields` are the custom fields (`customFields.<key>` on each record of a standard object);
+  `overrides` are fields at the record's root, or the rules of a built-in field. Nested keys are
+  dotted, lists are written `["string"]`, and `version` (the platform's `updatedAt` when the
+  file was pulled or published) is how Publish notices a change made in the app meanwhile.
 
 - **AI panel** (the "AI" button in the top bar, which shows the e-mail of the Claude login in
   use): chat with Claude about the selected account,
@@ -626,8 +659,8 @@ prolibu-cli/
 │       │           ├── index.html
 │       │           ├── styles.css
 │       │           └── app.js
-│       ├── objects/        # Data objects (COBs, CustomFields)
-│       │   ├── Cob/
+│       ├── objects/        # Data model: one <Object>.json per object (web page, Data model tab)
+│       │   ├── Cob/            # raw records written by ./prolibu object pull
 │       │   └── CustomField/
 │       └── <vtName>/       # Virtual tour project
 │           ├── index.js        # Bulk upload script

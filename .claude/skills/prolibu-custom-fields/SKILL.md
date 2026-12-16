@@ -188,6 +188,13 @@ Details, sources of each status and the CLI commands are in
 - Run `./prolibu object sync` or `object delete` from an agent: they always prompt.
 - Change roles or field permissions from this skill.
 
+## In the CLI's web page (Data model tab)
+
+There the fields live in one file per object, `accounts/<domain>/objects/<Object>.json`
+(format in `references/custom-field-model.md`). Edit that file and stop: the tab shows the
+change, checks it with this script's rules and publishes it with the same preview and write
+when the person presses Publish. Do not run `apply` from the page.
+
 ## Writing to an account
 
 Reads and writes follow [`../_shared/WRITE-FLOW.md`](../_shared/WRITE-FLOW.md): domain, reads

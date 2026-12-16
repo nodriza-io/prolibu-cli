@@ -20,6 +20,8 @@ const jobs = require('./jobs');
 const topics = require('./ai/topics');
 const { createManager } = require('./ai/manager');
 const workspace = require('./workspace');
+const dataModel = require('../../core/dataModel');
+const { UsageError } = require('../../../.claude/skills/_shared/prolibu-api');
 
 const PAGE = path.join(__dirname, 'web', 'index.html');
 const MAX_BODY = 64 * 1024;
@@ -156,9 +158,26 @@ function meta() {
 }
 
 const names = (v) => (Array.isArray(v) ? v.map(String).filter(Boolean) : []);
+// The objects a person picked in the Publish dialog: name, and the two yeses it may carry.
+const picks = (v) => (Array.isArray(v) ? v.filter((o) => o && typeof o === 'object' && typeof o.name === 'string')
+  .map((o) => ({ name: o.name, accept: o.accept === true, reactivate: o.reactivate === true })) : []);
+
+// Errors of the data model and of the custom-fields engine are the person's to read (a name, a
+// conflict, a missing key), not a crash of this server.
+function readable(fn) {
+  return async (...args) => {
+    try {
+      return await fn(...args);
+    } catch (err) {
+      if (err && (err.known || err instanceof UsageError)) throw Object.assign(new actions.ActionError(err.message), { status: err.status || 400 });
+      throw err;
+    }
+  };
+}
 
 // Each route is [method, path, handler, options]. options.maxBody raises the body cap.
-function makeRoutes(rootDir, baseUrlFor, ai, previewSecret) {
+// dataModelOpts lets the tests drive the data model's engine (fetch, clock, waits).
+function makeRoutes(rootDir, baseUrlFor, ai, previewSecret, dataModelOpts = {}) {
   const account = (domain) => {
     if (!info.listAccountNames(rootDir).includes(domain)) {
       const err = new actions.ActionError(`No account '${domain}' under accounts/.`);
@@ -177,6 +196,13 @@ function makeRoutes(rootDir, baseUrlFor, ai, previewSecret) {
     const apiKey = needKey ? keyed(domain) : (info.isValidDomain(domain) ? info.readApiKey(rootDir, domain) : null);
     return { rootDir, domain, apiKey, baseUrl: baseUrlFor ? baseUrlFor(domain) : undefined };
   };
+  // The data model calls the account through the skills' client, which builds https://<domain>
+  // URLs; a test points them at its stand-in.
+  const dmOpts = (domain) => {
+    const base = baseUrlFor ? baseUrlFor(domain) : null;
+    const fetchImpl = dataModelOpts.fetchImpl || (base ? (u, init) => fetch(String(u).replace(`https://${domain}`, base), init) : undefined);
+    return { ...dataModelOpts, fetchImpl };
+  };
 
   return [
     ['GET', /^\/api\/accounts$/, async () => ({ accountsDir: info.accountsRoot(rootDir), accounts: info.listAccounts(rootDir), meta: meta() })],
@@ -194,7 +220,7 @@ function makeRoutes(rootDir, baseUrlFor, ai, previewSecret) {
       const rows = await Promise.all(list.map((r) => accountApi.listRemoteResource(m[1], apiKey, r)));
       return { domain: m[1], resources: Object.fromEntries(rows.map((r) => [r.key, r])) };
     }],
-    ['POST', /^\/api\/accounts\/([^/]+)\/key$/, async (m, body) => { account(m[1]); return actions.saveKey({ rootDir, domain: m[1], apiKey: body.apiKey }); }],
+    ['POST', /^\/api\/accounts\/([^/]+)\/key$/, async (m, body) => { account(m[1]); dataModel.forget(m[1]); return actions.saveKey({ rootDir, domain: m[1], apiKey: body.apiKey }); }],
     ['GET', /^\/api\/accounts\/([^/]+)\/status$/, async (m) => { account(m[1]); return { domain: m[1], status: actions.gitStatus({ rootDir, domain: m[1] }) }; }],
     ['POST', /^\/api\/accounts\/([^/]+)\/pull$/, async (m) => { account(m[1]); return actions.gitPull({ rootDir, domain: m[1] }); }],
     ['POST', /^\/api\/accounts\/([^/]+)\/push$/, async (m, body) => { account(m[1]); return actions.gitPush({ rootDir, domain: m[1], message: body.message }); }],
@@ -216,6 +242,40 @@ function makeRoutes(rootDir, baseUrlFor, ai, previewSecret) {
       const job = jobs.start(title, (log) => sync[verb](m[2], ctx, { ...opts, log }));
       return [202, { job: jobs.view(job) }];
     }],
+    // ─── Data model: one file per object in accounts/<domain>/objects/, and Publish ───
+    // Reading the platform and writing local files need no confirmation; publish runs only the
+    // objects the person previewed and agreed to in the dialog (dataModel.publish checks that).
+    ['GET', /^\/api\/accounts\/([^/]+)\/datamodel$/, readable(async (m, body, url) => {
+      account(m[1]);
+      return dataModel.state(rootDir, m[1], { since: url.searchParams.get('since') || null, opts: dmOpts(m[1]) });
+    })],
+    ['POST', /^\/api\/accounts\/([^/]+)\/datamodel\/refresh$/, readable(async (m) => {
+      account(m[1]);
+      keyed(m[1]);
+      await dataModel.refreshRemote(rootDir, m[1], dmOpts(m[1]));
+      return dataModel.state(rootDir, m[1], { opts: dmOpts(m[1]) });
+    })],
+    ['POST', /^\/api\/accounts\/([^/]+)\/datamodel\/pull$/, readable(async (m, body) => { account(m[1]); keyed(m[1]); return dataModel.pull(rootDir, m[1], names(body.objects), dmOpts(m[1])); })],
+    ['POST', /^\/api\/accounts\/([^/]+)\/datamodel\/new$/, readable(async (m, body) => { account(m[1]); return [201, dataModel.createDraft(rootDir, m[1], { object: body.object, kind: body.kind })]; })],
+    ['POST', /^\/api\/accounts\/([^/]+)\/datamodel\/preview$/, readable(async (m, body) => {
+      account(m[1]);
+      keyed(m[1]);
+      const list = picks(body.objects);
+      if (!list.length) throw new actions.ActionError('Pick at least one object.');
+      return dataModel.preview(rootDir, m[1], list, dmOpts(m[1]));
+    })],
+    ['POST', /^\/api\/accounts\/([^/]+)\/datamodel\/publish$/, readable(async (m, body) => {
+      const acc = account(m[1]);
+      keyed(m[1]);
+      const list = picks(body.objects);
+      if (!list.length) throw new actions.ActionError('Pick at least one object.');
+      const title = `Publish ${list.length === 1 ? list[0].name : `${list.length} objects`} to ${acc.domain}`;
+      const job = jobs.start(title, (log, j) => dataModel.publish(rootDir, m[1], list, { ...dmOpts(m[1]), log }, j), { kind: 'datamodel' });
+      return [202, { job: jobs.view(job) }];
+    })],
+    ['GET', /^\/api\/accounts\/([^/]+)\/datamodel\/([A-Za-z][A-Za-z0-9]*)\/file$/, readable(async (m) => { account(m[1]); return dataModel.readFile(rootDir, m[1], m[2]); })],
+    ['POST', /^\/api\/accounts\/([^/]+)\/datamodel\/([A-Za-z][A-Za-z0-9]*)\/file$/, readable(async (m, body) => { account(m[1]); return dataModel.writeFile(rootDir, m[1], m[2], { text: body.text, baseMtime: body.baseMtime }); }), { maxBody: FILE_BODY }],
+    ['DELETE', /^\/api\/accounts\/([^/]+)\/datamodel\/([A-Za-z][A-Za-z0-9]*)$/, readable(async (m) => { account(m[1]); return dataModel.deleteFile(rootDir, m[1], m[2]); })],
     // ─── AI conversations (topics per account, stored in the account folder) ───
     ['GET', /^\/api\/accounts\/([^/]+)\/ai\/topics$/, async (m) => { account(m[1]); return { who: ai.who, topics: topics.listTopics(rootDir, m[1]) }; }],
     ['POST', /^\/api\/accounts\/([^/]+)\/ai\/topics$/, async (m, body) => {
@@ -301,12 +361,12 @@ function makeRoutes(rootDir, baseUrlFor, ai, previewSecret) {
   ];
 }
 
-function createServer({ rootDir, token, baseUrlFor, runtimeFactory, authStatus, usageProbe, usageMinMs }) {
+function createServer({ rootDir, token, baseUrlFor, runtimeFactory, authStatus, usageProbe, usageMinMs, dataModelOpts }) {
   // A scripted runtime (the tests) gets no usage probe unless it brings one.
   const ai = createManager({ rootDir, runtimeFactory: runtimeFactory || require('./ai/claudeRuntime').createSession, authStatus, usageProbe: usageProbe || (runtimeFactory ? null : require('./ai/claudeRuntime').fetchUsage), usageMinMs });
   // Derived from the page token, so a preview left open still loads after a restart.
   const previewSecret = crypto.createHmac('sha256', token || crypto.randomBytes(16)).update('preview').digest();
-  const routes = makeRoutes(rootDir, baseUrlFor, ai, previewSecret);
+  const routes = makeRoutes(rootDir, baseUrlFor, ai, previewSecret, dataModelOpts);
   const server = http.createServer(async (req, res) => {
     try {
       const previewHost = isPreviewHost(req.headers.host);

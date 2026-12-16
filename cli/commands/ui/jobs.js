@@ -1,11 +1,13 @@
-// Long operations of the web page (pull, push) run here as jobs the page polls: each keeps a
-// log the sync modules write to, a status and a result. One job runs at a time.
+// Long operations of the web page (pull, push, publish) run here as jobs the page polls: each
+// keeps a log the sync modules write to, a status and a result. A job may also keep `progress`,
+// a small object the page draws (the Data model's publish does, one entry per object). One job
+// runs at a time.
 const jobs = new Map();
 let seq = 0;
 
 function view(job) {
   return {
-    id: job.id, title: job.title, status: job.status, lines: job.lines, result: job.result, error: job.error, startedAt: job.startedAt, endedAt: job.endedAt,
+    id: job.id, title: job.title, kind: job.kind || null, status: job.status, lines: job.lines, progress: job.progress || null, result: job.result, error: job.error, startedAt: job.startedAt, endedAt: job.endedAt,
   };
 }
 
@@ -14,7 +16,7 @@ function running() {
   return null;
 }
 
-function start(title, fn) {
+function start(title, fn, { kind } = {}) {
   const busy = running();
   if (busy) {
     const err = new Error(`Another operation is still running: ${busy.title}.`);
@@ -22,11 +24,11 @@ function start(title, fn) {
     throw err;
   }
   seq += 1;
-  const job = { id: String(seq), title, status: 'running', lines: [], result: null, error: null, startedAt: Date.now(), endedAt: null };
+  const job = { id: String(seq), title, kind: kind || null, status: 'running', lines: [], progress: null, result: null, error: null, startedAt: Date.now(), endedAt: null };
   jobs.set(job.id, job);
   const log = (line) => job.lines.push(String(line));
   Promise.resolve()
-    .then(() => fn(log))
+    .then(() => fn(log, job))
     .then((result) => {
       job.status = 'done';
       job.result = result === undefined ? null : result;

@@ -152,6 +152,38 @@ A role can carry `ProtectedField@<Object>.<action>.<path>`, for example
 
 Roles are edited by an admin in the app. This skill only explains them.
 
+## The Data model files of the CLI's web page
+
+The web page (`npm run ui`, tab **Data model**) keeps one file per object in
+`accounts/<domain>/objects/<Object>.json`. Pull writes them from the platform; people and the
+page's AI panel edit them; Publish sends the difference through this skill's script (`prepare`
+and `applyPlan`), one object and one restart at a time, after a preview the person approves.
+
+```json
+{
+  "object": "Partner",
+  "kind": "custom",
+  "version": "2026-07-17T23:06:45.191Z",
+  "fields": {
+    "companyName": { "label": "Empresa", "type": "string", "required": true, "displayName": true },
+    "stageHistory": { "type": ["objectid"], "ref": "StageHistory", "avoid": "always" }
+  }
+}
+```
+
+| Key | Meaning |
+| --- | --- |
+| `object` | The object's name, the same as the file name. |
+| `kind` | `custom` (a custom object: every field goes in `fields`, saved as the record's `overrides`) or `standard` (an object of the platform). |
+| `version` | The record's `updatedAt` when the file was pulled or published. Publish blocks an object whose record changed since. Never edit it; `null` for a new file. |
+| `fields` | For a standard object, the `customFields` block (`customFields.<key>` on records). |
+| `overrides` | Standard objects only: the `overrides` block (root fields, or rules of a built-in field). |
+
+Field keys of nested groups are dotted (`"lost.reason"`); lists are written `["string"]`;
+`isCustomField` and `sparse` are left out (Publish adds `isCustomField`, the server adds
+`sparse`). To add fields to an object that has none, or to start a custom object, create its
+file with `"version": null`.
+
 ## The CLI's object commands
 
 Only `./prolibu object …` is routed. The older `./prolibu customfield …`, `cob …` and

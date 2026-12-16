@@ -264,6 +264,139 @@
   #detail .wb.no-side { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); }
   .wb.no-side .wb-side { display: none; }
 
+  /* ─── Data model: the objects, the fields of one, and the field being edited ─── */
+  .dm { flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: 248px minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); }
+  .dm.no-side { grid-template-columns: minmax(0, 1fr); }
+  .dm.no-side .wb-side { display: none; }
+  #detail[data-w="s"] .dm:not(.no-side) { grid-template-columns: 208px minmax(0, 1fr); }
+  #detail[data-w="xs"] .dm:not(.no-side) { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
+  .dm-main { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+  .dm .wb-list .suf { display: flex; align-items: center; gap: var(--co-spacing-xs); color: var(--co-semantic-text-muted); font-size: var(--co-font-size-12); white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .dm .wb-list .suf .dot { width: 7px; height: 7px; }
+  .dm .wb-list .suf.chg { color: var(--co-semantic-text-warning); }
+  .dm .wb-list .suf.bad { color: var(--co-semantic-text-error); }
+  .dm-notes { display: flex; flex-direction: column; gap: var(--co-spacing-xs); flex: none; padding: var(--co-spacing-sm) var(--co-spacing-md); border-bottom: 1px solid var(--co-semantic-border-hairline); }
+  .dm-notes:empty { display: none; }
+  .dm-note { display: flex; align-items: center; gap: var(--co-spacing-sm); flex-wrap: wrap; min-width: 0; font-size: var(--co-font-size-12); line-height: 1.45; }
+  .dm-note > co-icon { flex: none; align-self: flex-start; margin-top: 1px; color: var(--co-semantic-text-muted); }
+  .dm-note .t { flex: 1 1 260px; min-width: 0; overflow-wrap: anywhere; }
+  .dm-note .t b { font-weight: var(--co-font-weight-semibold); }
+  .dm-note.err > co-icon { color: var(--co-semantic-text-error); }
+  .dm-note.warn > co-icon { color: var(--co-semantic-text-warning); }
+  .dm-note.ok > co-icon { color: var(--co-semantic-text-success); }
+  .dm-work { flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 320px; grid-template-rows: minmax(0, 1fr); }
+  .dm-work.no-insp { grid-template-columns: minmax(0, 1fr); }
+  .dm-work.no-insp .dm-insp { display: none; }
+  #detail:not([data-w="l"]) .dm-work:not(.no-insp) { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) minmax(0, 46%); }
+  #detail:not([data-w="l"]) .dm-insp { border-left: 0; border-top: 1px solid var(--co-semantic-border-hairline); }
+  #detail:not([data-w="l"]) .dm .wb-bar .crumb .sub { display: none; }
+  #dmPubFoot { flex: 1 1 auto; width: 100%; }
+  .dm-view { min-width: 0; min-height: 0; overflow: auto; }
+  .dm-insp { min-width: 0; min-height: 0; overflow: auto; border-left: 1px solid var(--co-semantic-border-hairline); }
+  .dm-empty { height: 100%; display: grid; place-items: center; padding: var(--co-spacing-2xl) var(--co-spacing-lg); }
+  .dm-empty .stack { width: min(520px, 100%); }
+
+  .dm-t { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: var(--co-font-size-13); }
+  .dm-t th { position: sticky; top: 0; z-index: 1; background: var(--co-semantic-surface-secondary); text-align: left; padding: var(--co-spacing-sm) var(--co-spacing-md); font-size: var(--co-font-size-11); font-weight: var(--co-font-weight-semibold); letter-spacing: var(--co-font-letter-spacing-overline); text-transform: uppercase; color: var(--co-semantic-text-muted); border-bottom: 1px solid var(--co-semantic-border-subtle); white-space: nowrap; }
+  .dm-t td { padding: var(--co-spacing-sm) var(--co-spacing-md); border-bottom: 1px solid var(--co-semantic-border-hairline); vertical-align: top; min-width: 0; overflow-wrap: anywhere; }
+  .dm-t tr.f { cursor: pointer; }
+  .dm-t tr.f:hover td { background: var(--co-semantic-surface-hover); }
+  .dm-t tr.f.on td { background: var(--co-semantic-surface-control); }
+  .dm-t tr.f td:first-child { box-shadow: inset 3px 0 0 transparent; }
+  .dm-t tr.f.added td:first-child { box-shadow: inset 3px 0 0 var(--co-semantic-status-success); }
+  .dm-t tr.f.changed td:first-child { box-shadow: inset 3px 0 0 var(--co-semantic-status-warning); }
+  .dm-t tr.f.removed td:first-child, .dm-t tr.f.bad td:first-child { box-shadow: inset 3px 0 0 var(--co-semantic-status-error); }
+  .dm-t tr.f.removed .lb, .dm-t tr.f.removed .ky { text-decoration: line-through; }
+  .dm-t tr.f.removed td, .dm-t tr.f.builtin td { color: var(--co-semantic-text-muted); }
+  .dm-t tr.f.builtin .lb { font-weight: var(--co-font-weight-regular, 400); }
+  .dm-t .lb { font-weight: var(--co-font-weight-medium); }
+  .dm-t .ky { display: block; font-family: var(--co-font-family-mono); font-size: var(--co-font-size-12); letter-spacing: 0; color: var(--co-semantic-text-muted); }
+  .dm-t .st { margin-left: var(--co-spacing-xs); font-size: var(--co-font-size-11); font-weight: var(--co-font-weight-semibold); white-space: nowrap; }
+  .dm-t .st.added { color: var(--co-semantic-text-success); }
+  .dm-t .st.changed { color: var(--co-semantic-text-warning); }
+  .dm-t .st.removed, .dm-t .st.bad { color: var(--co-semantic-text-error); }
+  .dm-t tr.sec td { padding: var(--co-spacing-lg) var(--co-spacing-md) var(--co-spacing-xs); border-bottom: 1px solid var(--co-semantic-border-subtle); cursor: default; }
+  .dm-t tr.sec:first-child td { padding-top: var(--co-spacing-md); }
+  .dm-t tr.sec .row { flex-wrap: nowrap; gap: var(--co-spacing-sm); }
+  .dm-t tr.sec .sub { color: var(--co-semantic-text-muted); font-size: var(--co-font-size-12); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .dm-t tr.none td { color: var(--co-semantic-text-muted); font-size: var(--co-font-size-12); cursor: default; }
+  .tg { display: inline-flex; align-items: center; height: 20px; padding: 0 6px; margin: 0 4px 4px 0; border-radius: var(--co-border-radius-xs); background: var(--co-semantic-surface-control); color: var(--co-semantic-text-secondary); font-size: var(--co-font-size-11); white-space: nowrap; vertical-align: top; }
+  .tg.on { background: var(--co-semantic-surface-info); color: var(--co-semantic-text-info); }
+
+  .dm-insp .ih { display: flex; align-items: center; gap: var(--co-spacing-sm); min-height: 44px; padding: var(--co-spacing-xs) var(--co-spacing-sm) var(--co-spacing-xs) var(--co-spacing-md); border-bottom: 1px solid var(--co-semantic-border-hairline); }
+  .dm-insp .ih .t { flex: 1; min-width: 0; font-weight: var(--co-font-weight-semibold); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .dm-insp .ib { display: flex; flex-direction: column; gap: var(--co-spacing-lg); padding: var(--co-spacing-md); }
+  .dm-insp .grp { display: flex; flex-direction: column; gap: var(--co-spacing-sm); }
+  .dm-insp .checks { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--co-spacing-sm) var(--co-spacing-md); }
+  .dm-insp .was { display: flex; flex-direction: column; gap: var(--co-spacing-xs); padding: var(--co-spacing-sm) var(--co-spacing-md); border-radius: var(--co-border-radius-xs); background: var(--co-semantic-surface-control); font-size: var(--co-font-size-12); }
+  .dm-insp .kv { display: grid; grid-template-columns: minmax(70px, auto) minmax(0, 1fr); gap: 2px var(--co-spacing-md); font-size: var(--co-font-size-12); }
+  .dm-insp .kv .k { color: var(--co-semantic-text-muted); }
+  .dm-insp .kv .v { font-family: var(--co-font-family-mono); letter-spacing: 0; overflow-wrap: anywhere; }
+  .dm-insp .cond { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--co-spacing-sm); }
+  .dm-insp .lk { color: var(--co-semantic-text-link); cursor: pointer; }
+
+  .dm-form { max-width: 600px; margin: 0 auto; padding: var(--co-spacing-xl) var(--co-spacing-lg) var(--co-spacing-3xl); display: flex; flex-direction: column; gap: var(--co-spacing-lg); }
+  .dm-form .fh { display: flex; flex-direction: column; gap: var(--co-spacing-xs); padding-bottom: var(--co-spacing-md); border-bottom: 1px solid var(--co-semantic-border-hairline); }
+  .dm-form .fh h3 { font-size: var(--co-font-size-16); }
+  .dm-form .ff { position: relative; }
+  .dm-form .ff.added::before, .dm-form .ff.changed::before { content: ''; position: absolute; left: calc(-1 * var(--co-spacing-md)); top: 2px; bottom: 2px; width: 3px; border-radius: 2px; background: var(--co-semantic-status-success); }
+  .dm-form .ff.changed::before { background: var(--co-semantic-status-warning); }
+  .dm-form .ff.on co-icon { color: var(--co-semantic-accent); }
+  .dm-form .sim { display: flex; flex-direction: column; gap: var(--co-spacing-sm); padding: var(--co-spacing-md); border: 1px dashed var(--co-semantic-border-subtle); border-radius: var(--co-border-radius-xs); }
+
+  .dm-dia { padding: var(--co-spacing-lg); }
+  .dm-dia svg { display: block; width: 100%; height: auto; max-width: 1120px; margin: 0 auto; overflow: visible; }
+  .dm-dia .nd { cursor: pointer; }
+  .dm-dia .nd rect { fill: var(--co-semantic-surface-secondary); stroke: var(--co-semantic-border-strong); }
+  .dm-dia .nd.cust rect { fill: var(--co-semantic-surface-info); stroke: var(--co-semantic-status-info); }
+  .dm-dia .nd.ghost rect { fill: var(--co-semantic-surface-page); stroke-dasharray: 3 3; }
+  .dm-dia .nd.on rect { stroke: var(--co-semantic-accent); stroke-width: 2; }
+  .dm-dia .nd:hover rect { stroke: var(--co-semantic-accent); }
+  .dm-dia .nd text { fill: var(--co-semantic-text-default); font: 600 12px var(--co-font-family-primary); }
+  .dm-dia .nd text.s { fill: var(--co-semantic-text-muted); font-weight: 400; font-size: 10.5px; }
+  .dm-dia .ed { fill: none; stroke: var(--co-semantic-border-strong); stroke-width: 1.1; }
+  .dm-dia .ed.on { stroke: var(--co-semantic-accent); stroke-width: 1.8; }
+  .dm-dia .ed.dim { opacity: .35; }
+  .dm-dia .el { fill: var(--co-semantic-text-secondary); font: 500 10.5px var(--co-font-family-mono); paint-order: stroke; stroke: var(--co-semantic-surface-secondary); stroke-width: 4px; stroke-linejoin: round; }
+  .dm-dia .ch { fill: var(--co-semantic-text-muted); font: 600 10.5px var(--co-font-family-primary); letter-spacing: .08em; text-transform: uppercase; }
+  .dm-dia .arrow { fill: var(--co-semantic-border-strong); }
+  .dm-dia .arrow.on { fill: var(--co-semantic-accent); }
+
+  .dm-json { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+  .dm-json .jhost { flex: 1 1 auto; min-height: 0; position: relative; }
+
+  .dm-pub { display: flex; flex-direction: column; gap: var(--co-spacing-md); }
+  .dm-pub .orow { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: var(--co-spacing-sm) var(--co-spacing-md); align-items: start; padding: var(--co-spacing-md); border: 1px solid var(--co-semantic-border-subtle); border-radius: var(--co-border-radius-xs); }
+  .dm-pub .orow.off { opacity: .7; }
+  .dm-pub .orow .nm { font-weight: var(--co-font-weight-semibold); }
+  .dm-pub .orow ul { margin: var(--co-spacing-xs) 0 0; padding-left: 18px; font-size: var(--co-font-size-13); }
+  .dm-pub .orow li { margin: 2px 0; overflow-wrap: anywhere; }
+  .dm-pub .orow .why { margin-top: var(--co-spacing-xs); font-size: var(--co-font-size-12); color: var(--co-semantic-text-muted); overflow-wrap: anywhere; }
+  .dm-pub .orow .why.bad { color: var(--co-semantic-text-error); }
+  .dm-pub .orow .yes { margin-top: var(--co-spacing-sm); }
+  .dm-pub .prow { display: grid; grid-template-columns: minmax(110px, 160px) minmax(0, 1fr); gap: var(--co-spacing-md); align-items: start; padding: var(--co-spacing-sm) 0; border-top: 1px solid var(--co-semantic-border-hairline); }
+  .dm-pub .prow:first-child { border-top: 0; }
+  .dm-pub .stps { display: flex; flex-wrap: wrap; gap: var(--co-spacing-xs); }
+  .dm-pub .stp { display: inline-flex; align-items: center; gap: 6px; height: 22px; padding: 0 8px; border-radius: var(--co-border-radius-xs); background: var(--co-semantic-surface-control); color: var(--co-semantic-text-muted); font-size: var(--co-font-size-12); white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .dm-pub .stp co-loader { --co-loader-size: 11px; }
+  /* One object's steps while it publishes: done, under way, to come, failed. */
+  .dm-pub .flow { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+  .dm-pub .flow li { display: flex; align-items: center; gap: var(--co-spacing-sm); min-height: 24px; font-size: var(--co-font-size-13); color: var(--co-semantic-text-muted); }
+  .dm-pub .flow .ic { display: inline-flex; align-items: center; justify-content: center; width: 16px; height: 16px; flex: none; }
+  .dm-pub .flow co-loader { --co-loader-size: 13px; }
+  .dm-pub .flow li.todo .ic { opacity: 0.45; }
+  .dm-pub .flow li.done { color: var(--co-semantic-text-primary); }
+  .dm-pub .flow li.done .ic { color: var(--co-semantic-text-success); }
+  .dm-pub .flow li.now { color: var(--co-semantic-text-info); font-weight: var(--co-font-weight-semibold); }
+  .dm-pub .flow li.failed { color: var(--co-semantic-text-error); }
+  .dm-pub .flow .nt { color: var(--co-semantic-text-muted); font-weight: normal; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .dm-pub .flow .nt::before { content: '·'; margin-right: var(--co-spacing-xs); }
+  .dm-pub .stp.ok { background: var(--co-semantic-surface-success); color: var(--co-semantic-text-success); }
+  .dm-pub .stp.now { background: var(--co-semantic-surface-info); color: var(--co-semantic-text-info); font-weight: var(--co-font-weight-semibold); }
+  .dm-pub .stp.bad { background: var(--co-semantic-surface-error); color: var(--co-semantic-text-error); }
+  .dm-pub .perr { margin-top: var(--co-spacing-xs); font-size: var(--co-font-size-12); color: var(--co-semantic-text-error); overflow-wrap: anywhere; }
+  #dmPubFoot .foot-note { margin-right: auto; align-self: center; color: var(--co-semantic-text-muted); font-size: var(--co-font-size-12); }
+
 
   .tabs { padding: 0 var(--co-spacing-lg); border-bottom: 1px solid var(--co-semantic-border-hairline); }
   .toolbar { display: flex; align-items: center; gap: var(--co-spacing-sm2); flex-wrap: wrap; }
@@ -569,6 +702,34 @@
     <co-button id="dSubmit" variant="primary" size="sm" label="Create"></co-button>
   </div>
 </co-modal>
+
+<co-modal id="dmNewModal" heading="Add to the data model" size="sm" close-on-escape>
+  <div class="modal-body">
+    <co-toggle-button-group id="dmNewKind" variant="track" size="s" value="custom" full-width>
+      <co-toggle-button value="custom" label="New custom object"></co-toggle-button>
+      <co-toggle-button value="standard" label="Fields on an object"></co-toggle-button>
+    </co-toggle-button-group>
+    <div id="dmNewCustom" class="stack" style="gap: var(--co-spacing-xs)">
+      <co-input id="dmNewName" label="Name" placeholder="Vehicle, Partner, SurveyAnswer" required></co-input>
+      <co-helper-text message="PascalCase and singular, letters and digits. Its records live at /v2/&lt;name in lowercase&gt;."></co-helper-text>
+    </div>
+    <div id="dmNewStd" class="stack" style="gap: var(--co-spacing-xs)" hidden>
+      <co-select id="dmNewModel" label="Object" placeholder="Pick an object" searchable options='[]'></co-select>
+      <co-helper-text message="Objects of this account that have no custom fields yet."></co-helper-text>
+    </div>
+    <co-helper-text message="This only creates a local file. Nothing reaches the account until you press Publish."></co-helper-text>
+    <co-helper-text id="dmNewError" status="error" hidden></co-helper-text>
+  </div>
+  <div slot="footer" class="modal-footer">
+    <co-button id="dmNewCancel" variant="stroke" size="sm" label="Cancel"></co-button>
+    <co-button id="dmNewSubmit" variant="primary" size="sm" label="Create"></co-button>
+  </div>
+</co-modal>
+
+<co-modal id="dmPubModal" heading="Publish" size="lg" close-on-escape>
+  <div class="modal-body dm-pub" id="dmPubBody"></div>
+  <div slot="footer" class="modal-footer" id="dmPubFoot"></div>
+</co-modal>
 <div class="toasts" id="toasts"></div>
 
 <script>
@@ -621,9 +782,10 @@
     const parts = [];
     if (state.selected) {
       const wbn = isWb(state.tab) ? wbNow() : null;
+      const dms = state.tab === 'datamodel' ? dmS(state.selected) : null;
       const tabSeg = wbn && wbn.name
         ? [state.tab, wbn.name, wbn.it && wbn.it.file || ''].filter((v, i) => i === 0 || v).map(encodeURIComponent).join(':')
-        : (state.tab || 'scripts');
+        : (dms && dms.sel ? [state.tab, dms.sel, dms.field || ''].filter((v, i) => i === 0 || v).map(encodeURIComponent).join(':') : (state.tab || 'scripts'));
       parts.push(state.selected, tabSeg);
       if (ai.open) { parts.push('ai'); if (ai.topic) parts.push(ai.topic); }
     }
@@ -637,8 +799,9 @@
     const r = readRoute();
     const known = r.domain && state.accounts.some((a) => a.domain === r.domain);
     state.selected = known ? r.domain : null;
-    if (r.tab && (typeMeta(r.tab) || r.tab === 'other' || isWb(r.tab))) state.tab = r.tab;
+    if (r.tab && (typeMeta(r.tab) || r.tab === 'other' || isWb(r.tab) || r.tab === 'datamodel')) state.tab = r.tab;
     if (r.tab && isWb(r.tab) && r.item) wb.want = { domain: r.domain, kind: r.tab, name: r.item, file: r.file };
+    if (r.tab === 'datamodel' && known && r.item) { const s = dmS(r.domain); s.sel = r.item; s.field = r.file || null; }
     const wantOpen = Boolean(known && r.aiOpen);
     if (wantOpen !== ai.open) setAiOpen(wantOpen, { noRoute: true }); else if (ai.open) renderAi();
     if (wantOpen) {
@@ -652,7 +815,7 @@
   window.addEventListener('hashchange', () => { if (routing.writing) { routing.writing = false; return; } applyRoute(); });
   window.addEventListener('popstate', () => { if (!location.hash && state.selected) applyRoute(); });
 
-  const TAB_ICON = { scripts: 'code', sites: 'globe', design: 'pen-nib', cobs: 'cube', customFields: 'rows', plugins: 'puzzle-piece', virtualTours: 'panorama', other: 'dots-three-outline' };
+  const TAB_ICON = { scripts: 'code', sites: 'globe', design: 'pen-nib', datamodel: 'tree-structure', plugins: 'puzzle-piece', virtualTours: 'panorama', other: 'dots-three-outline' };
 
   // Connection to the local server: 'ok', 'down' (npm run ui is not running) or 'token' (a server
   // runs, but it is another run and this tab's link is not valid for it).
@@ -707,14 +870,14 @@
 
   const inputValue = (id) => (state.form[id] !== undefined ? state.form[id] : ($(id).value || '')).trim();
   const setInput = (id, v) => { state.form[id] = v; $(id).value = v; };
-  for (const id of ['fDomain', 'fRepo', 'fKey', 'newKey', 'commitMsg', 'tTitle', 'dTitle']) {
+  for (const id of ['fDomain', 'fRepo', 'fKey', 'newKey', 'commitMsg', 'tTitle', 'dTitle', 'dmNewName']) {
     $(id).addEventListener('coInput', (e) => { state.form[id] = e.detail; });
     $(id).addEventListener('coChange', (e) => { state.form[id] = e.detail; });
   }
   const showHelper = (id, message) => { const el = $(id); if (message) { el.setAttribute('message', message); el.hidden = false; } else { el.hidden = true; } };
   const openModal = (id) => { $(id).open = true; };
   const closeModal = (id) => { $(id).open = false; };
-  for (const id of ['addModal', 'keyModal', 'pushModal', 'confirmModal', 'topicModal', 'designModal']) $(id).addEventListener('coClose', () => closeModal(id));
+  for (const id of ['addModal', 'keyModal', 'pushModal', 'confirmModal', 'topicModal', 'designModal', 'dmNewModal']) $(id).addEventListener('coClose', () => closeModal(id));
   document.addEventListener('keydown', (e) => {
     if (e.key !== 'Enter' || e.metaKey || e.ctrlKey) return;
     if ($('addModal').open) submitAdd();
@@ -722,6 +885,7 @@
     else if ($('pushModal').open) submitPush();
     else if ($('topicModal').open) submitTopic();
     else if ($('designModal').open) submitDesign();
+    else if ($('dmNewModal').open) submitDmNew();
   });
 
   let confirmResolve = null;
@@ -819,7 +983,8 @@
   const GUIDE = [
     ['buildings', 'Add and open accounts', 'Each account is a folder under accounts/. Add one by its domain, clone its git repository or start an empty one, and store its API key.'],
     ['key', 'Keep the key safe', 'The key stays in the account folder, out of git, and is never shown again. Check which user it acts as, or replace it.'],
-    ['arrows-down-up', 'Pull and push', 'Scripts, sites, custom objects and custom fields are compared with the platform row by row. Pull or push one row or all of them, after a confirmation that says what is overwritten.'],
+    ['arrows-down-up', 'Pull and push', 'Scripts and sites are compared with the platform row by row. Pull or push one row or all of them, after a confirmation that says what is overwritten.'],
+    ['tree-structure', 'Shape the data model', 'Custom objects and custom fields, one file per object: edit them by hand or with the AI, see the changes in color, and publish only when you decide, since each object published restarts the account.'],
     ['list-magnifying-glass', 'See what the account holds', 'Plugins and virtual tours are compared with the platform. Other lists the endpoints, webhooks and forms.'],
     ['git-branch', 'Work with git', 'Pull the account repository, then commit and push your changes, from the header of the account.'],
     ['sparkle', 'Ask the AI', 'Chat with Claude about the open account, with the same skills and permission prompts as Claude Code. Conversations are saved by topic in the account folder and travel with git.'],
@@ -1093,13 +1258,15 @@
     }
     const me = state.me[acc.domain];
     const keyText = { set: 'set', empty: 'file exists, no key yet', missing: 'no profile.json', 'not valid JSON': 'profile.json is not valid JSON' }[acc.key] || acc.key;
-    if (!isWb(state.tab) && !typeMeta(state.tab) && state.tab !== 'other') state.tab = 'scripts';
+    if (!isWb(state.tab) && !typeMeta(state.tab) && state.tab !== 'other' && state.tab !== 'datamodel') state.tab = 'scripts';
     const work = isWb(state.tab);
+    const dmTab = state.tab === 'datamodel';
     if (el.dataset.view !== acc.domain || !$('acctBar')) {
       delete el.dataset.view;
       el.dataset.view = acc.domain;
       el.innerHTML = '<div class="panel acct"><div class="abar" id="acctBar"></div><div class="anotes" id="acctNotes"></div><div class="tabs" id="acctTabs"></div><div class="tab-body" id="tabBody"></div></div>';
       el.firstElementChild.appendChild(wbRoot());
+      el.firstElementChild.appendChild(dmRoot());
       $('acctBar').addEventListener('click', (e) => {
         const b = e.target.closest('co-button[data-bar], co-icon-button[data-bar]');
         if (!b || b.disabled) return;
@@ -1118,6 +1285,7 @@
       });
       $('acctTabs').addEventListener('coTabChange', (e) => { state.tab = e.detail; renderDetail(); writeRoute(); });
       bindWb();
+      bindDm();
     }
     const busy = state.busy;
     const who = me && me.user ? ` · ${esc(me.user.name || me.user.email || 'a user')}${me.user.isAdmin ? ' (admin)' : ''}` : (me && me.keyWorks === false ? ' · refused' : '');
@@ -1137,13 +1305,16 @@
     if (me && me.keyWorks === null) notes.push(`<co-helper-text status="warning" message="${esc('The key could not be checked: ' + me.message)}"></co-helper-text>`);
     if (me && me.keyWorks === true && !me.user) notes.push(`<co-helper-text status="warning" message="${esc(me.message)}"></co-helper-text>`);
     paint($('acctNotes'), notes.join(''));
-    const tabs = [['scripts', 'Scripts'], ['sites', 'Sites'], ['design', 'Design']].concat(state.meta.syncTypes.filter((t) => !isWb(t.key)).map((t) => [t.key, t.label])).concat([['other', 'Other']]);
+    const tabs = [['scripts', 'Scripts'], ['sites', 'Sites'], ['design', 'Design'], ['datamodel', 'Data model']].concat(state.meta.syncTypes.filter((t) => !isWb(t.key)).map((t) => [t.key, t.label])).concat([['other', 'Other']]);
     morph($('acctTabs'), `<co-tab-group variant="underline" value="${esc(state.tab)}">${tabs.map(([k, l]) => `<co-tab value="${k}" label="${esc(l)}" icon-left="${TAB_ICON[k] || 'circle'}"${tabCount(acc, k)}></co-tab>`).join('')}</co-tab-group>`);
     const body = $('tabBody');
-    body.hidden = work;
+    body.hidden = work || dmTab;
     wb.root.hidden = !work;
+    dm.root.hidden = !dmTab;
     if (work) {
       renderWb(acc);
+    } else if (dmTab) {
+      renderDm(acc);
     } else if (state.tab === 'other') {
       renderOther(body, acc);
     } else if (typeMeta(state.tab)) {
@@ -1155,10 +1326,11 @@
 
   function tabCount(acc, key) {
     if (key === 'design') { const L = wbListOf(acc.domain, 'design'); return L.data ? ` badge="${L.data.length}"` : ''; }
+    if (key === 'datamodel') { const d = dmS(acc.domain).data; if (d) return ` badge="${d.objects.length}"`; }
     const s = state.sync[`${acc.domain}/${key}`];
     if (s && s.data) return ` badge="${s.data.rows.length}"`;
     if (key === 'scripts' || key === 'sites') { const L = wbListOf(acc.domain, key); if (L.data) return ` badge="${L.data.length}"`; }
-    const local = { scripts: 'scripts', sites: 'sites', cobs: 'cobs', customFields: 'customFields', plugins: 'plugins', virtualTours: 'vt' }[key];
+    const local = { scripts: 'scripts', sites: 'sites', datamodel: 'objects', plugins: 'plugins', virtualTours: 'vt' }[key];
     return local && acc.counts[local] ? ` badge="${acc.counts[local]}"` : '';
   }
 
@@ -1403,6 +1575,12 @@
       }
       const acc = current();
       const j2 = state.job;
+      if (j2.type === 'datamodel') {
+        dmJobTick(j2);
+        if (j2.status === 'running') pollJob();
+        else { await dmJobDone(j2); await refreshAccount(j2.domain); }
+        return;
+      }
       const wbTab = isWb(j2.type);
       if (wbTab && wb.el.job && acc && acc.domain === j2.domain && state.tab === j2.type) {
         paint(wb.el.job, jobHtml(acc, j2.type));
@@ -1796,7 +1974,8 @@
       }
       const start = () => {
         try {
-          window.require.config({ paths: { vs: '/vendor/monaco/vs' } });
+          // An absolute base: the language workers (JSON, JavaScript) cannot resolve a bare path.
+          window.require.config({ paths: { vs: new URL('/vendor/monaco/vs', location.href).href } });
           window.require(['vs/editor/editor.main'], () => resolve(window.monaco), () => reject(new Error('The editor could not be loaded from the local server.')));
         } catch (err) { reject(err); }
       };
@@ -3041,7 +3220,11 @@
       const w = Math.round(entries[0].contentRect.width);
       const el = $('detail');
       const v = w >= 1000 ? 'l' : w >= 820 ? 'm' : w >= 640 ? 's' : 'xs';
-      if (el.dataset.w !== v) el.dataset.w = v;
+      if (el.dataset.w !== v) {
+        el.dataset.w = v;
+        // The Data model bar draws its view switch with or without words.
+        if (state.tab === 'datamodel' && current()) renderDetail();
+      }
     }).observe($('detail'));
   }
 
@@ -3060,6 +3243,7 @@
   document.addEventListener('keydown', (e) => {
     if ((e.metaKey || e.ctrlKey) && e.key === 's') {
       if (isWb(state.tab) && state.selected) { e.preventDefault(); wbSaveOpen(); }
+      else if (state.tab === 'datamodel' && state.selected) { e.preventDefault(); dmJsonSave(); }
     }
   }, true);
 
@@ -3067,10 +3251,12 @@
     for (const rec of wb.recs.values()) {
       if (isDirty(rec)) { e.preventDefault(); e.returnValue = ''; return; }
     }
+    if (dmJsonDirty()) { e.preventDefault(); e.returnValue = ''; }
   });
 
   function wbContext() {
     if (wb.muted) return null;
+    if (state.tab === 'datamodel') return dmContext();
     const c = wbNow();
     if (!c || !c.it || !c.it.tree) return null;
     if (ai.domain && ai.domain !== c.domain) return null;
@@ -3086,6 +3272,10 @@
   }
 
   function wbChip() {
+    if (state.tab === 'datamodel' && current()) {
+      if (wb.muted) return '<div class="ctx"><span class="muted small">The agent does not see what you have open</span> <span class="lk" role="button" tabindex="0" data-ctx="on">Share</span></div>';
+      return dmChip();
+    }
     const c = wbNow();
     if (!c || !isWb(state.tab)) return '';
     if (wb.muted) return '<div class="ctx"><span class="muted small">The agent does not see what you have open</span> <span class="lk" role="button" tabindex="0" data-ctx="on">Share</span></div>';
@@ -3098,6 +3288,7 @@
   }
 
   function draftHint() {
+    if (state.tab === 'datamodel' && current()) { const s = dmS(current().domain); return s.sel ? `Ask for a change to ${s.sel}… Enter to send` : 'Describe the objects and fields you need… Enter to send'; }
     const c = wbNow();
     if (!c || !c.it || !c.it.file) return null;
     if (c.kind === 'design') return 'Describe what to design… Enter to send';
@@ -3113,6 +3304,1510 @@
   }
 
   setInterval(wbPoll, 2000);
+
+  // ─── Data model: one file per object, accounts/<domain>/objects/<Object>.json, compared with ──
+  // the platform. The AI and the person edit the files; Publish (the person's button) sends what
+  // changed, one object and one restart of the account at a time.
+  const DM_VIEWS = [['fields', 'Fields', 'rows'], ['form', 'Form', 'textbox'], ['diagram', 'Diagram', 'graph'], ['json', 'JSON', 'brackets-curly']];
+  const DM_KINDS = [
+    { v: 'text', label: 'Text', make: { type: 'string' } },
+    { v: 'textarea', label: 'Long text', make: { type: 'string', uiCom: 'TextArea' } },
+    { v: 'html', label: 'Rich text', make: { type: 'string', uiCom: 'HtmlEditor' } },
+    { v: 'enum', label: 'Dropdown', make: { type: 'string', enum: [] } },
+    { v: 'multienum', label: 'Several options', make: { type: ['string'], enum: [] } },
+    { v: 'list', label: 'List of text', make: { type: ['string'] } },
+    { v: 'number', label: 'Number', make: { type: 'number' } },
+    { v: 'boolean', label: 'Yes / no', make: { type: 'boolean' } },
+    { v: 'date', label: 'Date', make: { type: 'date' } },
+    { v: 'datetime', label: 'Date and time', make: { type: 'date', uiCom: 'DateTime' } },
+    { v: 'dates', label: 'Several dates', make: { type: ['date'], uiCom: 'DatesArray' } },
+    { v: 'time', label: 'Time', make: { type: 'string', uiCom: 'TimePicker' } },
+    { v: 'link', label: 'Link to a record', make: { type: 'objectid' } },
+    { v: 'links', label: 'Links to records', make: { type: ['objectid'] } },
+    { v: 'file', label: 'File', make: { type: 'objectid', ref: 'File', maxElements: 1 } },
+    { v: 'color', label: 'Color', make: { type: 'string', uiCom: 'ColorPicker' } },
+    { v: 'password', label: 'Password', make: { type: 'string', uiCom: 'PasswordInput' } },
+    { v: 'code', label: 'Code', make: { type: 'string', uiCom: 'CodeEditor' } },
+    { v: 'object', label: 'Object (free JSON)', make: { type: 'mixed' } },
+  ];
+  // What a kind sets on a field; picking another kind replaces these and keeps the rest.
+  const DM_KIND_KEYS = ['type', 'uiCom', 'enum', 'ref', 'maxElements'];
+  const DM_FIRST = ['label', 'description', 'type', 'ref', 'enum', 'required', 'unique', 'index', 'displayName', 'hidden', 'avoid', 'default', 'dependsOn'];
+  const DM_RULES = [['required', 'Required'], ['unique', 'Unique'], ['index', 'Searchable'], ['displayName', 'Record title'], ['hidden', 'Hidden'], ['avoid', 'Not in forms']];
+  const DM_RULE_WORD = { required: 'required', unique: 'unique', index: 'searchable', textIndex: 'searchable', displayName: 'record title', hidden: 'hidden', primaryKey: 'primary key', readOnly: 'read only' };
+  const DM_KEY_RE = /^[A-Za-z_$][A-Za-z0-9_$]*(\.[A-Za-z_$][A-Za-z0-9_$]*)*$/;
+  const dm = {
+    root: null, el: {}, st: {}, save: Promise.resolve(), drafts: {}, autoKeys: {}, pub: null, form: {},
+    ed: null, edModel: null, edKey: null, edMtime: 0, edDirty: false, edMuted: false, edLoading: false, edBooting: false, edErr: '', edConflict: false, edReadOnly: false,
+  };
+  const dmIsObj = (v) => Boolean(v) && typeof v === 'object' && !Array.isArray(v);
+  const dmClone = (v) => (v === undefined ? undefined : JSON.parse(JSON.stringify(v)));
+  const dmType = (t) => (Array.isArray(t) ? `[${t[0]}]` : String(t == null ? '' : t));
+  const dmClock = (ts) => (ts ? new Date(ts).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '');
+  function dmViewPref() {
+    let v = '';
+    try { v = localStorage.getItem('prolibu-ui.dm.view') || ''; } catch { /* storage blocked: the default */ }
+    return DM_VIEWS.some(([k]) => k === v) ? v : 'fields';
+  }
+  function dmS(domain) {
+    if (!dm.st[domain]) dm.st[domain] = { data: null, sig: '', err: null, loading: false, again: false, sel: null, field: null, view: dmViewPref(), filter: '', side: true, builtin: false, auto: false };
+    return dm.st[domain];
+  }
+  const dmShows = (domain) => Boolean(state.tab === 'datamodel' && current() && current().domain === domain);
+  const dmObj = (domain, name) => { const d = dmS(domain).data; return d && name ? d.objects.find((o) => o.name === name) || null : null; };
+  const dmEditable = (o) => Boolean(o && o.local && !o.local.error && dmIsObj(o.local.doc));
+  const dmDoc = (o) => (dmEditable(o) ? o.local.doc : (o && o.remote ? o.remote.doc : null));
+  const dmParseId = (id) => { const i = String(id || '').indexOf('/'); return i < 0 ? ['', ''] : [id.slice(0, i), id.slice(i + 1)]; };
+  const dmVarPath = (o, sec, route) => (o.kind === 'standard' && sec === 'fields' ? `customFields.${route}` : route);
+  const dmPlural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
+  function dmFieldCount(o) {
+    const doc = dmDoc(o) || {};
+    return ['fields', 'overrides', 'customFields'].reduce((n, k) => n + (dmIsObj(doc[k]) ? Object.keys(doc[k]).length : 0), 0);
+  }
+  function dmSections(o) {
+    const doc = dmDoc(o) || {};
+    if (o.kind === 'custom') return [['fields', 'Fields', 'at the record root'], ...(dmIsObj(doc.customFields) ? [['customFields', 'Under customFields', 'customFields.<key>']] : [])];
+    return [['fields', 'Custom fields', 'saved as customFields.<key>'], ['overrides', "At the record's root", 'new root fields, or rules of a built-in field']];
+  }
+  function dmKindOf(a) {
+    const t = dmType(a.type);
+    const ui = a.uiCom || '';
+    const hasEnum = Array.isArray(a.enum) || Boolean(a.options);
+    if (t === 'string') return hasEnum ? 'enum' : ({ TextArea: 'textarea', HtmlEditor: 'html', TimePicker: 'time', ColorPicker: 'color', PasswordInput: 'password', CodeEditor: 'code' }[ui] || 'text');
+    if (t === '[string]') return hasEnum ? 'multienum' : 'list';
+    if (t === 'number' || t === 'decimal128') return hasEnum ? 'enum' : 'number';
+    if (t === 'boolean') return 'boolean';
+    if (t === 'date') return ui === 'DateTime' ? 'datetime' : 'date';
+    if (t === '[date]') return 'dates';
+    if (t === 'objectid') return a.ref === 'File' ? 'file' : 'link';
+    if (t === '[objectid]') return 'links';
+    if (t === 'mixed' || t === '[mixed]') return 'object';
+    return 'other';
+  }
+  function dmKindText(a) {
+    if (!a || a.type === undefined) return 'Built-in type';
+    const k = dmKindOf(a);
+    const K = DM_KINDS.find((x) => x.v === k);
+    let txt = K ? K.label : dmType(a.type);
+    if ((k === 'link' || k === 'links') && a.ref) txt = `${k === 'link' ? 'Link' : 'Links'} → ${a.ref}`;
+    const n = Array.isArray(a.enum) ? a.enum.length : (a.options || 0);
+    if ((k === 'enum' || k === 'multienum') && n) txt += ` · ${dmPlural(n, 'option')}`;
+    return txt;
+  }
+  function dmCondText(c) {
+    if (!dmIsObj(c)) return JSON.stringify(c);
+    const op = Object.keys(c)[0];
+    const args = Array.isArray(c[op]) ? c[op] : [c[op]];
+    const side = (x) => (dmIsObj(x) && 'var' in x ? String(x.var).replace(/^customFields\./, '') : JSON.stringify(x));
+    const val = (x) => (typeof x === 'string' ? x : side(x));
+    if (['==', '===', 'eq'].includes(op)) return `${side(args[0])} = ${val(args[1])}`;
+    if (['!=', '!==', 'ne'].includes(op)) return `${side(args[0])} ≠ ${val(args[1])}`;
+    if (op === 'in') return `${side(args[0])} in ${JSON.stringify(args[1])}`;
+    if (op === 'and' || op === 'or') return args.map(dmCondText).join(` ${op} `);
+    if (op === '!') return `not (${dmCondText(args[0])})`;
+    return JSON.stringify(c);
+  }
+  // { eq: [{ var }, value] }, the shape the app writes: editable from the inspector.
+  function dmSimpleCond(c) {
+    if (!dmIsObj(c)) return null;
+    const op = Object.keys(c)[0];
+    const args = c[op];
+    if (!['eq', '==', '==='].includes(op) || !Array.isArray(args) || args.length !== 2 || !dmIsObj(args[0]) || typeof args[0].var !== 'string' || dmIsObj(args[1])) return null;
+    return { path: args[0].var, value: args[1] == null ? '' : String(args[1]) };
+  }
+  function dmVars(c, out = new Set()) {
+    if (Array.isArray(c)) c.forEach((x) => dmVars(x, out));
+    else if (dmIsObj(c)) { if (typeof c.var === 'string') out.add(c.var); else Object.values(c).forEach((x) => dmVars(x, out)); }
+    return out;
+  }
+  // The conditions a field's "dependsOn" holds, evaluated the JSON-logic way (eq, ne, in, and, or).
+  function dmLogic(rule, data) {
+    if (!dmIsObj(rule)) return rule;
+    const op = Object.keys(rule)[0];
+    const args = Array.isArray(rule[op]) ? rule[op] : [rule[op]];
+    const v = (x) => dmLogic(x, data);
+    const loose = (a, b) => (a == null ? '' : String(a)) === (b == null ? '' : String(b));
+    switch (op) {
+      case 'var': { const r = String(args[0] == null ? '' : args[0]).split('.').reduce((acc, k) => (acc == null ? undefined : acc[k]), data); return r === undefined ? args[1] : r; }
+      case 'eq': case '==': case '===': return loose(v(args[0]), v(args[1]));
+      case 'ne': case '!=': case '!==': return !loose(v(args[0]), v(args[1]));
+      case '!': return !v(args[0]);
+      case '!!': return Boolean(v(args[0]));
+      case 'and': return args.every((a) => v(a));
+      case 'or': return args.some((a) => v(a));
+      case 'in': { const b = v(args[1]); return Array.isArray(b) ? b.map(String).includes(String(v(args[0]))) : String(b == null ? '' : b).includes(String(v(args[0]))); }
+      case '>': return Number(v(args[0])) > Number(v(args[1]));
+      case '<': return Number(v(args[0])) < Number(v(args[1]));
+      default: return true;
+    }
+  }
+  function dmTags(a) {
+    const t = [];
+    if (a.required) t.push('Required');
+    if (a.unique) t.push('Unique');
+    if (a.index || a.textIndex) t.push('Searchable');
+    if (a.displayName) t.push('Record title');
+    if (a.primaryKey) t.push('Primary key');
+    if (a.hidden) t.push('Hidden');
+    if (a.readOnly) t.push('Read only');
+    if (a.avoid) t.push(a.avoid === 'always' ? 'Not in forms' : `Avoid: ${a.avoid}`);
+    if (a.dependsOn) t.push(`Shown when ${dmCondText(a.dependsOn)}`);
+    if (a.default !== undefined) t.push(`Default: ${typeof a.default === 'string' ? a.default : JSON.stringify(a.default)}`);
+    if (a.min !== undefined || a.max !== undefined) t.push(`${a.min == null ? '…' : a.min} – ${a.max == null ? '…' : a.max}`);
+    return t;
+  }
+  function dmOrder(a) {
+    const keys = Object.keys(a);
+    const out = {};
+    for (const k of [...DM_FIRST.filter((x) => keys.includes(x)), ...keys.filter((x) => !DM_FIRST.includes(x))]) out[k] = a[k];
+    return out;
+  }
+  // The rows of one block: the file's fields, plus the ones it removed (still on the platform).
+  function dmRows(o, sec) {
+    const edit = dmEditable(o);
+    const local = edit ? (dmIsObj(o.local.doc[sec]) ? o.local.doc[sec] : {}) : null;
+    const remote = o.remote && o.remote.doc && dmIsObj(o.remote.doc[sec]) ? o.remote.doc[sec] : {};
+    const src = local || remote;
+    const rows = Object.entries(src).map(([route, attrs]) => {
+      const df = edit ? o.diff[route] : null;
+      return { route, attrs: dmIsObj(attrs) ? attrs : {}, state: df ? df.state : null, keys: df && df.keys ? df.keys : [], remote: remote[route] || null };
+    });
+    if (local) for (const [route, attrs] of Object.entries(remote)) if (!(route in local) && o.diff[route] && o.diff[route].state === 'removed') rows.push({ route, attrs, state: 'removed', keys: [], remote: attrs });
+    return rows;
+  }
+  function dmModels(domain) {
+    const d = dmS(domain).data;
+    const set = new Set(d && d.remote && d.remote.models ? d.remote.models : []);
+    if (d) for (const o of d.objects) if (o.kind === 'custom') set.add(o.name);
+    return [...set].sort((a, b) => a.localeCompare(b));
+  }
+  function dmJsonDirty() { return Boolean(dm.ed && dm.edDirty && !dm.edReadOnly); }
+
+  // ─── Loading ───
+  async function dmLoad(domain, { quiet = false, refresh = false, force = false } = {}) {
+    const s = dmS(domain);
+    if (s.loading) { s.again = true; return; }
+    s.loading = true;
+    if (!quiet) { s.err = null; if (dmShows(domain)) renderDetail(); }
+    try {
+      const r = refresh
+        ? await api(`/api/accounts/${enc(domain)}/datamodel/refresh`, { method: 'POST', body: {} })
+        : await api(`/api/accounts/${enc(domain)}/datamodel${quiet && !force && s.sig ? `?since=${enc(s.sig)}` : ''}`);
+      if (!r.same) {
+        s.data = r;
+        s.sig = r.sig;
+        s.err = null;
+        if (dmShows(domain)) renderDetail();
+      }
+    } catch (err) {
+      if (!quiet || !s.data) { s.err = err.message; if (dmShows(domain)) renderDetail(); } else if (refresh) toast(err.message, 'error');
+    } finally {
+      s.loading = false;
+      if (s.again) { s.again = false; dmLoad(domain, { quiet: true, force: true }); }
+    }
+  }
+  async function dmPoll() {
+    if (document.hidden || conn.state !== 'ok' || state.tab !== 'datamodel') return;
+    const acc = current();
+    if (!acc) return;
+    const s = dmS(acc.domain);
+    if (!s.data || s.loading) return;
+    await dmLoad(acc.domain, { quiet: true });
+  }
+  setInterval(dmPoll, 2000);
+
+  // ─── Layout ───
+  function dmRoot() {
+    if (dm.ed) { try { dm.ed.dispose(); } catch { /* gone with its host */ } dm.ed = null; dm.edKey = null; }
+    const el = document.createElement('div');
+    el.className = 'dm';
+    el.hidden = true;
+    el.innerHTML = '<aside class="wb-side"><div class="wb-top" data-el="top"></div><div class="wb-list" data-el="list"></div><div class="wb-foot" data-el="foot"></div></aside><section class="dm-main"><div class="wb-bar" data-el="bar"></div><div class="dm-notes" data-el="notes"></div><div class="dm-work" data-el="work"><div class="dm-view" data-el="view"></div><div class="dm-json" data-el="json" hidden><div class="wb-note" data-el="jnote"></div><div class="jhost" data-el="jhost"></div></div><aside class="dm-insp" data-el="insp"></aside></div></section>';
+    dm.el = {};
+    el.querySelectorAll('[data-el]').forEach((n) => { dm.el[n.dataset.el] = n; });
+    dm.root = el;
+    return el;
+  }
+
+  function renderDm(acc) {
+    const domain = acc.domain;
+    const s = dmS(domain);
+    if (!s.data && !s.loading && !s.err) dmLoad(domain);
+    const d = s.data;
+    // Picks the first object once there is one (the platform's list may arrive after the files).
+    if (d && !s.auto && d.objects.length) {
+      s.auto = true;
+      if (!s.sel || !d.objects.some((o) => o.name === s.sel)) {
+        // The list shows custom objects first, and pulled ones are the ones to work on.
+        const first = d.objects.find((o) => o.local && o.kind === 'custom') || d.objects.find((o) => o.local) || d.objects.find((o) => o.kind === 'custom') || d.objects[0];
+        s.sel = first ? first.name : null;
+        s.field = null;
+        routeSoon();
+      }
+    }
+    dm.root.classList.toggle('no-side', !s.side);
+    renderDmSide(acc, s);
+    renderDmBar(acc, s);
+    renderDmMain(acc, s);
+  }
+
+  function dmSuffix(o) {
+    const errs = o.problems.filter((p) => p.level === 'error').length;
+    const rec = o.remote && o.remote.record;
+    let cls = '';
+    let dot = '';
+    let txt = String(dmFieldCount(o) || '');
+    if (errs) { cls = 'bad'; dot = 'bad'; txt = dmPlural(errs, 'error'); }
+    else if (o.conflict) { cls = 'bad'; dot = 'bad'; txt = 'conflict'; }
+    else if (o.changes) { cls = 'chg'; dot = 'warn'; txt = o.remote ? dmPlural(o.changes, 'change') : 'new'; }
+    else if (rec && (rec.state === 'loadError' || rec.state === 'indexError')) { cls = 'bad'; dot = 'bad'; txt = 'error'; }
+    else if (rec && rec.state === 'off') { cls = 'bad'; dot = 'bad'; txt = 'off'; }
+    else if (!o.local) txt = 'not pulled';
+    return `<span slot="suffix" class="suf ${cls}">${dot ? `<span class="dot ${dot}"></span>` : ''}${esc(txt)}</span>`;
+  }
+
+  function renderDmSide(acc, s) {
+    const d = s.data;
+    const filter = (s.filter || '').toLowerCase();
+    const keyed = acc.key === 'set';
+    const menu = `<co-menu placement="bottom-end"><co-icon-button slot="trigger" icon="dots-three" label="Data model actions" size="xs" variant="ghost"></co-icon-button><co-menu-item data-dmm="new-custom" icon="cube" label="New custom object…"></co-menu-item><co-menu-item data-dmm="new-std" icon="plus-circle" label="Add fields to an object…"></co-menu-item><co-menu-divider></co-menu-divider><co-menu-item data-dmm="refresh" icon="arrows-clockwise" label="Read the platform again"${keyed ? '' : ' disabled'}></co-menu-item><co-menu-item data-dmm="pull-all" icon="cloud-arrow-down" label="Pull all from the platform…"${keyed ? '' : ' disabled'}></co-menu-item></co-menu>`;
+    morph(dm.el.top, `<co-input data-k="dmfilter" data-dmin="filter" size="xs" icon-left="magnifying-glass" clearable placeholder="Filter objects"></co-input>${menu}`);
+    const inputEl = dm.el.top.querySelector('co-input');
+    if (inputEl && inputEl._dmFor !== acc.domain) { inputEl._dmFor = acc.domain; inputEl.value = s.filter || ''; }
+    let html = '';
+    if (!d) html = s.err ? `<div class="none">${esc(s.err)}</div>` : skeletons();
+    else {
+      for (const [kind, title] of [['custom', 'Custom objects'], ['standard', 'Standard objects']]) {
+        const list = d.objects.filter((o) => o.kind === kind && (!filter || o.name.toLowerCase().includes(filter)));
+        if (!list.length) continue;
+        html += `<div class="grp" data-k="g:${kind}">${title}</div>`;
+        for (const o of list) html += `<co-tree-item data-k="o:${esc(o.name)}" data-obj="${esc(o.name)}" label="${esc(o.name)}" icon="${kind === 'custom' ? 'cube' : 'database'}" size="s" depth="0" locale="en" selection="${s.sel === o.name ? 'soft' : 'none'}">${dmSuffix(o)}</co-tree-item>`;
+      }
+      if (!html) html = `<div class="none">${filter ? 'No matches' : 'No objects yet'}</div>`;
+    }
+    morph(dm.el.list, html);
+    const r = d && d.remote;
+    let foot = d ? `${esc(d.folder)}/` : '';
+    if (r && r.loading) foot = 'Reading the platform…';
+    else if (r && r.error) foot = `<span title="${esc(r.error)}">Platform not read: ${esc(r.error)}</span>`;
+    else if (r && r.readAt) foot = `<span title="${esc(d.folder)}/">Platform read at ${esc(dmClock(r.readAt))}</span>`;
+    else if (!keyed) foot = 'No API key: local files only';
+    paint(dm.el.foot, foot);
+  }
+
+  function dmPublishJob(domain) {
+    const j = state.job;
+    return j && j.type === 'datamodel' && j.domain === domain ? j : null;
+  }
+
+  function renderDmBar(acc, s) {
+    const o = dmObj(acc.domain, s.sel);
+    const d = s.data;
+    const keyed = acc.key === 'set';
+    const pending = d ? d.objects.filter((x) => x.local && x.changes > 0) : [];
+    const job = dmPublishJob(acc.domain);
+    const running = Boolean(job && job.status === 'running');
+    const sideBtn = `<co-tooltip content="Show or hide the list"><co-icon-button data-dm="side" icon="sidebar-simple" variant="ghost" size="xxs" label="List"${s.side ? ' selected' : ''}></co-icon-button></co-tooltip>`;
+    let crumb = '';
+    if (o) {
+      const n = dmFieldCount(o);
+      const bits = [o.kind === 'custom' ? 'Custom object' : 'Standard object', dmPlural(n, 'field')];
+      if (o.changes) bits.push(o.remote ? `${dmPlural(o.changes, 'change')} not published` : 'not on the platform yet');
+      else if (!o.local) bits.push('not pulled');
+      crumb = `<co-icon name="${o.kind === 'custom' ? 'cube' : 'database'}" size="14"></co-icon><span class="nm">${esc(o.name)}</span><span class="sub">${esc(bits.join(' · '))}</span>`;
+    }
+    // Narrow panel (the chat open, a small window): icons only.
+    const compact = ($('detail').dataset.w || 'l') !== 'l';
+    const views = o ? `<co-toggle-button-group data-k="dmview${compact ? 'c' : ''}" data-dmch="view" variant="track" size="xs" value="${esc(s.view)}">${DM_VIEWS.map(([v, l, ico]) => `<co-toggle-button value="${v}"${compact ? ` title="${esc(l)}" aria-label="${esc(l)}"` : ` label="${esc(l)}"`} icon-left="${ico}" size="xs"${v === s.view ? ' selected' : ''}></co-toggle-button>`).join('')}</co-toggle-button-group>` : '';
+    let objMenu = '';
+    if (o) {
+      const items = [];
+      if (o.remote) items.push(`<co-menu-item data-dmm="pull-one" icon="cloud-arrow-down" label="${o.local ? 'Pull again, replacing the file…' : 'Pull to edit'}"${keyed ? '' : ' disabled'}></co-menu-item>`);
+      if (o.local) items.push('<co-menu-item data-dmm="copy-path" icon="copy" label="Copy the file path"></co-menu-item>');
+      if (o.local && !o.remote) items.push('<co-menu-item data-dmm="delete-draft" icon="trash" label="Delete this draft…" variant="danger"></co-menu-item>');
+      if (items.length) objMenu = `<co-menu placement="bottom-end"><co-icon-button slot="trigger" icon="dots-three" label="Object actions" size="xs" variant="ghost"></co-icon-button>${items.join('')}</co-menu>`;
+    }
+    const tip = running ? 'Publishing: open the progress' : (!keyed ? 'Set an API key first' : (pending.length ? `Review, then publish: ${pending.map((x) => x.name).join(', ')}` : 'Nothing to publish: every file matches the platform'));
+    const label = running ? 'Publishing…' : (pending.length ? `Publish ${pending.length}` : 'Publish');
+    const pub = `<co-tooltip content="${esc(tip)}" placement="bottom-end"><co-button data-dm="${running ? 'show-progress' : 'publish'}" variant="primary" size="xs" icon-left="cloud-arrow-up" label="${esc(label)}"${running || (pending.length && keyed) ? '' : ' disabled'}></co-button></co-tooltip>`;
+    morph(dm.el.bar, `${sideBtn}<div class="crumb">${crumb}</div>${views}<div class="acts">${objMenu}<span class="gap"></span>${pub}</div>`);
+  }
+
+  function dmJobLine(job) {
+    const pr = job.progress;
+    if (!pr) return `${job.title}…`;
+    const now = pr.order.find((n) => !['waiting', 'done', 'failed', 'skipped'].includes((pr.items[n] || {}).state));
+    const done = pr.order.filter((n) => (pr.items[n] || {}).state === 'done').length;
+    const it = now ? pr.items[now] : null;
+    const step = it && Array.isArray(it.steps) ? it.steps.find((st) => st.state === 'now') : null;
+    const what = step ? `${step.text}${step.note ? ` (${step.note})` : ''}`
+      : (it ? ({ checking: 'checking', written: 'written', restarting: `account restarting · ${it.seconds || 0} s`, restarted: `account back after ${it.seconds} s`, verifying: 'verifying' }[it.state] || it.state) : '');
+    return `Publishing ${done + (now ? 1 : 0)} of ${pr.order.length}${now ? ` · ${now} — ${what}` : ''}. People using the account may see “Synchronizing changes”.`;
+  }
+
+  function dmNotesHtml(acc, s, o) {
+    const d = s.data;
+    const notes = [];
+    const note = (cls, icon, text, acts = '') => `<div class="dm-note ${cls}"><co-icon name="${icon}" size="14"></co-icon><span class="t">${text}</span>${acts}</div>`;
+    const btn = (act, label, icon) => `<co-button data-dm="${act}" variant="stroke" size="xs"${icon ? ` icon-left="${icon}"` : ''} label="${esc(label)}"></co-button>`;
+    const job = dmPublishJob(acc.domain);
+    if (job && job.status === 'running') notes.push(note('', 'cloud-arrow-up', esc(dmJobLine(job)), btn('show-progress', 'Show progress')));
+    if (acc.key !== 'set') notes.push(note('warn', 'key', 'No API key: the platform is not read, so nothing is compared or published. Set one in the header.'));
+    else if (d && d.remote && d.remote.error) notes.push(note('err', 'warning-circle', `The platform could not be read: ${esc(d.remote.error)}`, btn('refresh', 'Try again', 'arrows-clockwise')));
+    else if (d && d.remote && d.remote.loading && !d.remote.readAt) notes.push(note('', 'arrows-clockwise', 'Reading the platform: its objects, custom fields and built-in fields…'));
+    if (d && d.objects.length && !d.objects.some((x) => x.local) && acc.key === 'set') notes.push(note('', 'cloud-arrow-down', `Nothing pulled yet. <b>Pull all</b> writes one file per object in ${esc(d.folder)}/: you and the AI edit those, and only Publish sends them.`, btn('pull-all', 'Pull all…', 'cloud-arrow-down')));
+    if (o) {
+      const rec = o.remote && o.remote.record;
+      if (!o.local && o.remote) notes.push(note('', 'info', `${esc(o.name)} is not pulled: this is the platform's definition, read only.`, btn('pull-one', 'Pull to edit', 'cloud-arrow-down')));
+      if (o.conflict) notes.push(note('warn', 'warning', esc(o.conflict), btn('pull-one', 'Pull again…', 'cloud-arrow-down')));
+      if (rec && (rec.state === 'loadError' || rec.state === 'indexError' || rec.state === 'off')) notes.push(note('err', 'warning-octagon', `<b>${esc(rec.meaning)}</b> ${esc(rec.status || '')}`, dmEditable(o) && acc.key === 'set' ? btn('reactivate', 'Turn back on…', 'lightning') : ''));
+      if (rec && rec.state === 'notLoadedYet') notes.push(note('', 'clock', esc(rec.meaning)));
+      for (const p of o.problems.filter((x) => !x.route)) notes.push(note(p.level === 'error' ? 'err' : 'warn', p.level === 'error' ? 'x-circle' : 'warning', esc(p.text), p.level === 'error' && s.view !== 'json' ? btn('view-json', 'Open the JSON', 'brackets-curly') : ''));
+      const bad = new Set(o.problems.filter((x) => x.route && x.level === 'error').map((x) => x.route)).size;
+      if (bad) notes.push(note('err', 'x-circle', `${bad === 1 ? 'One field has' : `${bad} fields have`} an error (marked in red). ${esc(o.name)} cannot be published until ${bad === 1 ? 'it is' : 'they are'} fixed.`));
+    }
+    return notes.join('');
+  }
+
+  function dmEmptyHtml(acc, s) {
+    if (s.err) return `<div class="dm-empty"><div class="stack"><co-helper-text status="error" message="${esc(s.err)}"></co-helper-text><div><co-button data-dm="reload" variant="stroke" size="sm" icon-left="arrows-clockwise" label="Try again"></co-button></div></div></div>`;
+    if (!s.data || (!s.data.objects.length && s.data.remote && s.data.remote.loading && !s.data.remote.readAt)) return `<div class="dm-empty"><div class="stack">${skeletons()}</div></div>`;
+    const actions ='<div class="row" style="justify-content: center"><co-button data-dm="new-custom" variant="primary" size="sm" icon-left="cube" label="New custom object"></co-button><co-button data-dm="new-std" variant="stroke" size="sm" icon-left="plus" label="Add fields to an object"></co-button></div>';
+    if (!s.data.objects.length) {
+      const desc = acc.key === 'set' ? 'This account has none, and there are no local drafts. Start a custom object, add fields to an object of the platform, or ask the AI: “a Vehicle object with plate, brand and owner”.' : 'Set the API key to read this account, or start a local draft.';
+      return `<div class="dm-empty"><div class="stack"><co-empty-state icon="tree-structure" heading="No custom objects or custom fields yet" description="${esc(desc)}"></co-empty-state>${actions}</div></div>`;
+    }
+    return '<div class="dm-empty"><co-empty-state icon="hand-pointing" heading="Pick an object" description="The list on the left has every object with custom fields, and every custom object."></co-empty-state></div>';
+  }
+
+  function renderDmMain(acc, s) {
+    const o = dmObj(acc.domain, s.sel);
+    paint(dm.el.notes, dmNotesHtml(acc, s, o));
+    const json = Boolean(o) && s.view === 'json';
+    dm.el.view.hidden = json;
+    dm.el.json.hidden = !json;
+    const insp = Boolean(o) && (s.view === 'fields' || s.view === 'form');
+    dm.el.work.classList.toggle('no-insp', !insp);
+    if (!o) { morph(dm.el.view, dmEmptyHtml(acc, s)); morph(dm.el.insp, ''); return; }
+    if (json) { morph(dm.el.insp, ''); dmJsonShow(acc, s, o); return; }
+    let html;
+    if (s.view === 'form') html = dmFormHtml(acc, s, o);
+    else if (s.view === 'diagram') html = dmDiagramHtml(acc, s, o);
+    else html = dmFieldsHtml(acc, s, o);
+    morph(dm.el.view, html);
+    morph(dm.el.insp, insp ? dmInspHtml(acc, s, o) : '');
+    dmSyncProps();
+  }
+
+  // Values a component keeps as a property, not an attribute: checked boxes and option lists.
+  function dmSyncProps() {
+    dm.root.querySelectorAll('[data-pv]').forEach((el) => {
+      let want;
+      try { want = JSON.parse(el.getAttribute('data-pv')); } catch { return; }
+      if (el.nodeName === 'CO-CHECKBOX' || el.nodeName === 'CO-SWITCH') { if (el.checked !== want) el.checked = want; return; }
+      if (JSON.stringify(el.value) !== JSON.stringify(want)) el.value = want;
+    });
+  }
+
+  // ─── Fields view ───
+  function dmFieldsHtml(acc, s, o) {
+    const edit = dmEditable(o);
+    let html = '<table class="dm-t"><colgroup><col><col style="width: 28%"><col style="width: 36%"></colgroup><thead><tr><th>Field</th><th>Kind</th><th>Rules</th></tr></thead><tbody>';
+    for (const [sec, title, sub] of dmSections(o)) {
+      const rows = dmRows(o, sec);
+      const live = rows.filter((r) => r.state !== 'removed').length;
+      html += `<tr class="sec" data-k="sec:${sec}"><td colspan="3"><div class="row"><span class="overline">${esc(title)}</span><span class="sub">${live} · ${esc(sub)}</span><span class="grow"></span>${edit ? `<co-button data-dm="add-field" data-sec="${sec}" variant="ghost" size="xs" icon-left="plus" label="Add field"></co-button>` : ''}</div></td></tr>`;
+      if (!rows.length) html += `<tr class="none" data-k="none:${sec}"><td colspan="3">${sec === 'overrides' ? 'No root fields, and no built-in field with changed rules.' : 'No fields yet.'}</td></tr>`;
+      for (const r of rows) html += dmRowHtml(o, s, sec, r);
+    }
+    const bi = o.builtIns || [];
+    if (bi.length) {
+      const adjusted = new Set(Object.keys((dmDoc(o) || {}).overrides || {}));
+      html += `<tr class="sec" data-k="sec:builtin"><td colspan="3"><div class="row"><span class="overline">${o.kind === 'custom' ? 'Every record also has' : 'Built-in fields'}</span><span class="sub">${bi.length} · from the platform, read only</span><span class="grow"></span><co-button data-dm="toggle-builtin" variant="ghost" size="xs" icon-left="${s.builtin ? 'caret-up' : 'caret-down'}" label="${s.builtin ? 'Hide' : 'Show'}"></co-button></div></td></tr>`;
+      if (s.builtin) {
+        for (const b of bi) {
+          const id = `builtin/${b.route}`;
+          const tags = dmTags(b).map((t) => `<span class="tg">${esc(t)}</span>`);
+          if (adjusted.has(b.route)) tags.unshift('<span class="tg on">Rules changed above</span>');
+          html += `<tr class="f builtin${s.field === id ? ' on' : ''}" data-k="f:${esc(id)}" data-field="${esc(id)}"><td><span class="lb">${esc(b.label || b.route)}</span>${b.label ? `<span class="ky">${esc(b.route)}</span>` : ''}</td><td>${esc(dmKindText(b))}</td><td>${tags.join('')}</td></tr>`;
+        }
+      }
+    }
+    return `${html}</tbody></table>`;
+  }
+
+  function dmRowHtml(o, s, sec, r) {
+    const id = `${sec}/${r.route}`;
+    const probs = o.problems.filter((p) => p.route === r.route);
+    const bad = probs.some((p) => p.level === 'error');
+    const built = r.attrs.type === undefined && o.builtIns ? o.builtIns.find((b) => b.route === r.route) : null;
+    const a = built ? { ...built, ...r.attrs, type: built.type } : r.attrs;
+    const label = r.attrs.label || (built && built.label) || '';
+    const word = { added: 'new', changed: 'changed', removed: 'removed' }[r.state] || '';
+    const cls = ['f', r.state || '', bad ? 'bad' : '', s.field === id ? 'on' : ''].filter(Boolean).join(' ');
+    const tags = dmTags(r.attrs).map((t) => `<span class="tg">${esc(t)}</span>`);
+    if (built) tags.unshift('<span class="tg on">Built-in field</span>');
+    const title = probs.length ? ` title="${esc(probs.map((p) => p.text).join('\n'))}"` : (r.state === 'changed' && r.keys.length ? ` title="${esc(`Changed: ${r.keys.join(', ')}`)}"` : '');
+    return `<tr class="${cls}" data-k="f:${esc(id)}" data-field="${esc(id)}"${title}><td><span class="lb">${esc(label || r.route)}</span>${word ? `<span class="st ${r.state}">${word}</span>` : ''}${bad ? '<span class="st bad">error</span>' : ''}${label ? `<span class="ky">${esc(r.route)}</span>` : ''}</td><td>${esc(dmKindText(a))}</td><td>${tags.join('')}</td></tr>`;
+  }
+
+  // ─── Inspector ───
+  function dmDraft(acc, o, id, attr, value) {
+    const k = `${acc.domain}/${o.name}/${id}/${attr}`;
+    return dm.drafts[k] !== undefined ? dm.drafts[k] : value;
+  }
+
+  function dmObjInspHtml(acc, s, o) {
+    const rec = o.remote && o.remote.record;
+    const kv = [
+      ['Kind', o.kind === 'custom' ? 'Custom object' : 'Object of the platform'],
+      ['File', o.local ? `objects/${o.name}.json` : 'not pulled'],
+      ['Platform', rec ? `${{ loaded: 'loaded', loadError: 'switched off (error)', indexError: 'switched off (index)', off: 'switched off', notLoadedYet: 'saved, not loaded yet' }[rec.state] || rec.state}` : (o.remote && o.remote.cob ? 'custom object without fields' : 'not on the platform yet')],
+    ];
+    if (rec && rec.version) kv.push(['Version', new Date(rec.version).toLocaleString()]);
+    if (o.kind === 'custom') kv.push(['API', `/v2/${o.name.toLowerCase()}`]);
+    kv.push(['Fields', `${dmFieldCount(o)}${o.builtIns && o.builtIns.length ? ` · ${o.builtIns.length} built in` : ''}`]);
+    const edit = dmEditable(o);
+    return `<div class="ih"><co-icon name="${o.kind === 'custom' ? 'cube' : 'database'}" size="16"></co-icon><span class="t">${esc(o.name)}</span></div>
+      <div class="ib"><div class="kv">${kv.map(([k, v]) => `<span class="k">${esc(k)}</span><span class="v">${esc(v)}</span>`).join('')}</div>
+      <co-helper-text message="${esc(edit ? 'Pick a field to edit it, or ask the AI, for example: “add a website field here”. Your changes stay in the file until you press Publish.' : 'Pull this object to edit its fields.')}"></co-helper-text>
+      ${edit ? '<div class="row"><co-button data-dm="add-field" data-sec="fields" variant="stroke" size="xs" icon-left="plus" label="Add field"></co-button><co-button data-dm="view-json" variant="ghost" size="xs" icon-left="brackets-curly" label="Edit the JSON"></co-button></div>' : ''}</div>`;
+  }
+
+  function dmBuiltinInspHtml(acc, s, o, route) {
+    const b = (o.builtIns || []).find((x) => x.route === route);
+    if (!b) return dmObjInspHtml(acc, s, o);
+    const kv = [['Key', b.route], ['Kind', dmKindText(b)], ...dmTags(b).map((t) => ['Rule', t])];
+    const doc = dmDoc(o) || {};
+    const adjusted = dmIsObj(doc.overrides) && doc.overrides[route];
+    const can = dmEditable(o) && o.kind === 'standard';
+    return `<div class="ih"><co-icon name="lock-key" size="16"></co-icon><span class="t">${esc(b.label || b.route)}</span><co-icon-button data-dm="field-close" icon="x" variant="ghost" size="xxs" label="Close"></co-icon-button></div>
+      <div class="ib"><div class="kv">${kv.map(([k, v]) => `<span class="k">${esc(k)}</span><span class="v">${esc(v)}</span>`).join('')}</div>
+      <co-helper-text message="A field every ${esc(o.name)} has. Its type cannot change; its rules (required, hidden, label…) can."></co-helper-text>
+      ${adjusted ? `<div class="row"><span class="muted small">Its rules are changed in At the record's root.</span><span class="lk small" role="button" tabindex="0" data-dm="goto-field" data-id="${esc(`overrides/${route}`)}">Open</span></div>` : (can ? `<div><co-button data-dm="override" data-route="${esc(route)}" variant="stroke" size="xs" icon-left="pencil-simple" label="Change its rules"></co-button></div>` : '')}</div>`;
+  }
+
+  function dmInspHtml(acc, s, o) {
+    if (!s.field) return dmObjInspHtml(acc, s, o);
+    const [sec, route] = dmParseId(s.field);
+    if (sec === 'builtin') return dmBuiltinInspHtml(acc, s, o, route);
+    const r = dmRows(o, sec).find((x) => x.route === route);
+    if (!r) return dmObjInspHtml(acc, s, o);
+    const id = s.field;
+    const a = r.attrs;
+    const edit = dmEditable(o) && r.state !== 'removed';
+    const built = a.type === undefined && o.builtIns ? o.builtIns.find((b) => b.route === route) : null;
+    const probs = o.problems.filter((p) => p.route === route);
+    const chip = { added: ['success', 'New'], changed: ['warning', 'Changed'], removed: ['error', 'Removed'] }[r.state];
+    const head = `<div class="ih"><co-icon name="${built ? 'lock-key' : 'textbox'}" size="16"></co-icon><span class="t">${esc(a.label || (built && built.label) || route)}</span>${chip ? `<co-chip size="small" color="${chip[0]}" label="${chip[1]}"></co-chip>` : ''}<co-icon-button data-dm="field-close" icon="x" variant="ghost" size="xxs" label="Close"></co-icon-button></div>`;
+    const problems = probs.map((p) => `<co-helper-text status="${p.level === 'error' ? 'error' : 'warning'}" message="${esc(p.text)}"></co-helper-text>`).join('');
+    if (!edit) {
+      const kv = Object.entries(a).map(([k, v]) => `<span class="k">${esc(k)}</span><span class="v">${esc(typeof v === 'string' ? v : JSON.stringify(v))}</span>`).join('');
+      const why = r.state === 'removed' ? 'Removed from the file: the platform keeps it until you publish. Saved values stay in the database either way.' : 'Read only: pull this object to edit it.';
+      const back = r.state === 'removed' && dmEditable(o) ? '<div><co-button data-dm="revert" variant="stroke" size="xs" icon-left="arrow-counter-clockwise" label="Put it back"></co-button></div>' : '';
+      return `${head}<div class="ib">${problems}<co-helper-text message="${esc(why)}"></co-helper-text><div class="kv"><span class="k">key</span><span class="v">${esc(route)}</span>${kv}</div>${back}</div>`;
+    }
+    const exists = Boolean(r.remote);
+    const kind = built ? null : dmKindOf(a);
+    const kinds = DM_KINDS.map((k) => ({ value: k.v, label: k.label }));
+    if (kind === 'other') kinds.push({ value: 'other', label: `Other (${dmType(a.type) || 'no type'})` });
+    const models = dmModels(acc.domain);
+    if (a.ref && !models.includes(a.ref)) models.unshift(a.ref);
+    const fieldOpts = [{ value: '', label: 'Always' }];
+    for (const [sx] of dmSections(o)) for (const x of dmRows(o, sx)) if (x.route !== route && x.state !== 'removed') fieldOpts.push({ value: dmVarPath(o, sx, x.route), label: x.attrs.label ? `${x.attrs.label} (${x.route})` : x.route });
+    for (const b of o.builtIns || []) if (!fieldOpts.some((f) => f.value === b.route)) fieldOpts.push({ value: b.route, label: `${b.label || b.route} · built in` });
+    const cond = a.dependsOn ? dmSimpleCond(a.dependsOn) : null;
+    if (cond && !fieldOpts.some((f) => f.value === cond.path)) fieldOpts.push({ value: cond.path, label: cond.path });
+    const inp = (attr, label, value, extra = '') => `<co-input data-k="in:${esc(id)}:${attr}" data-fa="${attr}" size="sm" label="${esc(label)}" value="${esc(dmDraft(acc, o, id, attr, value == null ? '' : String(value)))}"${extra}></co-input>`;
+    const isString = ['string', '[string]'].includes(dmType(built ? built.type : a.type));
+    const checks = DM_RULES.filter(([k]) => k !== 'index' || (isString && !built)).map(([k, l]) => {
+      const on = k === 'avoid' ? Boolean(a.avoid) : (k === 'index' ? Boolean(a.index || a.textIndex) : a[k] === true);
+      return `<co-checkbox data-k="ck:${esc(id)}:${k}" data-fa="${k}" label="${esc(l)}" data-pv="${on}"${on ? ' checked' : ''}></co-checkbox>`;
+    }).join('');
+    const enumField = kind === 'enum' || kind === 'multienum';
+    const linkField = kind === 'link' || kind === 'links';
+    const known = new Set(['label', 'description', 'type', 'uiCom', 'enum', 'ref', 'required', 'unique', 'index', 'displayName', 'hidden', 'avoid', 'default', 'dependsOn', 'maxElements']);
+    const others = Object.entries(a).filter(([k]) => !known.has(k));
+    let was = '';
+    if (r.state === 'changed' && r.remote) {
+      was = `<div class="was"><span class="overline">On the platform</span><span>${esc(dmAttrDiff(a, r.remote).replace(/^/, 'Going back would set: '))}</span><span class="lk" role="button" tabindex="0" data-dm="revert">Undo the changes to this field</span></div>`;
+    } else if (r.state === 'added') {
+      was = '<div class="was"><span>New: it reaches the account when you publish.</span><span class="lk" role="button" tabindex="0" data-dm="revert">Discard this field</span></div>';
+    }
+    return `${head}<div class="ib">${problems}
+      <div class="grp">
+        ${inp('label', 'Label', a.label)}
+        ${inp('key', 'Key', dm.autoKeys[`${acc.domain}/${o.name}/${id}`] || route, exists ? ' readonly' : '')}
+        <co-helper-text message="${esc(exists ? 'The platform already has this key. Renaming would remove the field and add a new one, and saved values do not move: change the label instead.' : `${dmKeyFollows(acc.domain, o, id) ? 'Written from the label as you type it, until you type the key yourself. ' : ''}Letters, digits and _, not starting with a digit. It cannot change once published.`)}"></co-helper-text>
+        ${built ? `<co-helper-text message="${esc(`A built-in field (${dmKindText(built)}): this entry only changes its rules.`)}"></co-helper-text>` : `<co-select data-k="sel:${esc(id)}:kind" data-fa="kind" size="sm" label="Kind" options="${esc(JSON.stringify(kinds))}" value="${esc(kind)}"></co-select>`}
+        ${enumField ? `<co-tags-field data-k="tags:${esc(id)}:enum" data-fa="enum" size="sm" label="Options" placeholder="Type an option, then Enter" data-pv="${esc(JSON.stringify((a.enum || []).map(String)))}"></co-tags-field>` : ''}
+        ${linkField ? `<co-select data-k="sel:${esc(id)}:ref" data-fa="ref" size="sm" label="Links to" searchable placeholder="Pick an object" options="${esc(JSON.stringify(models))}" value="${esc(a.ref || '')}"></co-select>` : ''}
+        <co-textarea data-k="ta:${esc(id)}:description" data-fa="description" size="sm" rows="2" label="Help text" value="${esc(dmDraft(acc, o, id, 'description', a.description || ''))}"></co-textarea>
+      </div>
+      <div class="grp"><span class="overline">Rules</span><div class="checks">${checks}</div></div>
+      <div class="grp"><span class="overline">Shown when</span>${a.dependsOn && !cond
+        ? `<span class="small">${esc(dmCondText(a.dependsOn))}</span><span class="lk small" role="button" tabindex="0" data-dm="view-json">Edit this condition in the JSON</span>`
+        : `<div class="cond"><co-select data-k="sel:${esc(id)}:cond" data-fa="cond-field" size="sm" searchable placeholder="Always" options="${esc(JSON.stringify(fieldOpts))}" value="${esc(cond ? cond.path : '')}"></co-select>${cond ? `<co-input data-k="in:${esc(id)}:cond-value" data-fa="cond-value" size="sm" placeholder="equals…" value="${esc(dmDraft(acc, o, id, 'cond-value', cond.value))}"></co-input>` : ''}</div>`}</div>
+      <div class="grp">${inp('default', 'Default value', a.default === undefined ? '' : (typeof a.default === 'string' ? a.default : JSON.stringify(a.default)))}</div>
+      ${others.length ? `<div class="grp"><span class="overline">Other attributes</span><div class="kv">${others.map(([k, v]) => `<span class="k">${esc(k)}</span><span class="v">${esc(typeof v === 'string' ? v : JSON.stringify(v))}</span>`).join('')}</div><span class="lk small" role="button" tabindex="0" data-dm="view-json">Edit them in the JSON</span></div>` : ''}
+      ${was}
+      <div><co-button data-dm="remove-field" variant="stroke" size="xs" icon-left="trash" label="${exists ? 'Remove this field' : 'Delete this field'}"></co-button></div>
+    </div>`;
+  }
+
+  function dmAttrDiff(b, a) {
+    const parts = [];
+    if (dmKindOf(b) !== dmKindOf(a) || dmType(b.type) !== dmType(a.type)) parts.push(`kind ${dmKindText(b)} → ${dmKindText(a)}`);
+    const keys = new Set([...Object.keys(b), ...Object.keys(a)]);
+    for (const k of keys) {
+      if (JSON.stringify(b[k]) === JSON.stringify(a[k])) continue;
+      if (k === 'type' || k === 'uiCom') continue;
+      if (k === 'label') parts.push(b.label == null ? `label “${a.label}”` : (a.label == null ? 'label removed' : `label “${b.label}” → “${a.label}”`));
+      else if (k === 'enum') {
+        const bs = (b.enum || []).map(String);
+        const as = (a.enum || []).map(String);
+        const add = as.filter((x) => !bs.includes(x));
+        const rem = bs.filter((x) => !as.includes(x));
+        parts.push(add.length || rem.length ? `options ${[...add.map((x) => `+${x}`), ...rem.map((x) => `−${x}`)].join(', ')}` : 'options reordered');
+      } else if (DM_RULE_WORD[k]) parts.push(`${DM_RULE_WORD[k]} ${a[k] ? 'on' : 'off'}`);
+      else if (k === 'avoid') parts.push(a.avoid ? 'not in forms' : 'back in forms');
+      else if (k === 'ref') parts.push(`links to ${a.ref || 'nothing'}`);
+      else if (k === 'dependsOn') parts.push(a.dependsOn ? `shown when ${dmCondText(a.dependsOn)}` : 'always shown');
+      else if (k === 'description') parts.push('help text');
+      else parts.push(a[k] === undefined ? `${k} removed` : `${k} ${JSON.stringify(a[k])}`);
+    }
+    return parts.join(' · ') || 'no visible change';
+  }
+
+  // ─── Editing the file ───
+  // Saves go one after another, each with the time the page read the file: an edit by the agent
+  // in between is never overwritten (the server answers 409 and the page shows the new file).
+  // `saved` runs once the file is written, before the page is drawn again (a renamed key moves
+  // the selection there first).
+  function dmQueueSave(domain, name, mutate, saved) {
+    const p = dm.save.then(() => dmSaveDoc(domain, name, mutate, saved));
+    dm.save = p.catch(() => false);
+    return p;
+  }
+  async function dmSaveDoc(domain, name, mutate, saved) {
+    const o = dmObj(domain, name);
+    if (!dmEditable(o)) return false;
+    const doc = dmClone(o.local.doc);
+    if (mutate(doc) === false) return false;
+    const text = `${JSON.stringify(doc, null, 2)}\n`;
+    try {
+      const r = await api(`/api/accounts/${enc(domain)}/datamodel/${enc(name)}/file`, { method: 'POST', body: { text, baseMtime: o.local.mtime } });
+      o.local.doc = doc;
+      o.local.mtime = r.mtime;
+      if (saved) saved();
+      if (dmShows(domain)) renderDetail();
+      dmLoad(domain, { quiet: true, force: true });
+      return true;
+    } catch (err) {
+      if (err.status === 409) { toast('The file changed on disk', 'warning', 'Someone (maybe the AI) saved it first. The latest version is shown: make your change again.'); dmLoad(domain, { quiet: true, force: true }); }
+      else toast(err.message, 'error');
+      return false;
+    }
+  }
+  function dmEditField(domain, name, id, fn) {
+    const [sec, route] = dmParseId(id);
+    return dmQueueSave(domain, name, (doc) => {
+      if (!dmIsObj(doc[sec]) || !dmIsObj(doc[sec][route])) return false;
+      if (fn(doc[sec][route], doc) === false) return false;
+      doc[sec][route] = dmOrder(doc[sec][route]);
+      return true;
+    });
+  }
+  function dmFieldRow(o, id) {
+    const [sec, route] = dmParseId(id);
+    return dmRows(o, sec).find((r) => r.route === route) || null;
+  }
+  // The key the app derives from a label, as the prolibu-custom-fields skill does: accents out,
+  // then camelCase. One word is that word in lowercase ("Raza" → raza).
+  function dmKeyFromLabel(label) {
+    const words = String(label || '').normalize('NFD').replace(/[̀-ͯ]/g, '').split(/[^A-Za-z0-9]+/).filter(Boolean);
+    return words.map((w, i) => (i === 0 ? w.toLowerCase() : w.charAt(0).toUpperCase() + w.slice(1).toLowerCase())).join('');
+  }
+  // A new field's key follows its label while it is still the key that label gives (or the
+  // "newField" of Add field). Typing the key stops it; a key already on the platform never moves.
+  function dmKeyFollows(domain, o, id) {
+    if (!dmEditable(o)) return false;
+    const row = dmFieldRow(o, id);
+    if (!row || row.remote || row.state === 'removed') return false;
+    if (row.attrs.type === undefined && (o.builtIns || []).some((b) => b.route === row.route)) return false;
+    if (dm.drafts[`${domain}/${o.name}/${id}/key`] !== undefined) return false;
+    const leaf = row.route.slice(row.route.lastIndexOf('.') + 1);
+    const was = dmKeyFromLabel(row.attrs.label);
+    return Boolean(was) && (leaf === was || (leaf.startsWith(was) && /^\d+$/.test(leaf.slice(was.length))));
+  }
+  // The key a label gives a field, kept unique in the file: color, then color2…
+  function dmKeyFor(doc, route, label) {
+    const base = dmKeyFromLabel(label);
+    if (!base || !DM_KEY_RE.test(base)) return null;
+    const prefix = route.slice(0, route.lastIndexOf('.') + 1);
+    const taken = new Set(['fields', 'overrides', 'customFields'].flatMap((k) => (dmIsObj(doc[k]) ? Object.keys(doc[k]) : [])));
+    taken.delete(route);
+    let next = prefix + base;
+    for (let n = 2; taken.has(next); n += 1) next = `${prefix}${base}${n}`;
+    return next;
+  }
+  // While the label is typed, the key field shows the key it is going to get.
+  function dmShowAutoKey(domain, s, label) {
+    const k = `${domain}/${s.sel}/${s.field}`;
+    const o = dmObj(domain, s.sel);
+    const route = dmParseId(s.field)[1];
+    const next = o && dmKeyFollows(domain, o, s.field) ? dmKeyFor(o.local.doc, route, label) : null;
+    if (next) dm.autoKeys[k] = next; else delete dm.autoKeys[k];
+    const el = dm.el.insp && dm.el.insp.querySelector('co-input[data-fa="key"]');
+    if (el && !el.readonly && el.value !== (next || route)) el.value = next || route;
+  }
+  // Conditions ("Shown when") that point at a renamed key follow it.
+  function dmRenameRefs(doc, o, sec, from, to) {
+    const a = dmVarPath(o, sec, from);
+    const b = dmVarPath(o, sec, to);
+    const walk = (c) => {
+      if (Array.isArray(c)) { c.forEach(walk); return; }
+      if (!dmIsObj(c)) return;
+      if (c.var === a) c.var = b;
+      else if (Array.isArray(c.var) && c.var[0] === a) c.var[0] = b;
+      else Object.values(c).forEach(walk);
+    };
+    for (const k of ['fields', 'overrides', 'customFields']) {
+      if (dmIsObj(doc[k])) for (const f of Object.values(doc[k])) if (dmIsObj(f) && f.dependsOn) walk(f.dependsOn);
+    }
+  }
+  // A rename gives the inspector's inputs new keys: the one being typed in keeps the focus.
+  function dmFocusedAttr() {
+    const a = document.activeElement;
+    const el = a && dm.el.insp && dm.el.insp.contains(a) && a.closest ? a.closest('[data-fa]') : null;
+    return el ? el.dataset.fa : null;
+  }
+  function dmRefocus(attr) {
+    if (!attr) return;
+    setTimeout(() => { const el = dm.el.insp && dm.el.insp.querySelector(`[data-fa="${attr}"]`); if (el && el.setFocus) el.setFocus(); }, 60);
+  }
+  // After a key is renamed in the file, before the page is drawn: the selection follows the field.
+  function dmFollowRename(s, name, fromId, toId) {
+    if (s.sel !== name || s.field !== fromId) return;
+    const focused = dmFocusedAttr();
+    s.field = toId;
+    routeSoon();
+    dmRefocus(focused);
+  }
+  function dmSetAttr(acc, o, id, attr, value) {
+    const domain = acc.domain;
+    delete dm.drafts[`${domain}/${o.name}/${id}/${attr}`];
+    const row = dmFieldRow(o, id);
+    const remote = (row && row.remote) || {};
+    const s = dmS(domain);
+    if (attr === 'key') {
+      const [sec, route] = dmParseId(id);
+      delete dm.autoKeys[`${domain}/${o.name}/${id}`];
+      const next = String(value || '').trim();
+      if (!next || next === route) return;
+      if (!DM_KEY_RE.test(next)) { toast('That is not a field key', 'error', 'Letters, digits, _ or $, not starting with a digit; groups joined with a dot.'); renderDetail(); return; }
+      dmQueueSave(domain, o.name, (doc) => {
+        const block = doc[sec];
+        if (!dmIsObj(block) || !(route in block)) return false;
+        if (next in block) { toast(`${next} already exists`, 'error'); return false; }
+        const out = {};
+        for (const [k, v] of Object.entries(block)) out[k === route ? next : k] = v;
+        doc[sec] = out;
+        dmRenameRefs(doc, o, sec, route, next);
+        return true;
+      }, () => dmFollowRename(s, o.name, id, `${sec}/${next}`));
+      return;
+    }
+    // A new label also renames a key that still follows it, in the same save.
+    if (attr === 'label' && value) {
+      const follows = dmKeyFollows(domain, o, id);
+      delete dm.autoKeys[`${domain}/${o.name}/${id}`];
+      if (follows) {
+        const [sec, route] = dmParseId(id);
+        let moved = null;
+        dmQueueSave(domain, o.name, (doc) => {
+          const block = doc[sec];
+          if (!dmIsObj(block) || !dmIsObj(block[route])) return false;
+          const next = dmKeyFor(doc, route, value) || route;
+          const out = {};
+          for (const [k, v] of Object.entries(block)) out[k === route ? next : k] = v;
+          out[next] = dmOrder({ ...out[next], label: value });
+          doc[sec] = out;
+          if (next !== route) { dmRenameRefs(doc, o, sec, route, next); moved = next; }
+          return true;
+        }, () => { if (moved) dmFollowRename(s, o.name, id, `${sec}/${moved}`); });
+        return;
+      }
+    }
+    dmEditField(domain, o.name, id, (a) => {
+      if (attr === 'label' || attr === 'description') { if (value) a[attr] = value; else delete a[attr]; return true; }
+      if (attr === 'kind') {
+        const K = DM_KINDS.find((x) => x.v === value);
+        if (!K) return false;
+        const oldEnum = a.enum;
+        const oldRef = a.ref;
+        for (const k of DM_KIND_KEYS) delete a[k];
+        Object.assign(a, dmClone(K.make));
+        if ('enum' in K.make && Array.isArray(oldEnum) && oldEnum.length) a.enum = oldEnum;
+        if ((value === 'link' || value === 'links') && oldRef && oldRef !== 'File') a.ref = oldRef;
+        if (dmType(a.type) !== 'string') { delete a.index; delete a.textIndex; }
+        return true;
+      }
+      if (attr === 'enum') { a.enum = (Array.isArray(value) ? value : []).map((x) => String(x).trim()).filter(Boolean); return true; }
+      if (attr === 'ref') { if (value) a.ref = value; else delete a.ref; return true; }
+      if (attr === 'default') {
+        if (value === '' || value == null) { delete a.default; return true; }
+        const t = dmType(a.type);
+        if (t === 'number' && Number.isFinite(Number(value))) a.default = Number(value);
+        else if (t === 'boolean') a.default = /^(true|yes|sí|si|1)$/i.test(String(value));
+        else a.default = String(value);
+        return true;
+      }
+      if (attr === 'cond-field') {
+        if (!value) { delete a.dependsOn; return true; }
+        const cur = dmSimpleCond(a.dependsOn);
+        a.dependsOn = { eq: [{ var: value }, cur ? cur.value : ''] };
+        return true;
+      }
+      if (attr === 'cond-value') {
+        const cur = dmSimpleCond(a.dependsOn);
+        if (!cur) return false;
+        a.dependsOn = { eq: [{ var: cur.path }, String(value)] };
+        return true;
+      }
+      if (['required', 'unique', 'displayName', 'hidden', 'index', 'avoid'].includes(attr)) {
+        if (attr === 'avoid') { if (value) a.avoid = remote.avoid || 'always'; else delete a.avoid; return true; }
+        if (attr === 'index') { delete a.textIndex; }
+        if (value) a[attr] = true;
+        else if (remote[attr] === false) a[attr] = false;
+        else delete a[attr];
+        return true;
+      }
+      return false;
+    });
+  }
+  function dmAddField(acc, o, sec) {
+    const s = dmS(acc.domain);
+    let key = 'newField';
+    dmQueueSave(acc.domain, o.name, (doc) => {
+      if (!dmIsObj(doc[sec])) doc[sec] = {};
+      const taken = new Set(['fields', 'overrides', 'customFields'].flatMap((k) => (dmIsObj(doc[k]) ? Object.keys(doc[k]) : [])));
+      for (let n = 2; taken.has(key); n += 1) key = `newField${n}`;
+      doc[sec][key] = { label: 'New field', type: 'string' };
+      return true;
+    }).then((ok) => {
+      if (!ok) return;
+      s.field = `${sec}/${key}`;
+      if (s.view !== 'fields' && s.view !== 'form') s.view = 'fields';
+      renderDetail();
+      routeSoon();
+      setTimeout(() => { const el = dm.el.insp.querySelector('co-input[data-fa="label"]'); if (el && el.setFocus) el.setFocus(); }, 120);
+    });
+  }
+  async function dmRemoveField(acc, o, id) {
+    const row = dmFieldRow(o, id);
+    if (!row) return;
+    if (row.remote) {
+      const ok = await askConfirm({ heading: `Remove ${row.attrs.label || row.route}?`, text: `It leaves the file now and the platform when you publish. Values already saved in ${row.route} stay in the database, but the app stops showing them.`, label: 'Remove', danger: true });
+      if (!ok) return;
+    }
+    const [sec, route] = dmParseId(id);
+    const s = dmS(acc.domain);
+    dmQueueSave(acc.domain, o.name, (doc) => { if (!dmIsObj(doc[sec]) || !(route in doc[sec])) return false; delete doc[sec][route]; return true; })
+      .then((ok) => { if (ok && !row.remote && s.field === id) { s.field = null; renderDetail(); routeSoon(); } });
+  }
+  function dmRevert(acc, o, id) {
+    const row = dmFieldRow(o, id);
+    if (!row) return;
+    const [sec, route] = dmParseId(id);
+    const s = dmS(acc.domain);
+    dmQueueSave(acc.domain, o.name, (doc) => {
+      if (row.state === 'added') { if (!dmIsObj(doc[sec])) return false; delete doc[sec][route]; return true; }
+      if (!row.remote) return false;
+      if (!dmIsObj(doc[sec])) doc[sec] = {};
+      doc[sec][route] = dmClone(row.remote);
+      return true;
+    }).then((ok) => { if (ok && row.state === 'added' && s.field === id) { s.field = null; renderDetail(); routeSoon(); } });
+  }
+  function dmOverride(acc, o, route) {
+    const s = dmS(acc.domain);
+    dmQueueSave(acc.domain, o.name, (doc) => {
+      if (!dmIsObj(doc.overrides)) doc.overrides = {};
+      if (doc.overrides[route]) return true;
+      doc.overrides[route] = {};
+      return true;
+    }).then((ok) => { if (ok) { s.field = `overrides/${route}`; renderDetail(); routeSoon(); } });
+  }
+
+  // ─── Form view: the form as people fill it, conditions evaluated as you type ───
+  function dmFormFields(o) {
+    const out = [];
+    for (const [sec] of dmSections(o)) for (const r of dmRows(o, sec)) if (r.state !== 'removed') out.push({ ...r, sec, path: dmVarPath(o, sec, r.route), id: `${sec}/${r.route}` });
+    return out;
+  }
+  function dmFormData(vals) {
+    const data = {};
+    for (const [path, v] of Object.entries(vals)) {
+      const keys = path.split('.');
+      let node = data;
+      for (const k of keys.slice(0, -1)) { if (!dmIsObj(node[k])) node[k] = {}; node = node[k]; }
+      node[keys[keys.length - 1]] = v;
+    }
+    return data;
+  }
+  function dmInputHtml(f, value, on) {
+    const a = f.attrs;
+    const k = dmKindOf(a);
+    const v = value == null ? '' : value;
+    const common = `data-k="fi:${esc(f.path)}" data-dmform="${esc(f.path)}" label="${esc(a.label || f.route)}"${a.required ? ' required' : ''}${a.description ? ` helper-text="${esc(a.description)}"` : ''}`;
+    const ex = a.example !== undefined ? ` placeholder="${esc(typeof a.example === 'string' ? a.example : JSON.stringify(a.example))}"` : '';
+    switch (k) {
+      case 'enum': return `<co-select ${common} placeholder="Pick one" clearable options="${esc(JSON.stringify((a.enum || []).map(String)))}" value="${esc(v)}"></co-select>`;
+      case 'multienum': return `<co-select ${common} multiple placeholder="Pick any" options="${esc(JSON.stringify((a.enum || []).map(String)))}"></co-select>`;
+      case 'list': case 'dates': return `<co-tags-field ${common} placeholder="Type, then Enter"></co-tags-field>`;
+      case 'textarea': case 'html': case 'code': case 'object': return `<co-textarea ${common} rows="3" value="${esc(v)}"${k === 'object' ? ' placeholder="{ }"' : ex}></co-textarea>`;
+      case 'number': return `<co-number-field ${common}${a.min !== undefined ? ` min="${esc(a.min)}"` : ''}${a.max !== undefined ? ` max="${esc(a.max)}"` : ''}></co-number-field>`;
+      case 'boolean': return `<co-switch ${common} data-pv="${Boolean(v)}"${v ? ' checked' : ''}></co-switch>`;
+      case 'date': case 'datetime': return `<co-date-field ${common} locale="en" clearable></co-date-field>`;
+      case 'link': case 'links': case 'file': return `<co-select ${common} disabled options="[]" placeholder="${esc(k === 'file' ? 'Upload a file' : `Pick ${a.ref ? `a ${a.ref}` : 'a record'}`)}"></co-select>`;
+      case 'password': return `<co-input ${common} type="password" value="${esc(v)}"></co-input>`;
+      default: return `<co-input ${common} value="${esc(v)}"${ex}></co-input>`;
+    }
+  }
+  function dmFormHtml(acc, s, o) {
+    const key = `${acc.domain}/${o.name}`;
+    const vals = dm.form[key] || (dm.form[key] = {});
+    const fields = dmFormFields(o);
+    const data = dmFormData(vals);
+    const shown = [];
+    const hidden = [];
+    const skipped = [];
+    for (const f of fields) {
+      if (f.attrs.hidden || f.attrs.avoid) skipped.push(f);
+      else if (f.attrs.dependsOn && !dmLogic(f.attrs.dependsOn, data)) hidden.push(f);
+      else shown.push(f);
+    }
+    const ext = new Set();
+    for (const f of fields) for (const v of dmVars(f.attrs.dependsOn)) if (!fields.some((x) => x.path === v)) ext.add(v);
+    const name = (f) => esc(f.attrs.label || f.route);
+    let html = `<div class="dm-form"><div class="fh"><h3>${o.kind === 'custom' ? `New ${esc(o.name)}` : `${esc(o.name)}: its custom fields`}</h3><span class="muted small">As the file stands now${o.kind === 'standard' ? ', without the built-in fields' : ''}. Fill it in: fields that depend on another appear and disappear like in the app. Nothing is saved.</span></div>`;
+    if (ext.size) html += `<div class="sim" data-k="sim"><span class="overline">Values of other fields the conditions read</span>${[...ext].map((v) => `<co-input data-k="sim:${esc(v)}" data-dmform="${esc(v)}" size="sm" label="${esc(v)}" value="${esc(vals[v] == null ? '' : vals[v])}"></co-input>`).join('')}</div>`;
+    for (const f of shown) html += `<div class="ff ${f.state || ''}${s.field === f.id ? ' on' : ''}" data-k="ff:${esc(f.path)}" data-ffield="${esc(f.id)}">${dmInputHtml(f, vals[f.path])}</div>`;
+    if (!shown.length) html += `<co-empty-state icon="textbox" heading="No fields to fill" description="${esc(fields.length ? 'Every field is hidden, kept out of forms, or waiting for a condition.' : 'Add a field to see it here.')}"></co-empty-state>`;
+    if (hidden.length) html += `<div class="muted small" data-k="hid">Hidden by their condition right now: ${hidden.map((f) => `${name(f)} (when ${esc(dmCondText(f.attrs.dependsOn))})`).join(' · ')}</div>`;
+    if (skipped.length) html += `<div class="muted small" data-k="skip">Not in forms: ${skipped.map(name).join(' · ')}</div>`;
+    return `${html}</div>`;
+  }
+
+  // ─── Diagram view: which object points to which, from the link fields ───
+  function dmDiagramHtml(acc, s, o) {
+    const d = s.data;
+    const listed = new Map(d.objects.map((x) => [x.name, x]));
+    const pairs = new Map();
+    for (const x of d.objects) {
+      const doc = dmDoc(x) || {};
+      for (const [sec] of dmSections(x)) {
+        for (const [route, a] of Object.entries(dmIsObj(doc[sec]) ? doc[sec] : {})) {
+          if (!dmIsObj(a) || typeof a.ref !== 'string' || !a.ref) continue;
+          const k = `${x.name}→${a.ref}`;
+          if (!pairs.has(k)) pairs.set(k, { from: x.name, to: a.ref, labels: [] });
+          pairs.get(k).labels.push(route);
+        }
+      }
+    }
+    const edges = [...pairs.values()];
+    if (!edges.length) return '<div class="dm-empty"><co-empty-state icon="graph" heading="No links between objects yet" description="A field of kind Link to a record draws an arrow here, from the object that has it to the object it points to."></co-empty-state></div>';
+    const sources = [...new Set(edges.map((e) => e.from))];
+    const order = (a, b) => ((listed.get(a) || {}).kind === 'custom' ? 0 : 1) - ((listed.get(b) || {}).kind === 'custom' ? 0 : 1) || a.localeCompare(b);
+    const left = [...sources, ...(o && !sources.includes(o.name) ? [o.name] : [])].sort(order);
+    const right = [...new Set(edges.map((e) => e.to))].filter((n) => !left.includes(n)).sort(order);
+    const W = 820;
+    const NW = 170;
+    const NH = 38;
+    const GAP = 18;
+    const TOP = 34;
+    const XR = W - NW;
+    const colH = (n) => n * NH + Math.max(0, n - 1) * GAP;
+    const H = TOP + Math.max(colH(left.length), colH(right.length)) + 16;
+    const yOf = (list, i) => TOP + (H - TOP - 16 - colH(list.length)) / 2 + i * (NH + GAP);
+    const pos = new Map();
+    left.forEach((n, i) => pos.set(n, { x: 0, y: yOf(left, i), col: 'l' }));
+    right.forEach((n, i) => pos.set(n, { x: XR, y: yOf(right, i), col: 'r' }));
+    const sel = o ? o.name : null;
+    let paths = '';
+    let labels = '';
+    for (const e of edges) {
+      const a = pos.get(e.from);
+      const b = pos.get(e.to);
+      if (!a || !b) continue;
+      const on = sel && (e.from === sel || e.to === sel);
+      const cls = `ed${on ? ' on' : (sel ? ' dim' : '')}`;
+      const y1 = a.y + NH / 2;
+      const y2 = b.y + NH / 2;
+      let dPath;
+      let mid;
+      if (e.from === e.to) {
+        dPath = `M${NW},${y1 - 7} C${NW + 46},${y1 - 34} ${NW + 46},${y1 + 34} ${NW},${y1 + 7}`;
+        mid = { x: NW + 38, y: y1 };
+      } else if (b.col === 'r') {
+        const x1 = NW;
+        const x2 = XR;
+        const dx = (x2 - x1) / 2;
+        dPath = `M${x1},${y1} C${x1 + dx},${y1} ${x2 - dx},${y2} ${x2},${y2}`;
+        mid = { x: (x1 + x2) / 2, y: (y1 + y2) / 2 };
+      } else {
+        const bulge = Math.min(230, 54 + Math.abs(y2 - y1) * 0.32);
+        dPath = `M${NW},${y1} C${NW + bulge},${y1} ${NW + bulge},${y2} ${NW},${y2}`;
+        mid = { x: NW + bulge * 0.75, y: (y1 + y2) / 2 };
+      }
+      paths += `<path class="${cls}" d="${dPath}" marker-end="url(#dmArrow${on ? 'On' : ''})"><title>${esc(`${e.from}.${e.labels.join(', ')} → ${e.to}`)}</title></path>`;
+      if (on) labels += `<text class="el" x="${mid.x.toFixed(1)}" y="${(mid.y - 5).toFixed(1)}" text-anchor="middle">${esc(e.labels.join(', '))}</text>`;
+    }
+    const node = (n) => {
+      const p = pos.get(n);
+      const x = listed.get(n);
+      const cls = ['nd', x && x.kind === 'custom' ? 'cust' : '', !x ? 'ghost' : '', n === sel ? 'on' : ''].filter(Boolean).join(' ');
+      const sub = x ? `${x.kind === 'custom' ? 'custom · ' : ''}${dmPlural(dmFieldCount(x), 'field')}` : 'no custom fields';
+      return `<g class="${cls}"${x ? ` data-node="${esc(n)}" role="button" tabindex="0"` : ''}><rect x="${p.x}" y="${p.y.toFixed(1)}" width="${NW}" height="${NH}" rx="6"></rect><text x="${p.x + 12}" y="${(p.y + 16).toFixed(1)}">${esc(n)}</text><text class="s" x="${p.x + 12}" y="${(p.y + 30).toFixed(1)}">${esc(sub)}</text></g>`;
+    };
+    const arrow = (id, cls) => `<marker id="${id}" viewBox="0 0 8 8" refX="7.5" refY="4" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="arrow${cls}" d="M0,0 L8,4 L0,8 z"></path></marker>`;
+    return `<div class="dm-dia"><svg viewBox="-8 0 ${W + 16} ${H.toFixed(0)}" role="img" aria-label="Objects and the objects their link fields point to"><defs>${arrow('dmArrow', '')}${arrow('dmArrowOn', ' on')}</defs><text class="ch" x="0" y="16">Objects</text><text class="ch" x="${XR}" y="16">They point to</text>${paths}${left.map(node).join('')}${right.map(node).join('')}${labels}</svg><div class="muted small" style="text-align: center; margin-top: var(--co-spacing-md)">Arrows come from link fields. Pick an object to see the names of its links; dashed boxes have no custom fields.</div></div>`;
+  }
+
+  // ─── JSON view: the file itself, in the editor ───
+  function dmJsonNoteHtml(o) {
+    const btn = (act, label, icon, variant = 'stroke') => `<co-button data-dm="${act}" variant="${variant}" size="xs"${icon ? ` icon-left="${icon}"` : ''} label="${esc(label)}"></co-button>`;
+    if (dm.edErr) return `<co-icon name="warning-circle" size="14"></co-icon><span class="t">${esc(dm.edErr)}</span>${btn('json-boot', 'Try again', 'arrows-clockwise')}`;
+    if (!o.local) return `<co-icon name="lock-key" size="14"></co-icon><span class="t">The platform's definition, read only.</span>${btn('pull-one', 'Pull to edit', 'cloud-arrow-down')}`;
+    if (dm.edConflict) return `<co-icon name="warning" size="14"></co-icon><span class="t">The file changed on disk while you edited it.</span>${btn('json-reload', 'Load the file')}${btn('json-overwrite', 'Keep mine')}`;
+    if (dm.edDirty) return `<co-icon name="pencil-simple" size="14"></co-icon><span class="t">Unsaved edits. Saving checks the file again.</span>${btn('json-discard', 'Discard')}${btn('json-save', 'Save (⌘S)', 'floppy-disk', 'soft')}`;
+    const errs = o.problems.filter((p) => p.level === 'error').length;
+    return `<co-icon name="${errs ? 'x-circle' : 'check-circle'}" size="14"></co-icon><span class="t">${esc(`objects/${o.name}.json`)}${errs ? ` · ${dmPlural(errs, 'error')}, listed above the editor` : ' · checked, no errors'}. Edits by the AI show up here as it saves them.</span>`;
+  }
+  function dmJsonShow(acc, s, o) {
+    const key = `${acc.domain}/${o.name}`;
+    dm.el.jnote.className = `wb-note${dm.edConflict || dm.edErr ? ' warn' : ''}`;
+    paint(dm.el.jnote, dmJsonNoteHtml(o));
+    if (!dm.ed) {
+      if (dm.edBooting || dm.edErr) return;
+      dm.edBooting = true;
+      bootEditor().then((monaco) => {
+        dm.edBooting = false;
+        dm.ed = monaco.editor.create(dm.el.jhost, { ...editorLook(), language: 'json', automaticLayout: true, theme: 'prolibu', model: null });
+        dm.ed.onDidChangeModelContent(() => {
+          if (dm.edMuted || dm.edReadOnly) return;
+          if (!dm.edDirty) { dm.edDirty = true; const a = current(); if (a && dmShows(a.domain)) renderDetail(); }
+        });
+        const a = current();
+        if (a && dmShows(a.domain)) renderDetail();
+      }).catch((err) => { dm.edBooting = false; dm.edErr = err.message || 'The editor could not be loaded.'; const a = current(); if (a && dmShows(a.domain)) renderDetail(); });
+      return;
+    }
+    const mtime = o.local ? o.local.mtime : 0;
+    if (dm.edKey !== key || (!dm.edDirty && !dm.edLoading && dm.edMtime !== mtime)) dmJsonLoad(acc.domain, o);
+  }
+  async function dmJsonLoad(domain, o) {
+    if (dm.edLoading) return;
+    const key = `${domain}/${o.name}`;
+    dm.edLoading = true;
+    let text;
+    let mtime = 0;
+    const readOnly = !o.local;
+    try {
+      if (o.local) { const r = await api(`/api/accounts/${enc(domain)}/datamodel/${enc(o.name)}/file`); text = r.text; mtime = r.mtime; }
+      else text = `${JSON.stringify(o.remote ? o.remote.doc : {}, null, 2)}\n`;
+    } catch (err) {
+      dm.edLoading = false;
+      dm.edErr = err.message;
+      if (dmShows(domain)) renderDetail();
+      return;
+    }
+    dm.edLoading = false;
+    if (!dm.ed) return;
+    if (!dm.edModel) dm.edModel = wb.monaco.editor.createModel(text, 'json');
+    dm.edMuted = true;
+    if (dm.edModel.getValue() !== text) dm.edModel.setValue(text);
+    dm.edMuted = false;
+    if (dm.ed.getModel() !== dm.edModel) dm.ed.setModel(dm.edModel);
+    dm.ed.updateOptions({ readOnly });
+    dm.edKey = key;
+    dm.edMtime = mtime;
+    dm.edDirty = false;
+    dm.edConflict = false;
+    dm.edReadOnly = readOnly;
+    if (dmShows(domain)) renderDetail();
+  }
+  async function dmJsonSave(force = false) {
+    if (!dm.ed || !dm.edKey || dm.edReadOnly || (!dm.edDirty && !force)) return;
+    const domain = dm.edKey.slice(0, dm.edKey.lastIndexOf('/'));
+    const name = dm.edKey.slice(dm.edKey.lastIndexOf('/') + 1);
+    const text = dm.edModel.getValue();
+    try {
+      const r = await api(`/api/accounts/${enc(domain)}/datamodel/${enc(name)}/file`, { method: 'POST', body: force ? { text } : { text, baseMtime: dm.edMtime } });
+      dm.edMtime = r.mtime;
+      dm.edDirty = false;
+      dm.edConflict = false;
+      toast(`${name}.json saved`, 'success');
+      dmLoad(domain, { quiet: true, force: true });
+    } catch (err) {
+      if (err.status === 409) dm.edConflict = true;
+      else toast(err.message, 'error');
+    }
+    if (dmShows(domain)) renderDetail();
+  }
+  function dmJsonDrop() {
+    dm.edDirty = false;
+    dm.edConflict = false;
+    dm.edKey = null;
+  }
+
+  // ─── Pull, drafts ───
+  async function dmPull(domain, names) {
+    const d = dmS(domain).data;
+    const all = d ? d.objects.filter((o) => o.remote).map((o) => o.name) : [];
+    const list = names || all;
+    const lose = d ? d.objects.filter((o) => list.includes(o.name) && o.local && (o.changes > 0 || o.local.error)).map((o) => o.name) : [];
+    const what = names ? names.join(', ') : `the ${dmPlural(all.length, 'object')} on the platform`;
+    const ok = await askConfirm({
+      heading: names && names.length === 1 ? `Pull ${names[0]}?` : 'Pull the data model?',
+      text: `Writes ${what} into accounts/${domain}/objects/, from the platform. Nothing is sent to the account.${lose.length ? `\n\nThese files have changes that are not published, and they are replaced: ${lose.join(', ')}.` : ''}`,
+      label: 'Pull',
+      danger: lose.length > 0,
+    });
+    if (!ok) return;
+    if (dm.edKey && list.some((n) => dm.edKey === `${domain}/${n}`)) dmJsonDrop();
+    try {
+      const r = await api(`/api/accounts/${enc(domain)}/datamodel/pull`, { method: 'POST', body: { objects: names || [] } });
+      toast(`Pulled ${dmPlural(r.written.length, 'object')}`, 'success', r.skipped.length ? r.skipped.map((x) => `${x.name}: ${x.why}`).join(' · ') : `Files in accounts/${domain}/objects/`);
+    } catch (err) {
+      toast(err.message, 'error');
+    }
+    await dmLoad(domain, { quiet: true, force: true });
+    refreshAccount(domain);
+  }
+  async function dmDeleteDraft(domain, name) {
+    const ok = await askConfirm({ heading: `Delete the draft ${name}?`, text: `Deletes accounts/${domain}/objects/${name}.json. It is not on the platform, so nothing else changes.`, label: 'Delete', danger: true });
+    if (!ok) return;
+    try {
+      await api(`/api/accounts/${enc(domain)}/datamodel/${enc(name)}`, { method: 'DELETE' });
+      const s = dmS(domain);
+      if (s.sel === name) { s.sel = null; s.field = null; s.auto = false; }
+      if (dm.edKey === `${domain}/${name}`) dmJsonDrop();
+      toast(`${name} deleted`);
+    } catch (err) { toast(err.message, 'error'); }
+    await dmLoad(domain, { quiet: true, force: true });
+    refreshAccount(domain);
+    writeRoute({ replace: true });
+  }
+  function dmNewKindShow(kind) {
+    $('dmNewModal').dataset.kind = kind;
+    $('dmNewCustom').hidden = kind !== 'custom';
+    $('dmNewStd').hidden = kind === 'custom';
+  }
+  function openDmNew(kind) {
+    const acc = current();
+    if (!acc) return;
+    const d = dmS(acc.domain).data;
+    const listed = new Set(d ? d.objects.map((o) => o.name) : []);
+    const models = d && d.remote && d.remote.models ? d.remote.models.filter((m) => !listed.has(m)) : [];
+    $('dmNewKind').value = kind;
+    dmNewKindShow(kind);
+    setInput('dmNewName', '');
+    $('dmNewModel').setAttribute('options', JSON.stringify(models));
+    $('dmNewModel').value = '';
+    showHelper('dmNewError', kind === 'standard' && !models.length ? 'The platform has not been read yet: set the API key, or read it again from the list menu.' : '');
+    openModal('dmNewModal');
+    if (kind === 'custom') setTimeout(() => $('dmNewName').setFocus && $('dmNewName').setFocus(), 150);
+  }
+  $('dmNewKind').addEventListener('coChange', (e) => { dmNewKindShow(e.detail); showHelper('dmNewError', ''); });
+  $('dmNewCancel').addEventListener('click', () => closeModal('dmNewModal'));
+  $('dmNewSubmit').addEventListener('click', () => submitDmNew());
+  async function submitDmNew() {
+    const acc = current();
+    if (!acc) return;
+    const kind = $('dmNewModal').dataset.kind || 'custom';
+    const object = kind === 'custom' ? inputValue('dmNewName') : String($('dmNewModel').value || '');
+    showHelper('dmNewError', '');
+    if (!object) { showHelper('dmNewError', kind === 'custom' ? 'Give the object a name.' : 'Pick an object.'); return; }
+    $('dmNewSubmit').disabled = true;
+    try {
+      await api(`/api/accounts/${enc(acc.domain)}/datamodel/new`, { method: 'POST', body: { object, kind } });
+      closeModal('dmNewModal');
+      const s = dmS(acc.domain);
+      s.sel = object;
+      s.field = null;
+      if (s.view === 'diagram' || s.view === 'json') s.view = 'fields';
+      await dmLoad(acc.domain, { quiet: true, force: true });
+      renderDetail();
+      writeRoute();
+      refreshAccount(acc.domain);
+      toast(kind === 'custom' ? `${object} is a new draft` : `${object} is ready for fields`, 'success', 'Add its fields here or ask the AI. Nothing reaches the account until you publish.');
+    } catch (err) {
+      showHelper('dmNewError', err.message);
+    } finally {
+      $('dmNewSubmit').disabled = false;
+    }
+  }
+
+  // ─── Publish: preview every changed object, then send the ones the person agreed to ───
+  const DM_LEVEL = { safe: ['success', 'Safe'], warn: ['warning', 'Read the notes'], yes: ['warning', 'Needs its own yes'], blocked: ['error', 'Blocked'] };
+  async function dmOpenPublish(domain, { only = null, reactivate = false } = {}) {
+    const d = dmS(domain).data;
+    if (!d) return;
+    if (dmJsonDirty()) { toast('Save the JSON first', 'warning', 'Publish sends the files as they are saved (⌘S in the editor).'); return; }
+    await dm.save;
+    const names = only ? [only] : d.objects.filter((o) => o.local && o.changes > 0).map((o) => o.name);
+    if (!names.length) { toast('Nothing to publish', 'warning', 'Every file matches the platform.'); return; }
+    dm.pub = { domain, phase: 'loading', items: names.map((name) => ({ name, include: true, accept: false, reactivate: Boolean(reactivate && name === only) })), preview: null, error: null, job: null };
+    $('dmPubModal').setAttribute('heading', `Publish to ${domain}`);
+    openModal('dmPubModal');
+    dmPaintPub();
+    dmPreviewRun();
+  }
+  async function dmPreviewRun() {
+    const p = dm.pub;
+    if (!p) return;
+    p.phase = 'loading';
+    dmPaintPub();
+    try {
+      const r = await api(`/api/accounts/${enc(p.domain)}/datamodel/preview`, { method: 'POST', body: { objects: p.items.map((i) => ({ name: i.name, reactivate: i.reactivate })) } });
+      if (dm.pub !== p) return;
+      p.preview = r;
+      p.phase = 'review';
+    } catch (err) {
+      if (dm.pub !== p) return;
+      p.phase = 'error';
+      p.error = err.message;
+    }
+    dmPaintPub();
+  }
+  function dmPubItem(name) { return dm.pub ? dm.pub.items.find((i) => i.name === name) || null : null; }
+  function dmPubChosen() {
+    const p = dm.pub;
+    if (!p || !p.preview) return [];
+    return p.preview.objects.filter((o) => {
+      const it = dmPubItem(o.object);
+      return it && it.include && o.level !== 'blocked' && (!o.needsYes.length || it.accept);
+    });
+  }
+  function dmChangeLines(o) {
+    const out = [];
+    if (o.action === 'createObject') out.push(`Create the custom object ${o.object} (its records will live at /v2/${o.object.toLowerCase()})`);
+    if (o.action === 'delete') out.push(`Remove every custom field of ${o.object}: its Custom Field record is deleted`);
+    for (const c of o.changes || []) {
+      const a = c.after || {};
+      const b = c.before || {};
+      const label = a.label || b.label || c.route;
+      const named = label === c.route ? c.route : `${label} (${c.route})`;
+      if (c.change === 'add') { const t = dmTags(a); out.push(`Add ${named} · ${a.type === undefined ? 'rules of a built-in field' : dmKindText(a)}${t.length ? ` · ${t.join(', ')}` : ''}`); }
+      else if (c.change === 'remove') out.push(`Remove ${named}`);
+      else out.push(`Change ${named}: ${dmAttrDiff(b, a)}`);
+    }
+    if (o.reactivate && o.reactivate.on) out.push('Turn its fields back on');
+    return out;
+  }
+  function dmPubRowHtml(o) {
+    const it = dmPubItem(o.object) || {};
+    const blocked = o.level === 'blocked';
+    const [color, word] = DM_LEVEL[o.level] || DM_LEVEL.warn;
+    const lines = dmChangeLines(o);
+    const n = esc(o.object);
+    return `<div class="orow${blocked || !it.include ? ' off' : ''}">
+      <co-checkbox data-pub="include" data-name="${n}" aria-label-text="Publish ${n}" data-pv="${Boolean(it.include && !blocked)}"${it.include && !blocked ? ' checked' : ''}${blocked ? ' disabled' : ''}></co-checkbox>
+      <div><div class="nm">${n}</div>${lines.length ? `<ul>${lines.map((l) => `<li>${esc(l)}</li>`).join('')}</ul>` : ''}
+        ${o.action === 'createObject' && o.restarts > 1 && !blocked ? `<div class="why">Two writes, each with its own restart: first the object, then its fields once the account has loaded it.</div>` : ''}
+        ${o.blockers.map((x) => `<div class="why bad">${esc(x)}</div>`).join('')}
+        ${o.needsYes.map((x) => `<div class="why">${esc(x)}</div>`).join('')}
+        ${o.notes.map((x) => `<div class="why">${esc(x)}</div>`).join('')}
+        ${o.needsYes.length && !blocked ? `<co-checkbox class="yes" data-pub="accept" data-name="${n}" label="I understand: publish this change too" data-pv="${Boolean(it.accept)}"${it.accept ? ' checked' : ''}></co-checkbox>` : ''}
+        ${o.reactivate ? `<co-checkbox class="yes" data-pub="reactivate" data-name="${n}" label="Turn its fields back on (the server switched them off)" data-pv="${Boolean(it.reactivate)}"${it.reactivate ? ' checked' : ''}></co-checkbox><div class="why">${esc(o.reactivate.status)}</div>` : ''}
+      </div>
+      <co-chip size="small" color="${color}" label="${esc(word)}"></co-chip></div>`;
+  }
+  function dmStepsHtml(it) {
+    const st = it.state || 'waiting';
+    // The step under way carries a spinner: a restart is a wait, not an error.
+    const chip = (cls, text) => `<span class="stp ${cls}">${cls === 'now' ? '<co-loader size="sm"></co-loader>' : ''}${esc(text)}</span>`;
+    if (st === 'waiting') return chip('', 'Waiting');
+    if (st === 'skipped') return chip('', 'Not sent: an earlier object failed');
+    const reached = { checking: 0, written: 1, restarting: 2, restarted: 3, verifying: 3, done: 4, failed: -1 }[st];
+    const out = [];
+    const passed = (n) => reached >= n || (st === 'failed' && (it.written || 0) > 0 && n <= 1);
+    if (st === 'checking') out.push(chip('now', it.waiting != null ? `Account still restarting · ${it.waiting} s` : 'Checking'));
+    else out.push(chip('ok', 'Checked'));
+    if (st !== 'checking' && (st !== 'failed' || it.written)) out.push(chip(passed(1) ? 'ok' : 'now', it.written > 1 ? `Written ×${it.written}` : 'Written'));
+    if (st === 'written' || st === 'restarting') out.push(chip('now', `Account restarting${it.seconds ? ` · ${it.seconds} s` : ''}`));
+    if (reached >= 3) out.push(chip('ok', `Back after ${it.seconds || '?'} s`));
+    if (st === 'restarted' || st === 'verifying') out.push(chip('now', 'Verifying'));
+    if (st === 'done') out.push(chip('ok', `Verified${it.fields != null ? ` · ${dmPlural(it.fields, 'field')}` : ''}`));
+    if (st === 'failed') out.push(chip('bad', 'Failed'));
+    return out.join('');
+  }
+  // One object's steps as they happen (the server names them from the plan: a new custom object
+  // is created, the account restarts, its fields are sent, the account restarts again).
+  function dmFlowHtml(it) {
+    if (!Array.isArray(it.steps) || it.state === 'skipped') return `<div class="stps">${dmStepsHtml(it)}</div>`;
+    const icon = { done: 'check-circle', failed: 'x-circle' };
+    return `<ol class="flow">${it.steps.map((st, i) => `<li class="${esc(st.state)}" data-k="fs:${i}"><span class="ic">${st.state === 'now' ? '<co-loader size="sm"></co-loader>' : `<co-icon name="${icon[st.state] || 'circle'}" size="16"></co-icon>`}</span><span class="tx">${esc(st.text)}</span>${st.note ? `<span class="nt">${esc(st.note)}</span>` : ''}</li>`).join('')}</ol>`;
+  }
+  function dmPaintPub() {
+    const p = dm.pub;
+    const body = $('dmPubBody');
+    const foot = $('dmPubFoot');
+    // The progress is morphed in place (the spinner of the step under way keeps turning between
+    // polls); every other phase is painted whole.
+    const live = p && p.phase !== 'loading' && p.phase !== 'error' && p.phase !== 'review';
+    if (!live && body.dataset.live) { body.dataset.live = ''; body.painted = null; }
+    if (!p) { body.innerHTML = ''; foot.innerHTML = ''; return; }
+    const close = (label = 'Close') => `<co-button data-pub="close" variant="stroke" size="sm" label="${esc(label)}"></co-button>`;
+    if (p.phase === 'loading') {
+      body.innerHTML = `<div class="small">Comparing ${esc(dmPlural(p.items.length, 'object'))} with ${esc(p.domain)} and running the platform's checks: records left without a value by a new required rule, repeated values under a new unique rule. Nothing is written.</div><co-progress-bar indeterminate thickness="2"></co-progress-bar>`;
+      foot.innerHTML = close('Cancel');
+      return;
+    }
+    if (p.phase === 'error') {
+      body.innerHTML = `<co-helper-text status="error" message="${esc(p.error)}"></co-helper-text>`;
+      foot.innerHTML = `${close()}<co-button data-pub="retry" variant="primary" size="sm" icon-left="arrows-clockwise" label="Try again"></co-button>`;
+      return;
+    }
+    if (p.phase === 'review') {
+      const r = p.preview;
+      const chosen = dmPubChosen();
+      const restarts = chosen.reduce((n, o) => n + (o.restarts || 1), 0);
+      const minutes = Math.max(1, Math.round((restarts * 50) / 60));
+      const waiting = r.objects.filter((o) => { const it = dmPubItem(o.object); return it && it.include && o.level === 'yes' && !it.accept; }).map((o) => o.object);
+      const banner = `${r.production ? '<b>This looks like a production account.</b> ' : ''}Each object is one write and one restart of the account (a new custom object, two): about half a minute each on a test account, longer on production. While it restarts, people using the account see “Synchronizing changes” and their saves can fail. Objects go one at a time, and publishing stops at the first one that fails.`;
+      body.innerHTML = `<div class="dm-note warn"><co-icon name="warning" size="14"></co-icon><span class="t">${banner}</span></div>${r.objects.map(dmPubRowHtml).join('')}`;
+      const footNote = [chosen.length ? `${dmPlural(restarts, 'restart')} · about ${minutes} min` : '', waiting.length ? `waiting for your yes on ${waiting.join(', ')}` : ''].filter(Boolean).join(' · ') || 'Nothing selected';
+      foot.innerHTML = `<span class="foot-note">${esc(footNote)}</span>${close('Cancel')}<co-button data-pub="go" variant="${r.production ? 'danger' : 'primary'}" size="sm" icon-left="cloud-arrow-up" label="${esc(chosen.length ? `Publish ${dmPlural(chosen.length, 'object')}` : 'Publish')}"${chosen.length ? '' : ' disabled'}></co-button>`;
+      body.querySelectorAll('[data-pv]').forEach((el) => { const v = el.getAttribute('data-pv') === 'true'; if (el.checked !== v) el.checked = v; });
+      return;
+    }
+    const job = p.job;
+    const pr = job && job.progress;
+    const rows = pr ? pr.order.map((name) => {
+      const it = pr.items[name] || {};
+      const err = it.error || (it.problems && it.problems.length ? it.problems.join(' ') : '');
+      return `<div class="prow" data-k="prow:${esc(name)}"><strong>${esc(name)}${it.stored ? ` → ${esc(it.stored)}` : ''}</strong><div>${dmFlowHtml(it)}${err ? `<div class="perr">${esc(err)}</div>` : ''}</div></div>`;
+    }).join('') : '<co-progress-bar indeterminate thickness="2"></co-progress-bar>';
+    const running = p.phase === 'running';
+    const restarting = running && pr && pr.order.some((name) => {
+      const it = pr.items[name] || {};
+      if (Array.isArray(it.steps)) return it.steps.some((st) => st.state === 'now' && (st.id === 'restart' || st.wait));
+      return it.state === 'written' || it.state === 'restarting' || (it.state === 'checking' && it.waiting != null);
+    });
+    const res = job && job.result;
+    const tail = running
+      ? `${restarting ? '<div class="small" data-k="why">The account restarts to load the change, and stops answering until it is back: about half a minute on a test account, longer on production. This window asks every few seconds and goes on by itself when it answers.</div>' : ''}<div class="muted small" data-k="bg">It keeps running if you close this window: the bar of the tab shows where it is.</div>`
+      : (job && job.status === 'done' ? `<div class="small" data-k="end">${esc(res ? `${dmPlural(res.ok, 'object')} published${res.failed ? `, ${res.failed} failed` : ''}${res.skipped ? `, ${res.skipped} not sent` : ''}.${res.ok ? ` The published ${res.ok === 1 ? 'file now holds' : 'files now hold'} what the platform saved.` : ''}` : 'Finished.')}</div>` : `<co-helper-text data-k="stop" status="error" message="${esc((job && job.error) || 'Publishing stopped.')}"></co-helper-text>`);
+    if (!body.dataset.live) { body.innerHTML = ''; body.painted = null; body.dataset.live = '1'; }
+    morph(body, `<div data-k="rows">${rows}</div>${tail}`);
+    foot.innerHTML = close();
+  }
+  async function dmStartPublish() {
+    const p = dm.pub;
+    if (!p || p.phase !== 'review') return;
+    const list = dmPubChosen().map((o) => { const it = dmPubItem(o.object); return { name: o.object, accept: Boolean(it.accept), reactivate: Boolean(it.reactivate) }; });
+    if (!list.length) return;
+    try {
+      const r = await api(`/api/accounts/${enc(p.domain)}/datamodel/publish`, { method: 'POST', body: { objects: list } });
+      state.job = { ...r.job, domain: p.domain, type: 'datamodel' };
+      p.job = state.job;
+      p.phase = 'running';
+      dmPaintPub();
+      if (dmShows(p.domain)) renderDetail();
+      pollJob();
+    } catch (err) {
+      toast(err.message, 'error');
+    }
+  }
+  function dmJobTick(j) {
+    if (dm.pub && dm.pub.domain === j.domain && (dm.pub.phase === 'running' || dm.pub.phase === 'done')) {
+      dm.pub.job = j;
+      dm.pub.phase = j.status === 'running' ? 'running' : 'done';
+      if ($('dmPubModal').open) dmPaintPub();
+    }
+    if (dmShows(j.domain)) renderDetail();
+  }
+  async function dmJobDone(j) {
+    const res = j.result || {};
+    const ok = j.status === 'done' && !res.failed;
+    toast(ok ? 'Published' : 'Publishing stopped', ok ? 'success' : 'error', ok ? `${dmPlural(res.ok || 0, 'object')} published and verified on ${j.domain}.` : (j.error || 'An object failed: open the progress to see why.'));
+    await dmLoad(j.domain, { quiet: true, force: true });
+  }
+  $('dmPubModal').addEventListener('coClose', () => {
+    closeModal('dmPubModal');
+    if (dm.pub && dm.pub.phase !== 'running') dm.pub = null;
+  });
+  // The footer and the body are slotted into the modal: a click inside reaches them, not the modal.
+  const dmPubClick = (e) => {
+    const b = e.target.closest('co-button[data-pub]');
+    if (!b || b.disabled) return;
+    const act = b.dataset.pub;
+    if (act === 'close') { closeModal('dmPubModal'); if (dm.pub && dm.pub.phase !== 'running') dm.pub = null; }
+    else if (act === 'retry') dmPreviewRun();
+    else if (act === 'go') dmStartPublish();
+  };
+  $('dmPubFoot').addEventListener('click', dmPubClick);
+  $('dmPubBody').addEventListener('click', dmPubClick);
+  $('dmPubBody').addEventListener('coChange', (e) => {
+    const el = e.target.closest('[data-pub]');
+    if (!el || !dm.pub) return;
+    const it = dmPubItem(el.dataset.name);
+    if (!it) return;
+    if (el.dataset.pub === 'include') it.include = Boolean(e.detail);
+    else if (el.dataset.pub === 'accept') it.accept = Boolean(e.detail);
+    else if (el.dataset.pub === 'reactivate') { it.reactivate = Boolean(e.detail); dmPreviewRun(); return; }
+    dmPaintPub();
+  });
+
+  // ─── What the agent is told ───
+  function dmContext() {
+    const acc = current();
+    if (!acc) return null;
+    if (ai.domain && ai.domain !== acc.domain) return null;
+    const s = dmS(acc.domain);
+    if (!s.sel) return null;
+    const ctx = { kind: 'objects', name: s.sel, view: s.view };
+    if (s.field) ctx.field = dmParseId(s.field)[1];
+    return ctx;
+  }
+  function dmChip() {
+    const acc = current();
+    const s = acc ? dmS(acc.domain) : null;
+    if (!s || !s.sel) return '';
+    const label = s.field ? `${s.sel} · ${dmParseId(s.field)[1]}` : s.sel;
+    return `<div class="ctx"><span class="pill"><co-icon name="tree-structure" size="12"></co-icon><span class="t mono">${esc(label)}</span><span class="x" role="button" tabindex="0" data-ctx="off"><co-icon name="x" size="10"></co-icon></span></span><span class="muted small">open in Data model</span></div>`;
+  }
+
+  // ─── Events ───
+  function dmPick(domain, name) {
+    const s = dmS(domain);
+    if (s.sel === name) return;
+    const go = () => { s.sel = name; s.field = null; renderDetail(); writeRoute(); };
+    if (dmJsonDirty()) {
+      askConfirm({ heading: 'Unsaved JSON', text: 'Leave this object without saving your edits to its JSON?', label: 'Leave', danger: true }).then((ok) => { if (ok) { dmJsonDrop(); go(); } });
+      return;
+    }
+    go();
+  }
+  function dmAct(act, el) {
+    const acc = current();
+    if (!acc) return;
+    const domain = acc.domain;
+    const s = dmS(domain);
+    const o = dmObj(domain, s.sel);
+    switch (act) {
+      case 'side': s.side = !s.side; renderDetail(); return;
+      case 'reload': s.err = null; dmLoad(domain); return;
+      case 'refresh': dmLoad(domain, { refresh: true, quiet: true }); toast('Reading the platform…', 'success'); return;
+      case 'pull-all': dmPull(domain, null); return;
+      case 'pull-one': if (o) dmPull(domain, [o.name]); return;
+      case 'new-custom': openDmNew('custom'); return;
+      case 'new-std': openDmNew('standard'); return;
+      case 'publish': dmOpenPublish(domain); return;
+      case 'reactivate': if (o) dmOpenPublish(domain, { only: o.name, reactivate: true }); return;
+      case 'show-progress':
+        if (!dm.pub || dm.pub.domain !== domain) dm.pub = { domain, phase: 'running', items: [], preview: null, error: null, job: dmPublishJob(domain) };
+        dm.pub.job = dmPublishJob(domain) || dm.pub.job;
+        $('dmPubModal').setAttribute('heading', `Publish to ${domain}`);
+        openModal('dmPubModal');
+        dmPaintPub();
+        return;
+      case 'copy-path': if (o) { navigator.clipboard.writeText(`${state.accountsDir}/${domain}/objects/${o.name}.json`).catch(() => {}); toast('Path copied'); } return;
+      case 'delete-draft': if (o) dmDeleteDraft(domain, o.name); return;
+      case 'toggle-builtin': s.builtin = !s.builtin; renderDetail(); return;
+      case 'view-json': s.view = 'json'; renderDetail(); return;
+      case 'field-close': s.field = null; renderDetail(); routeSoon(); return;
+      case 'goto-field': s.field = el.dataset.id; renderDetail(); routeSoon(); return;
+      case 'add-field': if (o && dmEditable(o)) dmAddField(acc, o, el.dataset.sec || 'fields'); return;
+      case 'remove-field': if (o && s.field) dmRemoveField(acc, o, s.field); return;
+      case 'revert': if (o && s.field) dmRevert(acc, o, s.field); return;
+      case 'override': if (o) dmOverride(acc, o, el.dataset.route); return;
+      case 'json-save': dmJsonSave(); return;
+      case 'json-overwrite': dmJsonSave(true); return;
+      case 'json-discard': case 'json-reload': if (o) { dm.edDirty = false; dm.edConflict = false; dm.edMtime = -1; dmJsonLoad(domain, o); } return;
+      case 'json-boot': dm.edErr = ''; renderDetail(); return;
+      default:
+    }
+  }
+  function bindDm() {
+    dm.root.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-dm]');
+      if (b && !b.hasAttribute('disabled')) { dmAct(b.dataset.dm, b); return; }
+      const acc = current();
+      if (!acc) return;
+      const s = dmS(acc.domain);
+      const item = e.target.closest('co-tree-item[data-obj]');
+      if (item) { dmPick(acc.domain, item.dataset.obj); return; }
+      const node = e.target.closest('[data-node]');
+      if (node) { dmPick(acc.domain, node.dataset.node); return; }
+      const tr = e.target.closest('tr[data-field]');
+      if (tr) { s.field = s.field === tr.dataset.field ? null : tr.dataset.field; renderDetail(); routeSoon(); return; }
+      const ff = e.target.closest('[data-ffield]');
+      if (ff && s.field !== ff.dataset.ffield) { s.field = ff.dataset.ffield; renderDetail(); routeSoon(); }
+    });
+    dm.root.addEventListener('keydown', (e) => {
+      if (e.key !== 'Enter' && e.key !== ' ') return;
+      const el = e.target;
+      if (el.getAttribute && el.getAttribute('role') === 'button') { e.preventDefault(); el.dispatchEvent(new MouseEvent('click', { bubbles: true })); }
+    });
+    dm.root.addEventListener('coSelect', (e) => {
+      const el = e.target.closest('[data-dmm]');
+      if (el) dmAct(el.dataset.dmm, el);
+    });
+    dm.root.addEventListener('coInput', (e) => {
+      const acc = current();
+      if (!acc) return;
+      const s = dmS(acc.domain);
+      const fin = e.target.closest('[data-dmin]');
+      if (fin && fin.dataset.dmin === 'filter') { s.filter = e.detail || ''; renderDetail(); return; }
+      const fa = e.target.closest('[data-fa]');
+      if (fa && s.sel && s.field && ['label', 'key', 'description', 'default', 'cond-value'].includes(fa.dataset.fa)) dm.drafts[`${acc.domain}/${s.sel}/${s.field}/${fa.dataset.fa}`] = e.detail == null ? '' : String(e.detail);
+      if (fa && s.sel && s.field && fa.dataset.fa === 'label') dmShowAutoKey(acc.domain, s, e.detail == null ? '' : String(e.detail));
+      if (fa && s.sel && s.field && fa.dataset.fa === 'key') delete dm.autoKeys[`${acc.domain}/${s.sel}/${s.field}`];
+      const fv = e.target.closest('[data-dmform]');
+      if (fv && fv.nodeName === 'CO-INPUT') { dmFormSet(acc, s, fv.dataset.dmform, e.detail); }
+    });
+    dm.root.addEventListener('coClear', (e) => {
+      const fin = e.target.closest('[data-dmin]');
+      const acc = current();
+      if (fin && acc) { dmS(acc.domain).filter = ''; renderDetail(); }
+    });
+    dm.root.addEventListener('coChange', (e) => {
+      const acc = current();
+      if (!acc) return;
+      const s = dmS(acc.domain);
+      const view = e.target.closest('[data-dmch="view"]');
+      if (view) {
+        const v = String(e.detail || 'fields');
+        if (v !== 'json' && s.view === 'json' && dmJsonDirty()) {
+          askConfirm({ heading: 'Unsaved JSON', text: 'Leave the JSON without saving your edits?', label: 'Leave', danger: true }).then((ok) => { if (ok) { dmJsonDrop(); s.view = v; } renderDetail(); });
+          return;
+        }
+        s.view = v;
+        try { localStorage.setItem('prolibu-ui.dm.view', v); } catch { /* the choice lasts this visit */ }
+        renderDetail();
+        return;
+      }
+      const fa = e.target.closest('[data-fa]');
+      if (fa && s.sel && s.field) {
+        const o = dmObj(acc.domain, s.sel);
+        if (o && dmEditable(o)) dmSetAttr(acc, o, s.field, fa.dataset.fa, e.detail);
+        return;
+      }
+      const fv = e.target.closest('[data-dmform]');
+      if (fv) dmFormSet(acc, s, fv.dataset.dmform, e.detail);
+    });
+  }
+  function dmFormSet(acc, s, path, value) {
+    const key = `${acc.domain}/${s.sel}`;
+    const vals = dm.form[key] || (dm.form[key] = {});
+    if (JSON.stringify(vals[path]) === JSON.stringify(value)) return;
+    vals[path] = value;
+    const o = dmObj(acc.domain, s.sel);
+    if (o && dmFormFields(o).some((f) => f.attrs.dependsOn)) renderDetail();
+  }
 
 
   function render() {

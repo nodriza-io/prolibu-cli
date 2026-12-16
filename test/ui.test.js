@@ -58,8 +58,10 @@ describe('accountInfo helpers', () => {
     mk('accounts', 'dev9.prolibu.com', 'scripts', 'hook-b');
     mk('accounts', 'dev9.prolibu.com', 'sites', 'portal', 'public');
     fs.writeFileSync(path.join(dev, 'sites', 'portal', 'config.json'), JSON.stringify({ siteType: 'SPA' }));
-    mk('accounts', 'dev9.prolibu.com', 'objects', 'Cob');
-    fs.writeFileSync(path.join(dev, 'objects', 'Cob', 'Vehicle.json'), JSON.stringify({ modelName: 'Vehicle', active: true }));
+    mk('accounts', 'dev9.prolibu.com', 'objects');
+    fs.writeFileSync(path.join(dev, 'objects', 'Vehicle.json'), JSON.stringify({ object: 'Vehicle', kind: 'custom', fields: { plate: { type: 'string' } } }));
+    fs.writeFileSync(path.join(dev, 'objects', 'Deal.json'), JSON.stringify({ object: 'Deal', kind: 'standard', fields: { a: { type: 'string' }, b: { type: 'number' } }, overrides: {} }));
+    // What ./prolibu object pull writes (raw records) is not part of the Data model.
     mk('accounts', 'dev9.prolibu.com', 'objects', 'CustomField');
     fs.writeFileSync(path.join(dev, 'objects', 'CustomField', 'Deal.json'), JSON.stringify({ objectAssigned: 'Deal', customFields: { a: {}, b: {} } }));
     mk('accounts', 'dev9.prolibu.com', 'vt', 'cars', 'virtualTours', 'BMW_X3');
@@ -104,13 +106,13 @@ describe('accountInfo helpers', () => {
 
   it('counts and describes local resources', () => {
     const acc = info.describeAccount(root, 'dev9.prolibu.com');
-    expect(acc.counts).toEqual({ scripts: 2, sites: 1, plugins: 0, vt: 1, cobs: 1, customFields: 1, other: 1 });
+    expect(acc.counts).toEqual({ scripts: 2, sites: 1, plugins: 0, vt: 1, objects: 2, other: 1 });
     const scripts = Object.fromEntries(acc.resources.scripts.map((s) => [s.name, s.detail]));
     expect(scripts['hook-a']).toContain('hooks: Contact, Deal');
     expect(scripts['hook-b']).toContain('no index.js');
     expect(acc.resources.sites[0]).toEqual({ name: 'portal', detail: 'SPA' });
     expect(acc.resources.vt[0].detail).toBe('1 tour(s)');
-    expect(acc.resources.customFields[0].detail).toBe('2 field(s)');
+    expect(Object.fromEntries(acc.resources.objects.map((o) => [o.name, o.detail]))).toEqual({ Deal: 'object · 2 field(s)', Vehicle: 'custom object · 1 field(s)' });
     expect(acc.resources.other[0].name).toBe('legacy-folder');
   });
 

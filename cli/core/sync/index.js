@@ -1,7 +1,8 @@
-// The object types the web page shows as tabs, with what each one can do.
+// The object types the web page shows as tabs, with what each one can do. Custom objects and
+// custom fields are not here: the Data model tab (cli/core/dataModel.js) shows them and
+// publishes them through the prolibu-custom-fields engine, never as raw files.
 const scripts = require('./scripts');
 const sites = require('./sites');
-const objects = require('./objects');
 const compareOnly = require('./compareOnly');
 
 const TYPES = [
@@ -14,16 +15,6 @@ const TYPES = [
     key: 'sites', label: 'Sites', folder: 'sites/<name>/', mod: sites, canPull: true, canPush: true,
     pullNote: 'Downloads the published package and replaces public/ with it.',
     pushNote: 'Zips public/ and publishes it as the package, after the metadata in config.json.',
-  },
-  {
-    key: 'cobs', label: 'Custom Objects', folder: 'objects/Cob/', mod: objects.forKind('cobs'), canPull: true, canPush: true,
-    pullNote: 'Writes objects/Cob/<Model>.json (overwrites the local file).',
-    pushNote: 'Creates or updates each custom object. The account restarts after every write (about 15 s each).',
-  },
-  {
-    key: 'customFields', label: 'Custom Fields', folder: 'objects/CustomField/', mod: objects.forKind('customFields'), canPull: true, canPush: true,
-    pullNote: 'Writes objects/CustomField/<Object>.json (overwrites the local file).',
-    pushNote: 'Creates or updates the custom fields of each object. The account restarts after every write (about 15 s each).',
   },
   {
     key: 'plugins', label: 'Plugins', folder: 'plugins/<name>/', mod: compareOnly.plugins(), canPull: false, canPush: false,

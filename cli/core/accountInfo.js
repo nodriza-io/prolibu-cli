@@ -19,8 +19,8 @@ const LOCAL_RESOURCE_TYPES = [
   { key: 'sites', folder: 'sites', icon: '🌐', label: 'Sites' },
   { key: 'plugins', folder: 'plugins', icon: '🧩', label: 'Plugins' },
   { key: 'vt', folder: 'vt', icon: '🎥', label: 'Virtual tour projects' },
-  { key: 'cobs', folder: path.join('objects', 'Cob'), icon: '📦', label: 'Custom Objects', files: true },
-  { key: 'customFields', folder: path.join('objects', 'CustomField'), icon: '📋', label: 'Custom Fields', files: true },
+  // One file per object of the Data model (custom fields, custom objects): objects/<Object>.json.
+  { key: 'objects', folder: 'objects', icon: '🧱', label: 'Objects', files: true },
 ];
 
 function isValidDomain(domain) {
@@ -198,12 +198,13 @@ function describeVt(dir, name) {
   return { name, detail: `${tours.length} tour(s)` };
 }
 
+// A file of the Data model: { object, kind, fields, overrides }.
 function describeObjectFile(dir, name) {
-  const doc = readJson(path.join(dir, `${name}.json`)) || {};
-  const notes = [];
-  if (doc.active === false) notes.push('inactive');
-  if (doc.customFields && typeof doc.customFields === 'object') notes.push(`${Object.keys(doc.customFields).length} field(s)`);
-  return { name, detail: notes.join(' · ') };
+  const doc = readJson(path.join(dir, `${name}.json`));
+  if (!doc || typeof doc !== 'object') return { name, detail: 'not valid JSON' };
+  const count = (block) => (block && typeof block === 'object' && !Array.isArray(block) ? Object.keys(block).length : 0);
+  const n = count(doc.fields) + count(doc.overrides) + count(doc.customFields);
+  return { name, detail: `${doc.kind === 'custom' ? 'custom object' : 'object'} · ${n} field(s)` };
 }
 
 // Every resource the folder holds, by type. `other` lists top-level folders that are not a

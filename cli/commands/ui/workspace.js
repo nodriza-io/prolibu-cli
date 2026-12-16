@@ -239,8 +239,23 @@ function addPage(rootDir, domain, name) {
 }
 
 // ─── What the person has open, for the agent ─────────────────────────────────
+// The Data model tab sends { kind: 'objects', name: <Object>, field, view }: the object may not
+// have a file yet (not pulled), and the agent is told so.
+const OBJECT_RE = /^[A-Za-z][A-Za-z0-9]{0,63}$/;
+const ROUTE_RE = /^[A-Za-z_$][A-Za-z0-9_$]*(\.[A-Za-z_$][A-Za-z0-9_$]*)*$/;
+
+function describeObjectContext(rootDir, domain, raw) {
+  if (typeof raw.name !== 'string' || !OBJECT_RE.test(raw.name) || /^profile/i.test(raw.name)) return null;
+  const st = statOrNull(path.join(info.accountDir(rootDir, domain), 'objects', `${raw.name}.json`));
+  const out = { kind: 'objects', name: raw.name, pulled: Boolean(st && st.isFile()) };
+  if (typeof raw.field === 'string' && raw.field.length < 200 && ROUTE_RE.test(raw.field)) out.field = raw.field;
+  if (['fields', 'form', 'diagram', 'json'].includes(raw.view)) out.view = raw.view;
+  return out;
+}
+
 // The page sends { kind, name, file, line, view }; anything that is not a real item is dropped.
 function describeContext(rootDir, domain, raw) {
+  if (raw && typeof raw === 'object' && raw.kind === 'objects') return describeObjectContext(rootDir, domain, raw);
   if (!raw || typeof raw !== 'object' || !KINDS[raw.kind]) return null;
   let dir;
   try { dir = itemDir(rootDir, domain, raw.kind, raw.name); } catch { return null; }
@@ -256,6 +271,12 @@ function describeContext(rootDir, domain, raw) {
 
 // One line placed before the person's message, for the agent only.
 function contextNote(domain, ctx) {
+  if (ctx && ctx.kind === 'objects') {
+    const file = `accounts/${domain}/objects/${ctx.name}.json`;
+    const where = ctx.pulled ? `(${file})` : `(not pulled yet: ${file} does not exist; the person can pull it from the tab)`;
+    const field = ctx.field ? `, field "${ctx.field}" selected` : '';
+    return `[Page context: the person has the object "${ctx.name}" open in the Data model tab ${where}${field}. "This object" or "this field" mean that. Your edits to that file show up in the tab right away; they reach the account only when the person presses Publish there.]`;
+  }
   if (!ctx || !KINDS[ctx.kind]) return '';
   const folder = `accounts/${domain}/${KINDS[ctx.kind]}/${ctx.name}`;
   const what = { scripts: 'script', sites: 'site', design: 'design draft' }[ctx.kind];

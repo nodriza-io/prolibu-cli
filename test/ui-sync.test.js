@@ -7,7 +7,6 @@ const archiver = require('archiver');
 
 const scripts = require('../cli/core/sync/scripts');
 const sites = require('../cli/core/sync/sites');
-const objects = require('../cli/core/sync/objects');
 const sync = require('../cli/core/sync');
 const { readZipEntries, extractZip } = require('../cli/core/sync/zip');
 const jobs = require('../cli/commands/ui/jobs');
@@ -106,11 +105,6 @@ describe('sync modules', () => {
     mock.seed('site', { siteCode: 'landing', siteName: 'Landing', siteType: 'Static', active: true, package: 'file1' });
     // Legacy naming an older CLI left on real accounts: it must read as a site of its own.
     mock.seed('site', { siteCode: 'portal-dev', siteName: 'portal - Dev', siteType: 'SPA', active: true });
-    write(path.join(acc, 'objects', 'Cob', 'Vehicle.json'), JSON.stringify({ _id: 'old', modelName: 'Vehicle', active: true, plate: { type: 'String' }, createdAt: 'x' }));
-    write(path.join(acc, 'objects', 'Cob', 'Pet.json'), JSON.stringify({ modelName: 'Pet', active: true, name: { type: 'String' } }));
-    mock.seed('cob', { modelName: 'Vehicle', active: true, plate: { type: 'String' }, color: { type: 'String' } });
-    mock.seed('cob', { modelName: 'Invoice', active: false, total: { type: 'Number' } });
-    mock.seed('customfield', { objectAssigned: 'Deal', active: true, customFields: { a: {}, b: {} } });
     lines = [];
   });
 
@@ -209,42 +203,10 @@ describe('sync modules', () => {
     expect(sites.storageUrlAllowed('http://dev9.prolibu.com/x.zip', { domain: DOMAIN })).toBe(false);
   });
 
-  it('compares custom objects by model name', async () => {
-    const r = await objects.forKind('cobs').compare(ctx);
-    const by = Object.fromEntries(r.rows.map((x) => [x.name, x]));
-    expect(Object.keys(by)).toEqual(['Invoice', 'Pet', 'Vehicle']);
-    expect(by.Vehicle.local.fields).toBe(1);
-    expect(by.Vehicle.remote.detail).toBe('active · 2 field(s)');
-    expect(by.Pet.remote).toBeNull();
-    expect(by.Invoice.local).toBeNull();
-  });
-
-  it('pushes custom objects (update then create) and waits for the restart', async () => {
-    mock.calls.length = 0;
-    lines = [];
-    const r = await objects.forKind('cobs').push(ctx, { names: [], log });
-    expect(r).toEqual({ ok: 2, failed: 0 });
-    const patch = mock.calls.find((c) => c.method === 'PATCH' && c.path.startsWith('/v2/cob/'));
-    expect(patch.body._id).toBeUndefined();
-    expect(patch.body.createdAt).toBeUndefined();
-    expect(patch.body.plate).toEqual({ type: 'String' });
-    expect(mock.calls.some((c) => c.method === 'POST' && c.path === '/v2/cob' && c.body.modelName === 'Pet')).toBe(true);
-    expect(lines.filter((l) => l.includes('account ready')).length).toBe(2);
-    expect(lines.join('\n')).toContain('✓ Vehicle updated');
-    expect(lines.join('\n')).toContain('✓ Pet created');
-  });
-
-  it('pulls custom fields as JSON files', async () => {
-    const r = await objects.forKind('customFields').pull(ctx, { names: [], log });
-    expect(r).toEqual({ ok: 1, failed: 0 });
-    const doc = JSON.parse(fs.readFileSync(path.join(root, 'accounts', DOMAIN, 'objects', 'CustomField', 'Deal.json'), 'utf8'));
-    expect(doc.objectAssigned).toBe('Deal');
-    expect(Object.keys(doc.customFields)).toEqual(['a', 'b']);
-  });
-
   it('exposes the types with their notes and refuses compare-only pushes', async () => {
     const types = sync.describeTypes();
-    expect(types.map((t) => t.key)).toEqual(['scripts', 'sites', 'cobs', 'customFields', 'plugins', 'virtualTours']);
+    // Custom objects and custom fields have no raw push here: the Data model tab publishes them.
+    expect(types.map((t) => t.key)).toEqual(['scripts', 'sites', 'plugins', 'virtualTours']);
     expect(types.find((t) => t.key === 'plugins').canPush).toBe(false);
     await expect(sync.push('plugins', ctx, { log })).rejects.toThrow(/cannot be pushed/);
     const cmp = await sync.compare('plugins', ctx);
@@ -281,10 +243,12 @@ describe('sync modules', () => {
       expect((await call(`/api/accounts/${DOMAIN}/sync/nope`)).status).toBe(404);
       expect((await call(`/api/accounts/${DOMAIN}/sync/plugins/push`, { method: 'POST', body: {} })).status).toBe(400);
       const meta = await call('/api/accounts');
-      expect(meta.data.meta.syncTypes.length).toBe(6);
-      const started = await call(`/api/accounts/${DOMAIN}/sync/cobs/pull`, { method: 'POST', body: { names: ['Invoice'] } });
+      expect(meta.data.meta.syncTypes.length).toBe(4);
+      expect((await call(`/api/accounts/${DOMAIN}/sync/cobs/push`, { method: 'POST', body: {} })).status).toBe(404);
+      fs.rmSync(path.join(root, 'accounts', DOMAIN, 'scripts', 'hook-b-dev'), { recursive: true, force: true });
+      const started = await call(`/api/accounts/${DOMAIN}/sync/scripts/pull`, { method: 'POST', body: { names: ['hook-b-dev'] } });
       expect(started.status).toBe(202);
-      expect(started.data.job.title).toBe(`Pull 1 custom objects from ${DOMAIN}`);
+      expect(started.data.job.title).toBe(`Pull 1 scripts from ${DOMAIN}`);
       let job;
       for (let i = 0; i < 50; i += 1) {
         await new Promise((r) => setTimeout(r, 40));
@@ -293,7 +257,7 @@ describe('sync modules', () => {
       }
       expect(job.status).toBe('done');
       expect(job.result).toEqual({ ok: 1, failed: 0 });
-      expect(fs.existsSync(path.join(root, 'accounts', DOMAIN, 'objects', 'Cob', 'Invoice.json'))).toBe(true);
+      expect(fs.existsSync(path.join(root, 'accounts', DOMAIN, 'scripts', 'hook-b-dev', 'config.json'))).toBe(true);
       expect((await call('/api/jobs/999')).status).toBe(404);
     } finally {
       await new Promise((resolve) => server.close(resolve));
