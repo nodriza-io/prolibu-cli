@@ -18,8 +18,9 @@
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const { spawn } = require('child_process');
 const { loadApiKey, validateTarget, UsageError, DEFAULT_ROOT } = require('./prolibu-api');
+// Over the DevTools pipe: a tall page's screenshot is bigger than Node's WebSocket accepts.
+const { launch, openPage } = require('./chrome');
 
 const REVIEW_PREFIX = '/site/__ui-review__/';
 const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
@@ -414,64 +415,6 @@ function findChrome() {
   return found;
 }
 
-function launchChrome(chromePath) {
-  const userDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ui-review-'));
-  const proc = spawn(chromePath, [
-    '--headless=new', '--remote-debugging-port=0', `--user-data-dir=${userDir}`, '--no-first-run',
-    '--no-default-browser-check', '--hide-scrollbars', '--mute-audio', '--disable-extensions', 'about:blank',
-  ], { stdio: ['ignore', 'ignore', 'pipe'] });
-  const ready = new Promise((resolve, reject) => {
-    let buffer = '';
-    const timer = setTimeout(() => reject(new Error('Chrome did not start in 20 s.')), 20000);
-    proc.stderr.on('data', (chunk) => {
-      buffer += chunk;
-      const m = /DevTools listening on (ws:\/\/\S+)/.exec(buffer);
-      if (m) {
-        clearTimeout(timer);
-        resolve(m[1]);
-      }
-    });
-    proc.on('exit', (code) => {
-      clearTimeout(timer);
-      reject(new Error(`Chrome exited (${code}) before it was ready.`));
-    });
-  });
-  return { proc, userDir, ready };
-}
-
-function connect(wsUrl) {
-  const ws = new WebSocket(wsUrl);
-  let nextId = 0;
-  const pending = new Map();
-  const listeners = [];
-  ws.onmessage = (event) => {
-    const msg = JSON.parse(event.data);
-    if (msg.id && pending.has(msg.id)) {
-      const { resolve, reject } = pending.get(msg.id);
-      pending.delete(msg.id);
-      if (msg.error) reject(new Error(msg.error.message));
-      else resolve(msg.result);
-    } else {
-      for (const fn of listeners) fn(msg);
-    }
-  };
-  const opened = new Promise((resolve, reject) => {
-    ws.onopen = resolve;
-    ws.onerror = () => reject(new Error('Could not connect to Chrome.'));
-  });
-  return {
-    opened,
-    send(method, params = {}, sessionId) {
-      nextId += 1;
-      const id = nextId;
-      ws.send(JSON.stringify({ id, method, params, sessionId }));
-      return new Promise((resolve, reject) => pending.set(id, { resolve, reject }));
-    },
-    on(fn) { listeners.push(fn); },
-    close() { ws.close(); },
-  };
-}
-
 function waitFor(client, sessionId, method, timeoutMs) {
   return new Promise((resolve) => {
     const timer = setTimeout(resolve, timeoutMs);
@@ -492,18 +435,15 @@ async function review(opts) {
   const outDir = path.resolve(opts.out || fs.mkdtempSync(path.join(os.tmpdir(), 'ui-review-shots-')));
   fs.mkdirSync(outDir, { recursive: true });
 
-  const chrome = launchChrome(findChrome());
+  const client = launch(findChrome(), { args: ['--hide-scrollbars', '--mute-audio', '--disable-extensions'] });
   const blockedWrites = [];
   const httpErrors = new Map();
   const consoleErrors = [];
   const scrub = (text) => (key ? String(text).split(key).join('[key]') : String(text)).slice(0, 300);
-  let client;
   try {
-    client = connect(await chrome.ready);
-    await client.opened;
-    const { targetId } = await client.send('Target.createTarget', { url: 'about:blank' });
-    const { sessionId } = await client.send('Target.attachToTarget', { targetId, flatten: true });
-    const send = (method, params) => client.send(method, params, sessionId);
+    const page = await openPage(client);
+    const { sessionId } = page;
+    const send = page.send;
 
     client.on((msg) => {
       if (msg.sessionId !== sessionId) return;
@@ -591,9 +531,7 @@ async function review(opts) {
         : 'No findings. Still open every screenshot and look at it against _shared/UI-QUALITY.md before the preview: the checks cannot judge hierarchy or copy.',
     };
   } finally {
-    if (client) client.close();
-    chrome.proc.kill('SIGKILL');
-    setTimeout(() => fs.rmSync(chrome.userDir, { recursive: true, force: true }), 300).unref();
+    await client.close();
   }
 }
 

@@ -26,11 +26,9 @@
 
 const fs = require('fs');
 const path = require('path');
-const net = require('net');
-const os = require('os');
 const http = require('http');
-const { spawn } = require('child_process');
 const dns = require('dns').promises;
+const { launch, openPage } = require('../../_shared/chrome');
 
 const DEFAULT_ROOT = path.resolve(__dirname, '..', '..', '..', '..');
 const DOMAIN_RE = /^[a-z0-9-]+(\.[a-z0-9-]+)+$/i;
@@ -315,7 +313,6 @@ function findChrome() {
   return CHROME_PATHS.find((p) => { try { return fs.statSync(p).isFile(); } catch { return false; } }) || null;
 }
 
-const freePort = () => new Promise((resolve, reject) => { const srv = net.createServer(); srv.listen(0, '127.0.0.1', () => { const { port } = srv.address(); srv.close(() => resolve(port)); }); srv.on('error', reject); });
 
 // Runs in the page. Returns colors and fonts by how much of the screen they cover, the images
 // the browser actually loaded, the icons, header SVGs, and every stylesheet it can read.
@@ -347,33 +344,31 @@ const COLLECTOR = `(() => {
   return { colors, fonts, images: imgs.concat(images.filter((x) => x.kind === 'background')), svgs: images.filter((x) => x.kind === 'inline-svg'), icons, og, css: sheets.join('\\n'), external, google, links, site, url: location.href };
 })()`;
 
-// One headless Chrome with a DevTools socket; `fn` gets send/waitFor/sleep and the browser is
-// always killed and its temporary profile removed afterwards.
-async function withChrome(fn, { chrome = findChrome(), fetchImpl = globalThis.fetch, args = [] } = {}) {
+// One headless Chrome over its DevTools pipe (_shared/chrome.js), and one page in it. `fn` gets
+// send/waitFor/sleep; `send` answers like a DevTools message ({ result } or { error }), and throws
+// when Chrome does not answer in time or exits, so nothing waits forever (a big answer, such as a
+// printed PDF, used to close the old WebSocket and leave the call hanging). The browser is always
+// closed and its temporary profile removed afterwards.
+async function withChrome(fn, { chrome = findChrome(), args = [] } = {}) {
   if (!chrome) throw new Error('no Chrome found');
-  const port = await freePort();
-  const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'brand-chrome-'));
-  const proc = spawn(chrome, ['--headless=new', '--disable-gpu', '--no-first-run', '--no-default-browser-check', '--hide-scrollbars', '--window-size=1440,1000', `--remote-debugging-port=${port}`, `--user-data-dir=${profile}`, ...args, 'about:blank'], { stdio: 'ignore' });
+  const browser = launch(chrome, { args: ['--disable-gpu', '--hide-scrollbars', '--window-size=1440,1000', ...args] });
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   try {
-    let list = null;
-    for (let i = 0; i < 40 && !list; i += 1) { await sleep(250); try { list = await (await fetchImpl(`http://127.0.0.1:${port}/json/list`)).json(); } catch { list = null; } }
-    const target = list && list.find((t) => t.type === 'page');
-    if (!target) throw new Error('Chrome did not expose a page');
-    const ws = new WebSocket(target.webSocketDebuggerUrl);
-    await new Promise((resolve, reject) => { ws.onopen = resolve; ws.onerror = () => reject(new Error('DevTools socket failed')); });
-    let id = 0; const pending = new Map(); const fired = new Set();
-    ws.onmessage = (e) => { const m = JSON.parse(e.data); if (m.id && pending.has(m.id)) { pending.get(m.id)(m); pending.delete(m.id); } else if (m.method) fired.add(m.method); };
-    const send = (method, params = {}) => new Promise((r) => { const i = ++id; pending.set(i, r); ws.send(JSON.stringify({ id: i, method, params })); });
+    const page = await openPage(browser);
+    const fired = new Set();
+    page.on((m) => { if (m.method) fired.add(m.method); });
+    const send = (method, params = {}) => page.send(method, params).then((result) => ({ result }), (err) => {
+      if (err.cdp) return { error: err.cdp };
+      throw err;
+    });
     const waitFor = async (method, timeoutMs) => { const start = Date.now(); while (!fired.has(method) && Date.now() - start < timeoutMs) await sleep(200); return fired.has(method); };
-    try { return await fn({ send, waitFor, sleep }); } finally { ws.close(); }
+    return await fn({ send, waitFor, sleep });
   } finally {
-    proc.kill();
-    try { fs.rmSync(profile, { recursive: true, force: true }); } catch { /* temp */ }
+    await browser.close();
   }
 }
 
-async function renderPage(url, { chrome = findChrome(), timeoutMs = 30000, fetchImpl = globalThis.fetch } = {}) {
+async function renderPage(url, { chrome = findChrome(), timeoutMs = 30000 } = {}) {
   return withChrome(async ({ send, waitFor, sleep }) => {
     await send('Page.enable'); await send('Runtime.enable');
     await send('Emulation.setDeviceMetricsOverride', { width: 1440, height: 1000, deviceScaleFactor: 1, mobile: false });
@@ -385,7 +380,7 @@ async function renderPage(url, { chrome = findChrome(), timeoutMs = 30000, fetch
     const r = await send('Runtime.evaluate', { expression: COLLECTOR, returnByValue: true, awaitPromise: true });
     if (!r.result || !r.result.result || r.result.exceptionDetails) throw new Error(`the collector failed in the page: ${r.result && r.result.exceptionDetails ? ((r.result.exceptionDetails.exception || {}).description || r.result.exceptionDetails.text || '').split('\n')[0] : 'no result'}`);
     return r.result.result.value;
-  }, { chrome, fetchImpl });
+  }, { chrome });
 }
 
 // Merges what the browser saw into the aggregate of the static pass.
@@ -465,7 +460,7 @@ async function cmdScan(ctx, domain, website, flags) {
     if (!chrome && !ctx.render) warnings.push('No Chrome found: static pass only. A site rendered in the browser shows no colors, fonts or images this way; set CHROME_PATH or ask the user for the brand manual.');
     else {
       try {
-        const r = ctx.render ? await ctx.render(pages[0]) : await renderPage(pages[0], { chrome, fetchImpl });
+        const r = ctx.render ? await ctx.render(pages[0]) : await renderPage(pages[0], { chrome });
         const extra = extractCss(r.css || '');
         for (const c of extra.colors) { const e = cssInfo.colors.find((x) => x.hex === c.hex); if (e) { e.weight += c.weight; e.count += c.count; for (const n of c.names) if (!e.names.includes(n)) e.names.push(n); } else cssInfo.colors.push(c); }
         for (const f of extra.faces) if (!cssInfo.faces.some((x) => x.family === f.family)) cssInfo.faces.push(f);
@@ -946,7 +941,7 @@ const REPORT_READY = `(async () => { const t = new Promise((r) => setTimeout(r, 
 
 // Prints <root>/<relHtml> to an A4 PDF with headless Chrome. Fonts and images load over a local
 // server so webfonts, @font-face files and relative paths all resolve.
-async function printPdf(root, relHtml, { chrome = findChrome(), fetchImpl = globalThis.fetch, timeoutMs = 30000, footer = '' } = {}) {
+async function printPdf(root, relHtml, { chrome = findChrome(), timeoutMs = 30000, footer = '' } = {}) {
   const server = await serveDir(root);
   try {
     return await withChrome(async ({ send, waitFor }) => {
@@ -960,7 +955,7 @@ async function printPdf(root, relHtml, { chrome = findChrome(), fetchImpl = glob
       });
       if (!r.result || !r.result.data) throw new Error(`printToPDF failed: ${(r.error && r.error.message) || 'no data'}`);
       return Buffer.from(r.result.data, 'base64');
-    }, { chrome, fetchImpl });
+    }, { chrome });
   } finally {
     await server.close();
   }
@@ -998,7 +993,7 @@ async function cmdReport(ctx, domain, ws, flags) {
       const footer = esc(`${ws ? `${brand.name || domain} · ${ws}` : brand.name || domain} · brand kit report · ${generatedAt.toISOString().slice(0, 10)}`);
       const rel = `${ws ? `workspaces/${ws}/` : ''}brand-guidelines.html`;
       try {
-        const buf = ctx.printPdf ? await ctx.printPdf(assets, rel, { footer }) : await printPdf(assets, rel, { chrome, fetchImpl: ctx.fetchImpl, footer });
+        const buf = ctx.printPdf ? await ctx.printPdf(assets, rel, { footer }) : await printPdf(assets, rel, { chrome, footer });
         fs.writeFileSync(path.join(dir, 'brand-guidelines.pdf'), buf);
         pdf = { file: `${base}brand-guidelines.pdf`, bytes: buf.length, pages: pdfPages(buf) };
         written.push(pdf.file);
