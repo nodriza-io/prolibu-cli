@@ -249,6 +249,7 @@ function designMeta(dir, name) {
       pageNames: pages.map((p) => p.name),
       pageSigs: pages.map((p) => p.sig),
       live: pages.filter((p) => p.file.startsWith('live-')).length,
+      comments: doc ? design.listComments(dir, doc) : [],
       mtime: st ? st.mtimeMs : 0,
     };
   }
@@ -361,6 +362,16 @@ function addPage(rootDir, domain, name) {
   fs.writeFileSync(path.join(dir, file), starterPage({ ...meta, kicker: `Page ${n}` }));
   return { path: file, design: designMeta(dir, name) };
 }
+
+// Comments pinned on a document draft's pages: each call answers with the draft as the page lists it.
+function commentDraft(rootDir, domain, name, fn) {
+  const dir = itemDir(rootDir, domain, 'design', name);
+  if (!design.hasDocument(dir)) throw fail('Comments are for drafts the designer makes.');
+  try { fn(dir); } catch (err) { throw fail(err.message); }
+  return designMeta(dir, name);
+}
+const addComment = (rootDir, domain, name, body, who) => commentDraft(rootDir, domain, name, (dir) => design.addComment(dir, body || {}, who));
+const changeComment = (rootDir, domain, name, id, changes) => commentDraft(rootDir, domain, name, (dir) => design.changeComment(dir, id, changes || {}));
 
 // ─── What the person has open, for the agent ─────────────────────────────────
 // The Data model tab sends { kind: 'objects', name: <Object>, field, view }: the object may not
@@ -537,7 +548,7 @@ function servePreview(res, pathname, { rootDir, secret }) {
 module.exports = {
   KINDS, DESIGN_TYPES, MAX_FILE,
   tree, readFile, writeFile, deleteItem,
-  listItems, listDesigns, createDesign, setDesignBrand, addPage, designMeta, itemDir,
+  listItems, listDesigns, createDesign, setDesignBrand, addPage, addComment, changeComment, designMeta, itemDir,
   itemCode, createItem,
   describeContext, contextNote,
   previewKey, previewPath, servePreview, withBridge,

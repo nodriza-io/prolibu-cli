@@ -106,6 +106,18 @@ const PAINT = "(function(){var D=window.DocRender;var root=document.getElementBy
   + "window.__prolibuRefresh=function(){return fetch(location.href,{cache:'no-store'}).then(function(r){if(!r.ok)throw new Error(r.status);return r.text();})"
   + ".then(function(h){var d=new DOMParser().parseFromString(h,'text/html');var have=[].map.call(document.querySelectorAll('link[rel=stylesheet]'),function(l){return l.getAttribute('href');});"
   + "d.querySelectorAll('link[rel=stylesheet]').forEach(function(l){if(have.indexOf(l.getAttribute('href'))<0)document.head.appendChild(l.cloneNode());});paint(d);});};"
+  // Comment mode (the page turns it on): the piece under the pointer is outlined, and a click on it is
+  // told to the page instead of reaching the document (its links and buttons do nothing meanwhile).
+  + "var mode=false,box=document.createElement('div'),cur=document.createElement('style');cur.textContent='*{cursor:crosshair!important}';"
+  + "box.style.cssText='position:fixed;display:none;pointer-events:none;z-index:2147483647;border-radius:2px;outline:2px solid #2563eb;outline-offset:1px';document.body.appendChild(box);"
+  + "var at=function(e){var p=e.composedPath?e.composedPath():[];for(var i=0;i<p.length;i++){if(p[i]&&p[i].getAttribute&&p[i].getAttribute('data-node-id'))return p[i];}return null;};"
+  + "addEventListener('mousemove',function(e){if(!mode)return;var n=at(e);if(!n){box.style.display='none';return;}var r=n.getBoundingClientRect();"
+  + "box.style.left=r.left+'px';box.style.top=r.top+'px';box.style.width=r.width+'px';box.style.height=r.height+'px';box.style.display='block';},true);"
+  + "document.addEventListener('mouseleave',function(){box.style.display='none';});"
+  + "addEventListener('click',function(e){if(!mode)return;e.preventDefault();e.stopPropagation();var n=at(e);"
+  + "if(n)parent.postMessage({source:'prolibu-preview',type:'pick',node:n.getAttribute('data-node-id'),x:e.clientX,y:e.clientY},'*');},true);"
+  + "addEventListener('message',function(e){if(e.source!==parent||!e.data||e.data.source!=='prolibu-ui'||e.data.type!=='comment-mode')return;"
+  + "mode=!!e.data.on;if(e.data.color)box.style.outlineColor=String(e.data.color);if(mode)root.appendChild(cur);else{cur.remove();box.style.display='none';}});"
   + "})();";
 // Functional components doc-render could not fill still show where they go.
 const PLACEHOLDER_STYLE = '<style>.page{margin:0!important;box-shadow:none!important}'
@@ -161,6 +173,102 @@ const DOC_RENDER_FILE = '_doc-render.js';
 function docRenderAsset() {
   const file = path.join(ENGINE_DIR, 'doc-render.js.gz');
   return fs.existsSync(file) ? file : null;
+}
+
+// ─── Comments pinned on the pages ────────────────────────────────────────────
+// The person pins a comment on a piece of a page; the page sends them to the designer as one message.
+
+const COMMENTS_FILE = 'comments.json';
+const COMMENT_MAX = 2000;
+const COMMENTS_MAX = 200;
+// The editor renderer's data-node-id: the node's type, then the start of its id.
+const RENDERED_ID_RE = /^node-[a-z]+-([0-9a-f-]{8,36})$/;
+
+function readComments(dir) {
+  const raw = readJson(path.join(dir, COMMENTS_FILE));
+  return raw && Array.isArray(raw.comments) ? raw.comments.filter((c) => c && typeof c.id === 'string' && typeof c.text === 'string' && typeof c.page === 'string') : [];
+}
+
+function writeComments(dir, comments) {
+  const file = path.join(dir, COMMENTS_FILE);
+  fs.writeFileSync(`${file}.tmp`, `${JSON.stringify({ comments }, null, 2)}\n`);
+  fs.renameSync(`${file}.tmp`, file);
+}
+
+// The piece a click picked: the one node of the page whose id starts as the rendered one says.
+function pickedNode(doc, page, rendered) {
+  const m = RENDERED_ID_RE.exec(String(rendered || ''));
+  if (!m) return null;
+  const hits = [];
+  const stack = [page.rootId];
+  while (stack.length) {
+    const n = doc.nodes[stack.pop()];
+    if (!n) continue;
+    if (String(n.id).startsWith(m[1])) hits.push(n);
+    if (Array.isArray(n.children)) stack.push(...n.children);
+  }
+  return hits.length === 1 ? hits[0] : null;
+}
+
+function nodeLabel(n) {
+  const type = String(n.type || 'node').toLowerCase();
+  const text = String(typeof n.characters === 'string' ? n.characters : n.name || '').replace(/\s+/g, ' ').trim();
+  return text ? `${type} «${text.length > 60 ? `${text.slice(0, 60)}…` : text}»` : type;
+}
+
+// As the page shows them: numbered in reading order (page, then top to bottom), each with its sheet.
+// A comment whose page is gone is kept in the file but not shown.
+function listComments(dir, doc) {
+  const pages = new Map(doc.pages.map((p, i) => [p.id, { i, name: String(p.name || `Page ${i + 1}`) }]));
+  return readComments(dir).filter((c) => pages.has(c.page))
+    .sort((a, b) => pages.get(a.page).i - pages.get(b.page).i || a.y - b.y || a.x - b.x)
+    .map((c, k) => {
+      const p = pages.get(c.page);
+      return { id: c.id, n: k + 1, file: `page-${p.i + 1}.html`, pageName: p.name, node: c.node, label: c.label, text: c.text, status: c.status === 'sent' ? 'sent' : 'open', x: c.x, y: c.y, who: c.who || null, at: c.at || null };
+    });
+}
+
+const commentText = (v) => (typeof v === 'string' ? v.trim() : '');
+
+// body: { page: 'page-N.html', node: rendered data-node-id, x, y (where it was clicked, in page px), text }
+function addComment(dir, body, who) {
+  const doc = readDocument(dir);
+  if (!doc) throw new Error('Comments are for drafts the designer makes.');
+  const text = commentText(body && body.text);
+  if (!text) throw new Error('Write the comment first.');
+  if (text.length > COMMENT_MAX) throw new Error(`A comment has at most ${COMMENT_MAX} characters.`);
+  const page = doc.pages[pageIndex(body.page)];
+  if (!page) throw new Error('That page is not in the draft any more.');
+  const node = pickedNode(doc, page, body.node);
+  if (!node) throw new Error('That piece is not on the page any more: pick it again.');
+  const comments = readComments(dir);
+  if (comments.length >= COMMENTS_MAX) throw new Error('This draft has too many comments: resolve some first.');
+  const at = (v, max) => Math.round(Math.max(0, Math.min(Number(max) || 4000, Number(v) || 0)));
+  const size = page.size || {};
+  const comment = { id: crypto.randomBytes(6).toString('hex'), page: page.id, node: node.id, label: nodeLabel(node), text, x: at(body.x, size.width), y: at(body.y, size.height), status: 'open', who: who || null, at: new Date().toISOString() };
+  writeComments(dir, [...comments, comment]);
+  return comment.id;
+}
+
+// changes: { text?, status?: 'open'|'sent' }, or { delete: true }
+function changeComment(dir, id, changes) {
+  const comments = readComments(dir);
+  const i = comments.findIndex((c) => c.id === id);
+  if (i < 0) throw new Error('That comment is not in the draft any more.');
+  if (changes && changes.delete === true) comments.splice(i, 1);
+  else {
+    if (changes && changes.text !== undefined) {
+      const text = commentText(changes.text);
+      if (!text) throw new Error('Write the comment first, or delete it.');
+      if (text.length > COMMENT_MAX) throw new Error(`A comment has at most ${COMMENT_MAX} characters.`);
+      comments[i].text = text;
+    }
+    if (changes && changes.status !== undefined) {
+      if (!['open', 'sent'].includes(changes.status)) throw new Error('Unknown comment status.');
+      comments[i].status = changes.status;
+    }
+  }
+  writeComments(dir, comments);
 }
 
 // ─── What the tools read ─────────────────────────────────────────────────────
@@ -337,7 +445,7 @@ function createDesigner({ dir, listBrands, selectBrand, agentInstructions }) {
   return {
     // The ✦'s production instructions, and what is different here.
     instructions() {
-      return `${agentText || fs.readFileSync(path.join(ENGINE_DIR, 'instructions.md'), 'utf8')}\n\n## In this CLI\n\n- The design editor here is the Design tab of the Prolibu CLI: the person sees the draft's pages on the left and talks to you on the right. Your tools are the editor's, named mcp__designer__<tool> (mcp__designer__insert_pages, mcp__designer__get_design_guide…), and they change the draft's document.json; never edit that file by hand.\n- A deal's data (use_deal) and free mode are not available here. There is no selection: to change one piece, find its id with read_page and use replace_node.\n- There is no undo (Ctrl+Z) here, whatever a tool result says: never offer it, and before deleting pages or replacing a whole page the person did not name, ask.\n- The proposal's cover letter is DESIGNED from the letter-01…letter-03 variants (get_variants), as the rules above say; the letter-of-intention template is a letter of intent, only when the person asks for one. A «complete» proposal has 4–6 content sheets, no more.`;
+      return `${agentText || fs.readFileSync(path.join(ENGINE_DIR, 'instructions.md'), 'utf8')}\n\n## In this CLI\n\n- The design editor here is the Design tab of the Prolibu CLI: the person sees the draft's pages on the left and talks to you on the right. Your tools are the editor's, named mcp__designer__<tool> (mcp__designer__insert_pages, mcp__designer__get_design_guide…), and they change the draft's document.json; never edit that file by hand.\n- A deal's data (use_deal) and free mode are not available here. There is no selection: to change one piece, find its id with read_page and use replace_node.\n- The person can pin comments on pieces of the pages; they arrive as one numbered message, each with the piece's node id. Change exactly those pieces (read_page, then replace_node), and answer by number.\n- There is no undo (Ctrl+Z) here, whatever a tool result says: never offer it, and before deleting pages or replacing a whole page the person did not name, ask.\n- The proposal's cover letter is DESIGNED from the letter-01…letter-03 variants (get_variants), as the rules above say; the letter-of-intention template is a letter of intent, only when the person asks for one. A «complete» proposal has 4–6 content sheets, no more.`;
     },
     // A new message from the person: the guide's base must be read again before designing.
     async newTurn() { gate = (await engine()).createBaseGate(); skillChars = 0; },
@@ -385,4 +493,4 @@ function createDesigner({ dir, listBrands, selectBrand, agentInstructions }) {
   };
 }
 
-module.exports = { DOC_FILE, DOC_RENDER_FILE, NOT_INSTALLED, available, engine, docRenderAsset, hasDocument, readDocument, writeDocument, newDocument, documentPages, liveSheets, pageIndex, liveIndex, renderPage, iconPaths, createDesigner };
+module.exports = { DOC_FILE, DOC_RENDER_FILE, NOT_INSTALLED, available, engine, docRenderAsset, hasDocument, readDocument, writeDocument, newDocument, documentPages, liveSheets, pageIndex, liveIndex, renderPage, listComments, addComment, changeComment, iconPaths, createDesigner };

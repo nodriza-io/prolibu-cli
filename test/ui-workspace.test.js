@@ -324,6 +324,37 @@ describe('ui workspace: files, design drafts and previews', () => {
     expect(fs.readFileSync(path.join(dir, 'document.json'), 'utf8')).toBe(before);
   });
 
+  withEngine('pins comments on pieces of a page, numbered in reading order, without touching the document', async () => {
+    const dir = acc('design', 'acme-cover');
+    const doc = design.readDocument(dir);
+    const before = fs.readFileSync(path.join(dir, 'document.json'), 'utf8');
+    // The piece is named as the sheet names it: data-node-id is the node's type and the start of its id.
+    const html = await design.renderPage(dir, 'page-1.html');
+    const rendered = [...html.matchAll(/data-node-id=\\?"(node-text-[^"\\]+)/g)].map((m) => m[1]);
+    expect(rendered.length).toBeGreaterThan(0);
+    const url = `${work('design', 'acme-cover', 'comments')}`;
+    const low = await call(url, { method: 'POST', body: { page: 'page-1.html', node: rendered[0], x: 100, y: 400, text: '  Más grande  ' } });
+    expect(low.status).toBe(201);
+    const high = await call(url, { method: 'POST', body: { page: 'page-1.html', node: rendered[0], x: 100, y: 80, text: 'Otro tono' } });
+    const list = high.data.comments;
+    expect(list.map((m) => [m.n, m.text, m.status, m.file, m.pageName])).toEqual([[1, 'Otro tono', 'open', 'page-1.html', 'Portada'], [2, 'Más grande', 'open', 'page-1.html', 'Portada']]);
+    expect(doc.nodes[list[0].node]).toBeTruthy();
+    expect(list[0].label).toMatch(/^text «/);
+    // Refused: no text, a page or piece that is not there, an unknown comment.
+    for (const body of [{ page: 'page-1.html', node: rendered[0], text: ' ' }, { page: 'page-9.html', node: rendered[0], text: 'x' }, { page: 'page-1.html', node: 'node-text-00000000', text: 'x' }, { page: 'page-1.html', node: '<img>', text: 'x' }]) {
+      expect((await call(url, { method: 'POST', body })).status).toBe(400);
+    }
+    expect((await call(`${url}/${'0'.repeat(12)}`, { method: 'POST', body: { text: 'x' } })).status).toBe(400);
+    // Changed, sent, deleted.
+    const sent = await call(`${url}/${list[1].id}`, { method: 'POST', body: { text: 'Mucho más grande', status: 'sent' } });
+    expect(sent.data.comments[1]).toMatchObject({ text: 'Mucho más grande', status: 'sent' });
+    expect((await call(`${url}/${list[1].id}`, { method: 'POST', body: { status: 'done' } })).status).toBe(400);
+    const gone = await call(`${url}/${list[0].id}`, { method: 'POST', body: { delete: true } });
+    expect(gone.data.comments.map((m) => [m.n, m.text])).toEqual([[1, 'Mucho más grande']]);
+    expect(fs.readFileSync(path.join(dir, 'document.json'), 'utf8')).toBe(before);
+    await call(`${url}/${list[1].id}`, { method: 'POST', body: { delete: true } });
+  });
+
   withEngine('shows the pages of an insert_pages call while it is written, outside the document, until the call runs', async () => {
     const dir = acc('design', 'acme-cover');
     const designer = design.createDesigner({ dir, listBrands: async () => [], selectBrand: async () => ({ name: 'Acme' }) });

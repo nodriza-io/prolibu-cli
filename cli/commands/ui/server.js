@@ -383,6 +383,8 @@ function makeRoutes(rootDir, baseUrlFor, ai, previewSecret, dataModelOpts = {}) 
         return [201, { ...meta, brandError: err.message }];
       }
     }],
+    ['POST', /^\/api\/accounts\/([^/]+)\/work\/design\/([^/]+)\/comments$/, async (m, body) => { account(m[1]); return [201, workspace.addComment(rootDir, m[1], m[2], body, topics.currentUser(rootDir))]; }],
+    ['POST', /^\/api\/accounts\/([^/]+)\/work\/design\/([^/]+)\/comments\/([a-f0-9]{12})$/, async (m, body) => { account(m[1]); return workspace.changeComment(rootDir, m[1], m[2], m[3], body); }],
     ['POST', /^\/api\/accounts\/([^/]+)\/work\/design\/([^/]+)\/pages$/, async (m) => { account(m[1]); return [201, workspace.addPage(rootDir, m[1], m[2])]; }],
     // A new script or site: a folder laid out from its skill. A name the account already has is
     // refused, so that the next Push cannot overwrite a record nobody pulled. remoteChecked says

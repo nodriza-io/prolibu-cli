@@ -98,7 +98,9 @@ context (page in view, pages, brand). The page draws each page with the editor's
 the proposal viewer's (doc-render) fills its variables and components (quote, approval, agent
 card…) with the editor's sample deal. While the designer writes an `insert_pages` call, its
 pages appear after the document's as «being designed…», compiled as the editor's live preview
-does, until the real insert replaces them.
+does, until the real insert replaces them. With «Comment», a click on a piece of a page pins a
+numbered comment on that node (`comments.json` in the draft); «Send to the designer» sends the
+open ones as one message, each with its node id, and they show as sent.
 
 The tools, the knowledge and the renderer come from the private design-studio repo, so this
 public repo never holds them: `npm run design:sync` downloads them into
