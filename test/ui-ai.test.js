@@ -37,8 +37,9 @@ function fakeRuntime(opts) {
         emit({ type: 'rate_limit', info: { status: 'allowed', rateLimitType: 'five_hour', utilization: 0.42, resetsAt: 1800000000 } });
         emit({ type: 'assistant.thinking', text: `Plan: read the profile (${SECRET}).` });
         emit({ type: 'assistant.delta', text: 'Hello. ' });
-        emit({ type: 'tool.use', id: 't1', name: 'Read', input: { file_path: `accounts/${DOMAIN}/profile.json` } });
-        emit({ type: 'tool.result', id: 't1', text: `{"apiKey": "${SECRET}"}`, isError: false });
+        // `at` as the real runtime stamps it: the read took 2.5 s.
+        emit({ type: 'tool.use', id: 't1', name: 'Read', input: { file_path: `accounts/${DOMAIN}/profile.json` }, at: 1000 });
+        emit({ type: 'tool.result', id: 't1', text: `{"apiKey": "${SECRET}"}`, isError: false, at: 3500 });
         const id = 'req1';
         const decision = await new Promise((resolve) => {
           pending.set(id, resolve);
@@ -99,6 +100,15 @@ describe('AI topics storage', () => {
     const half = Math.floor(SECRET.length / 2);
     const text = `a ${SECRET} b`;
     expect(add({ text, tools, steps: [{ k: 'text', n: 2 + half }, { k: 'tool', i: 0 }, { k: 'text', n: text.length - 2 - half }] }).steps).toBeUndefined();
+  });
+
+  it('keeps how long each tool call took, so the page can show the slow ones', () => {
+    const session = topics.startSession({ rootDir: root, domain: DOMAIN, slug: 'branding-2', who: 'ana@x.com', provider: 'claude' });
+    const stored = topics.appendMessage({
+      rootDir: root, domain: DOMAIN, slug: 'branding-2', session, secret: SECRET,
+      message: { role: 'assistant', text: 'x', tools: [{ name: 'Bash', input: {}, result: 'ok', ms: 65432.4 }, { name: 'Read', input: {}, result: 'ok', ms: -5 }, { name: 'Grep', input: {}, result: 'ok' }] },
+    });
+    expect(stored.tools.map((t) => t.ms)).toEqual([65432, undefined, undefined]);
   });
 
   it('stores messages per session, redacts the key and regenerates the transcript', () => {
@@ -201,6 +211,7 @@ describe('AI routes with a scripted runtime', () => {
     expect(topic.data.messages.map((m) => m.role)).toEqual(['user', 'assistant']);
     expect(topic.data.messages[1].text).toBe('Hello. Done (key was [redacted]).');
     expect(topic.data.messages[1].tools[0].name).toBe('Read');
+    expect(topic.data.messages[1].tools[0].ms).toBe(2500);
     // The order of the reply is kept for the timeline: reasoning, text, the tool call, text.
     const steps = topic.data.messages[1].steps;
     expect(steps.map((x) => x.k)).toEqual(['think', 'text', 'tool', 'text']);

@@ -88,10 +88,15 @@ function createManager({ rootDir, runtimeFactory, authStatus = claudeAuthStatus,
       if (last && last.k === 'think') { if (last.text.length < THINK_MAX) last.text += event.text; } else t.steps.push({ k: 'think', text: String(event.text || '') });
     } else if (event.type === 'tool.use' && t) {
       t.steps.push({ k: 'tool', i: t.tools.length });
-      t.tools.push({ id: event.id, name: event.name, input: event.input, result: undefined, isError: false, sub: Boolean(event.parent) });
+      t.tools.push({ id: event.id, name: event.name, input: event.input, result: undefined, isError: false, sub: Boolean(event.parent), startedAt: event.at });
     } else if (event.type === 'tool.result' && t) {
       const tool = t.tools.find((x) => x.id === event.id);
-      if (tool) { tool.result = event.text; tool.isError = event.isError; }
+      if (tool) {
+        tool.result = event.text;
+        tool.isError = event.isError;
+        // How long the call took, kept with the reply (the page shows the slow ones).
+        if (Number.isFinite(event.at) && Number.isFinite(tool.startedAt)) tool.ms = event.at - tool.startedAt;
+      }
     } else if ((event.type === 'permission.request' || event.type === 'question.request') && t) {
       t.requests.push({ id: event.id, tool: event.tool, decision: null });
     } else if (event.type === 'turn.done' || event.type === 'error') {

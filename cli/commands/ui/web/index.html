@@ -530,6 +530,10 @@
   .tool .st { display: inline-flex; }
   .tool.live .st { animation: ai-rot 1.1s linear infinite; animation-delay: var(--d, 0s); }
   @keyframes ai-rot { to { transform: rotate(360deg); } }
+  /* How long the call has run (or took): amber past a minute; a command left in the background. */
+  .tool .el { flex: none; font-size: var(--co-font-size-11); font-variant-numeric: tabular-nums; color: var(--co-semantic-text-muted); }
+  .tool .el.slow { color: var(--co-semantic-text-warning); font-weight: var(--co-font-weight-medium); }
+  .tool.bg .st { color: var(--co-semantic-text-warning); }
   .think-out { margin: 2px var(--co-spacing-sm2) var(--co-spacing-xs) 22px; max-height: 260px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; font-size: var(--co-font-size-12); line-height: 1.5; font-style: italic; color: var(--co-semantic-text-muted); }
   /* A reply as a timeline: what the agent did, in the order it happened. */
   .tl { position: relative; display: flex; flex-direction: column; gap: var(--co-spacing-md); padding-left: 20px; min-width: 0; }
@@ -547,6 +551,9 @@
   .ask .h { font-weight: var(--co-font-weight-medium); font-size: var(--co-font-size-13); display: flex; gap: var(--co-spacing-sm2); align-items: center; }
   .ask pre { margin: 0; max-height: 180px; }
   .ask .opts { display: flex; gap: var(--co-spacing-sm2); flex-wrap: wrap; }
+  .ask .note { font-size: var(--co-font-size-12); color: var(--co-semantic-text-muted); }
+  .ask-send { display: flex; flex-wrap: wrap; align-items: center; gap: var(--co-spacing-sm2); margin-top: var(--co-spacing-sm2); }
+  .ask-send .note { font-size: var(--co-font-size-12); color: var(--co-semantic-text-muted); }
   .turn-error { display: flex; gap: var(--co-spacing-sm2); align-items: flex-start; margin-top: var(--co-spacing-sm2); padding: var(--co-spacing-sm2) var(--co-spacing-md); border: 1px solid var(--co-semantic-border-error); background: var(--co-semantic-surface-error); border-radius: var(--co-border-radius-xs); font-size: var(--co-font-size-12); line-height: 1.45; }
   .turn-error.warn { border-color: var(--co-semantic-border-warning); background: var(--co-semantic-surface-warning); }
   .turn-error co-icon { color: var(--co-semantic-text-error); flex: none; margin-top: 1px; }
@@ -4867,7 +4874,9 @@
 
 
   // ─── AI panel ──────────────────────────────────────────────────────────────
-  const ai = { open: false, domain: null, topics: [], topic: null, data: null, live: null, seq: 0, polling: null, pollAbort: null, draft: '', busy: false, openTools: {}, limits: null, limitsAt: 0 };
+  // picks: the choices made in a question that waits for "Send answers" (request id → question → labels).
+  // hist: where Up and Down are in the messages sent in this topic (see recallDraft).
+  const ai = { open: false, domain: null, topics: [], topic: null, data: null, live: null, seq: 0, polling: null, pollAbort: null, draft: '', busy: false, openTools: {}, limits: null, limitsAt: 0, picks: {}, hist: null };
   const MODES = [{ value: 'auto', icon: 'lightning', label: 'Auto', help: 'Claude decides; asks only when unsure.' }, { value: 'acceptEdits', icon: 'pencil-simple', label: 'Accept edits', help: 'Edits files freely; asks before commands.' }, { value: 'default', icon: 'hand-palm', label: 'Ask every tool', help: 'Asks before every tool that changes something.' }, { value: 'plan', icon: 'list-checks', label: 'Plan only', help: 'Reads and plans; changes nothing.' }, { value: 'bypassPermissions', icon: 'fast-forward', label: 'Never ask', help: 'Runs everything without asking, including on the platform.' }];
   const defaultMode = () => 'bypassPermissions';
   const STATIC_MODELS = [{ value: 'default', label: 'Default' }, { value: 'claude-fable-5-1', label: 'Fable 5.1' }, { value: 'claude-opus-5-5', label: 'Opus 5.5' }, { value: 'claude-sonnet-5-5', label: 'Sonnet 5.5' }, { value: 'claude-haiku-5-5', label: 'Haiku 5.5' }];
@@ -4944,7 +4953,11 @@
     if (i.file_path || i.notebook_path) text = relPath(i.file_path || i.notebook_path);
     else if (name === 'Bash' && i.command) text = String(i.command).replace(/^cd\s+\S+\s*&&\s*/, '').split('\n')[0];
     else if (i.pattern) text = `${i.pattern}${i.path ? ` in ${relPath(i.path)}` : ''}`;
-    else if (name === 'AskUserQuestion' && i.questions && i.questions[0]) text = i.questions[0].question;
+    else if (name === 'AskUserQuestion' && i.questions && i.questions[0]) {
+      // Once answered, the row says what was answered ("Question"="Answer" in the tool's result).
+      const answers = [...String(t.result || '').matchAll(/"([^"]*)"="([^"]*)"/g)].map((m) => m[2]);
+      text = answers.length ? `${i.questions[0].question} → ${answers.join(' · ')}` : i.questions[0].question;
+    }
     else if (i.description) text = i.description;
     else if (i.url) text = i.url;
     else if (i.query) text = i.query;
@@ -5098,8 +5111,8 @@
     if (e.type === 'session.init') ai.init = e;
     else if (e.type === 'assistant.delta' && L) { L.text += e.text; const last = L.steps[L.steps.length - 1]; if (last && last.k === 'text') last.text += e.text; else L.steps.push({ k: 'text', text: e.text }); }
     else if (e.type === 'assistant.thinking' && L) { const last = L.steps[L.steps.length - 1]; if (last && last.k === 'think') last.text += e.text; else L.steps.push({ k: 'think', text: e.text }); }
-    else if (e.type === 'tool.use' && L) { const tool = { id: e.id, name: e.name, input: e.input, sub: Boolean(e.parent) }; L.tools.push(tool); L.steps.push({ k: 'tool', tool }); if (e.input && e.input.file_path) wb.touched.push({ path: e.input.file_path, at: Date.now() }); }
-    else if (e.type === 'tool.result' && L) { const t = L.tools.find((x) => x.id === e.id); if (t) { t.result = e.text; t.isError = e.isError; } wbPoll(); if (state.tab === 'design') loadList(ai.domain, 'design', true); }
+    else if (e.type === 'tool.use' && L) { const tool = { id: e.id, name: e.name, input: e.input, sub: Boolean(e.parent), startedAt: e.at || Date.now() }; L.tools.push(tool); L.steps.push({ k: 'tool', tool }); if (e.input && e.input.file_path) wb.touched.push({ path: e.input.file_path, at: Date.now() }); }
+    else if (e.type === 'tool.result' && L) { const t = L.tools.find((x) => x.id === e.id); if (t) { t.result = e.text; t.isError = e.isError; t.endedAt = e.at || Date.now(); } wbPoll(); if (state.tab === 'design') loadList(ai.domain, 'design', true); }
     else if (e.type === 'agent.error' && L) L.error = { kind: e.kind, message: e.message };
     else if ((e.type === 'permission.request' || e.type === 'question.request') && L) L.requests.push({ id: e.id, kind: e.type === 'question.request' ? 'question' : 'permission', tool: e.tool, input: e.input, reason: e.reason, answered: false, fresh: true });
     else if (e.type === 'request.answered' && L) { const r = L.requests.find((x) => x.id === e.id); if (r) r.answered = e.behavior; }
@@ -5246,6 +5259,40 @@
     const ta = draftArea();
     if (ta) { ta.value = text; fitDraft(); ta.scrollTop = ta.scrollHeight; }
   }
+  // ─── Up and Down in the message box: the messages sent in this topic, like a terminal ───
+  // Up on the first line brings back the previous message, Down on the last line the next one;
+  // past the newest, what was being typed comes back. Typing starts again from the newest.
+  function sentMessages() {
+    const mine = (m) => Boolean(m) && typeof m.text === 'string' && m.text.trim() !== '' && (!ai.who || !m.who || m.who === ai.who);
+    const list = ((ai.data && ai.data.messages) || []).filter((m) => m.role === 'user' && mine(m)).map((m) => m.text);
+    const live = ai.live && ai.live.user;
+    if (mine(live) && list[list.length - 1] !== live.text) list.push(live.text);
+    return list.filter((t, i) => t !== list[i - 1]);
+  }
+  function recallDraft(dir) {
+    const ta = draftArea();
+    if (!ta || ta.selectionStart !== ta.selectionEnd) return false;
+    // Within a message of several lines the caret moves between them first.
+    if (dir < 0 ? ta.value.slice(0, ta.selectionStart).includes('\n') : ta.value.slice(ta.selectionEnd).includes('\n')) return false;
+    const key = `${ai.domain}/${ai.topic}`;
+    if (!ai.hist || ai.hist.key !== key) {
+      if (dir > 0) return false;
+      const list = sentMessages();
+      if (!list.length) return false;
+      ai.hist = { key, list, pos: list.length, typed: ai.draft || '' };
+    }
+    const h = ai.hist;
+    const pos = Math.max(0, Math.min(h.list.length, h.pos + dir));
+    if (pos === h.pos) return true; // already at the oldest
+    h.pos = pos;
+    const text = pos === h.list.length ? h.typed : h.list[pos];
+    if (pos === h.list.length) ai.hist = null; // back to what was being typed
+    setDraftText(text);
+    const now = draftArea();
+    if (now) now.setSelectionRange(text.length, text.length);
+    paintSend();
+    return true;
+  }
   function paintMic() {
     const b = $('aiMic');
     if (!b) return;
@@ -5253,7 +5300,9 @@
     b.selected = mic.on;
     b.setAttribute('label', mic.on ? 'Stop dictating' : 'Dictate');
     b.classList.toggle('listening', mic.on);
-    if ($('aiDraft')) $('aiDraft').setAttribute('placeholder', mic.on ? 'Listening…' : DRAFT_HINT);
+    // Back to the box's own hint (the file, the object, a question waiting), not the generic one.
+    const box = $('aiDraft');
+    if (box) box.setAttribute('placeholder', mic.on ? 'Listening…' : (box.dataset.hint || DRAFT_HINT));
     if ($('aiMicTip')) $('aiMicTip').setAttribute('content', mic.on ? `Listening: ${lang}. Click to stop.` : `Dictate: ${lang}. The browser's speech service turns your voice into text.`);
   }
   // Ends dictation at once and ignores whatever the browser still reports (send, another topic, panel closed).
@@ -5312,6 +5361,14 @@
     const ready = ai.attach.filter((a) => a.status === 'ready');
     if (!text && !ready.length) return;
     const running = Boolean(ai.live && ai.live.running);
+    const question = running ? pendingQuestion() : null;
+    if (question && text) {
+      sendPicks(question.id, text);
+      ai.hist = null;
+      setDraftText('');
+      if (ready.length) toast('The images stay in the box', 'info', 'An answer to a question carries only text: send them with your next message.');
+      return;
+    }
     ai.busy = true;
     const context = wbContext();
     if (context) { if (!(await wbSaveOpen())) { ai.busy = false; return; } }
@@ -5326,6 +5383,7 @@
     try {
       await api(`/api/accounts/${enc(ai.domain)}/ai/topics/${ai.topic}/messages`, { method: 'POST', body: { text, attachments: ready.map((a) => a.file), permissionMode: ai.mode || defaultMode(current()), model: ai.model || '', effort: ai.effort || '', context: context || undefined } });
       ai.draft = '';
+      ai.hist = null;
       setTimeout(() => sentAttach.forEach((a) => URL.revokeObjectURL(a.url)), 60000);
       setDraftText('');
       if (running) toast('Message queued — the agent will see it after this turn', 'info');
@@ -5341,6 +5399,49 @@
   async function answerAi(id, behavior, answers) {
     try { await api(`/api/accounts/${enc(ai.domain)}/ai/topics/${ai.topic}/answer`, { method: 'POST', body: { requestId: id, behavior, answers } }); }
     catch (err) { toast(err.message, 'error'); }
+  }
+
+  // ─── The agent's questions (AskUserQuestion) ───
+  // One question with one choice is answered by its click. Several questions, or one that takes
+  // several choices, go together with "Send answers", so no choice is lost. Text sent from the
+  // message box while a question waits is the answer to every question without a choice: the
+  // agent is stopped on the question, so a separate message would only reach it afterwards.
+  const questionsOf = (r) => (r && r.input && Array.isArray(r.input.questions) ? r.input.questions : []);
+  function pendingQuestion() {
+    const L = ai.live;
+    return L && L.running ? (L.requests || []).find((r) => !r.answered && r.kind === 'question') || null : null;
+  }
+  function finishQuestion(r, answers) {
+    r.answered = 'allow';
+    delete ai.picks[r.id];
+    renderAi();
+    answerAi(r.id, 'allow', answers);
+  }
+  function pickAnswer(id, qi, label) {
+    const r = ai.live && ai.live.requests.find((x) => x.id === id);
+    const qs = questionsOf(r);
+    const q = qs[qi];
+    if (!r || r.answered || !q) return;
+    if (qs.length === 1 && !q.multiSelect) { finishQuestion(r, { [q.question]: label }); return; }
+    const picks = ai.picks[id] || (ai.picks[id] = {});
+    const mine = picks[q.question] || [];
+    picks[q.question] = q.multiSelect ? (mine.includes(label) ? mine.filter((x) => x !== label) : [...mine, label]) : [label];
+    renderAi();
+  }
+  // `typed` answers the questions without a choice; without it, every question needs one.
+  function sendPicks(id, typed = '') {
+    const r = ai.live && ai.live.requests.find((x) => x.id === id);
+    if (!r || r.answered) return false;
+    const picks = ai.picks[id] || {};
+    const answers = {};
+    for (const q of questionsOf(r)) {
+      const mine = picks[q.question] || [];
+      if (mine.length) answers[q.question] = mine.join(', ');
+      else if (typed) answers[q.question] = typed;
+      else return false;
+    }
+    finishQuestion(r, answers);
+    return true;
   }
 
   // What the status says while the agent works: colloquial, one every few seconds.
@@ -5367,6 +5468,35 @@
     el.classList.add('swap');
     setTimeout(() => { el.textContent = next; el.classList.remove('swap'); }, 280);
   }, 500);
+
+  // How long a tool has been running, on its row: a command that hangs shows it (a minute turns the
+  // clock amber, with what to do). A finished call that took 10 s or more keeps its duration.
+  const SLOW_TOOL_MS = 60000;
+  const SLOW_TOOL_TIP = 'Running for over a minute. If it looks stuck, Stop ends this turn and you can tell the agent what to do.';
+  function fmtElapsed(ms) {
+    const s = Math.max(0, Math.floor(ms / 1000));
+    const two = (n) => String(n).padStart(2, '0');
+    return s >= 3600 ? `${Math.floor(s / 3600)}:${two(Math.floor(s / 60) % 60)}:${two(s % 60)}` : `${Math.floor(s / 60)}:${two(s % 60)}`;
+  }
+  function toolClock(t, live) {
+    if (live) {
+      // Waiting for the person (a question, a permission) is not a tool taking long.
+      if (!t.startedAt || t.name === 'AskUserQuestion' || isWaiting(ai.live)) return '';
+      const ms = Date.now() - t.startedAt;
+      const slow = ms >= SLOW_TOOL_MS;
+      return `<span class="el${slow ? ' slow' : ''}" data-since="${t.startedAt}"${slow ? ` title="${esc(SLOW_TOOL_TIP)}"` : ''}>${fmtElapsed(ms)}</span>`;
+    }
+    const ms = Number.isFinite(t.ms) ? t.ms : (t.endedAt ? t.endedAt - t.startedAt : NaN);
+    return ms >= 10000 ? `<span class="el">${fmtElapsed(ms)}</span>` : '';
+  }
+  // The clocks tick here, every second, without redrawing the panel.
+  setInterval(() => {
+    document.querySelectorAll('#aiPanel .tool .el[data-since]').forEach((el) => {
+      const ms = Date.now() - Number(el.dataset.since);
+      el.textContent = fmtElapsed(ms);
+      if (ms >= SLOW_TOOL_MS && !el.classList.contains('slow')) { el.classList.add('slow'); el.title = SLOW_TOOL_TIP; }
+    });
+  }, 1000);
 
   function renderAi() {
     const panel = $('aiPanel');
@@ -5419,13 +5549,14 @@
     const chip = `${modelNow.label === 'Default' && ai.init && ai.init.model ? shortModel(ai.init.model) : modelNow.label.replace(/^Default · /, '')}${effortNow.value === 'default' ? '' : ` · ${effortNow.label}`}`;
     const DRAFT = '\u0000draft\u0000';
     // The composer as text, without the draft: while it does not change, the one on screen stays (focus, caret, open menu, dictation).
-    const dHint = draftHint() || DRAFT_HINT;
+    const asking = Boolean(pendingQuestion());
+    const dHint = asking ? 'Write your own answer… Enter to send' : (draftHint() || DRAFT_HINT);
     const ctxChip = wbChip();
     const footSig = `<div class="composer" id="aiComposer">
         ${ctxChip}
         ${closed ? '' : attachRowHtml()}
         <div class="write">
-          <co-textarea id="aiDraft" rows="1" size="sm" variant="flat" resize="none" placeholder="${closed ? 'Reopen the topic to continue' : esc(dHint)}" value="${DRAFT}"${closed ? ' disabled' : ''}></co-textarea>
+          <co-textarea id="aiDraft" rows="1" size="sm" variant="flat" resize="none" placeholder="${closed ? 'Reopen the topic to continue' : esc(dHint)}" data-hint="${closed ? 'Reopen the topic to continue' : esc(dHint)}" value="${DRAFT}"${closed ? ' disabled' : ''}></co-textarea>
           ${SpeechRec && !closed ? '<co-tooltip id="aiMicTip" content="Dictate" placement="top"><co-icon-button id="aiMic" icon="microphone" label="Dictate" variant="ghost" size="xs"></co-icon-button></co-tooltip>' : ''}
         </div>
         <div class="bar">
@@ -5446,7 +5577,7 @@
             <co-button slot="trigger" variant="ghost" size="xs" icon-left="${modeNow.icon}" label="${esc(modeNow.label)}" title="Permissions: ${esc(modeNow.help)}"${closed ? ' disabled' : ''}></co-button>
             ${MODES.map((m) => `<co-menu-item data-mode="${m.value}" icon="${m.icon}" label="${esc(m.label)}" caption="${esc(m.help)}"${m.value === modeNow.value ? ' selected trailing-check' : ''}></co-menu-item>`).join('')}
           </co-menu>
-          ${running ? `<co-icon-button id="aiStop" icon="stop" label="Stop" variant="outlined" size="xs"></co-icon-button><co-icon-button id="aiSend" icon="arrow-up" label="Send a follow-up" variant="filled" size="xs"${ai.busy || closed ? ' data-off' : ''}></co-icon-button>` : `<co-icon-button id="aiSend" icon="arrow-up" label="Send" variant="filled" size="xs"${ai.busy || closed ? ' data-off' : ''}></co-icon-button>`}
+          ${running ? `<co-icon-button id="aiStop" icon="stop" label="Stop" variant="outlined" size="xs"></co-icon-button><co-icon-button id="aiSend" icon="arrow-up" label="${asking ? 'Send your answer' : 'Send a follow-up'}" variant="filled" size="xs"${ai.busy || closed ? ' data-off' : ''}></co-icon-button>` : `<co-icon-button id="aiSend" icon="arrow-up" label="Send" variant="filled" size="xs"${ai.busy || closed ? ' data-off' : ''}></co-icon-button>`}
         </div>
       </div>`;
     const footKey = `${ai.domain}/${ai.topic}`;
@@ -5523,11 +5654,13 @@
     });
     body.querySelectorAll('.tool[data-key]').forEach((el) => el.addEventListener('click', () => { ai.openTools[el.dataset.key] = !ai.openTools[el.dataset.key]; renderAi(); }));
     body.querySelectorAll('[data-answer]').forEach((el) => el.addEventListener('click', () => {
-      const [id, behavior, label, question] = [el.dataset.answer, el.dataset.behavior, el.dataset.label, el.dataset.question];
+      const [id, behavior] = [el.dataset.answer, el.dataset.behavior];
       const L2 = ai.live; const r = L2 && L2.requests.find((x) => x.id === id); if (r) r.answered = behavior;
       renderAi();
-      answerAi(id, behavior, label !== undefined ? { [question]: label } : undefined);
+      answerAi(id, behavior);
     }));
+    body.querySelectorAll('[data-pick]').forEach((el) => el.addEventListener('click', () => pickAnswer(el.dataset.pick, Number(el.dataset.q), el.dataset.label)));
+    body.querySelectorAll('[data-send-picks]').forEach((el) => el.addEventListener('click', () => { if (!el.disabled) sendPicks(el.dataset.sendPicks); }));
   }
 
 // The composer's listeners. It is rebuilt only when something in it changes (see renderAi).
@@ -5547,8 +5680,13 @@
     pick('mode', (v) => { ai.mode = v; save({ permissionMode: ai.mode }); });
     pick('mic-lang', (v) => { const was = Boolean(mic.rec && mic.on); setMicLang(v); if (was) { micDrop(); micStart(); } });
     const draft = $('aiDraft');
-    draft.addEventListener('coInput', (e) => { ai.draft = e.detail; if (mic.rec) { mic.base = e.detail; mic.from = mic.seen; } fitDraft(); paintSend(); });
-    draft.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); sendAi(); } });
+    draft.addEventListener('coInput', (e) => { ai.draft = e.detail; ai.hist = null; if (mic.rec) { mic.base = e.detail; mic.from = mic.seen; } fitDraft(); paintSend(); });
+    draft.addEventListener('keydown', (e) => {
+      if (e.isComposing) return;
+      if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendAi(); return; }
+      const arrow = e.key === 'ArrowUp' ? -1 : e.key === 'ArrowDown' ? 1 : 0;
+      if (arrow && !e.shiftKey && !e.altKey && !e.metaKey && !e.ctrlKey && recallDraft(arrow)) e.preventDefault();
+    });
     // The box is sized once Cobalt has drawn it; typing goes on where it was if the composer was rebuilt mid-sentence.
     customElements.whenDefined('co-textarea').then(() => (draft.componentOnReady ? draft.componentOnReady() : null)).then(() => {
       if (!draft.isConnected) return;
@@ -5675,8 +5813,11 @@
       const v = toolView(t);
       const open = ai.openTools[k];
       const live = isLive && t.result === undefined;
-      const status = live ? 'circle-dashed' : (t.isError ? 'warning-circle' : 'check');
-      return `<div class="tool${t.isError ? ' err' : ''}${live ? ' live' : ''}${t.sub ? ' sub' : ''}" data-key="${k}" title="${esc(v.text)}"${live ? ` style="--d: -${Date.now() % 1100}ms"` : ''}><co-icon name="${v.icon}" size="14"></co-icon><span class="n">${esc(v.name)}</span><span class="i">${esc(v.text)}</span><co-icon class="st" name="${status}" size="13"></co-icon></div>${open ? `<pre class="log tool-out">${esc(typeof t.input === 'string' ? t.input : JSON.stringify(t.input, null, 2))}${t.result !== undefined ? `\n\n→ ${esc(String(t.result))}` : ''}</pre>` : ''}`;
+      // A command past its time limit is not killed: it goes on in the background and the agent
+      // moves on without its result. The row says so instead of showing it as done.
+      const bg = !live && /moved to the background/i.test(String(t.result || ''));
+      const status = live ? 'circle-dashed' : bg ? 'hourglass-medium' : (t.isError ? 'warning-circle' : 'check');
+      return `<div class="tool${t.isError ? ' err' : ''}${live ? ' live' : ''}${bg ? ' bg' : ''}${t.sub ? ' sub' : ''}" data-key="${k}" title="${esc(bg ? `${v.text}\nIt passed its time limit and kept running in the background: the agent went on without its result.` : v.text)}"${live ? ` style="--d: -${Date.now() % 1100}ms"` : ''}><co-icon name="${v.icon}" size="14"></co-icon><span class="n">${esc(v.name)}</span><span class="i">${esc(v.text)}</span>${toolClock(t, live)}<co-icon class="st" name="${status}" size="13"></co-icon></div>${open ? `<pre class="log tool-out">${esc(typeof t.input === 'string' ? t.input : JSON.stringify(t.input, null, 2))}${t.result !== undefined ? `\n\n→ ${esc(String(t.result))}` : ''}</pre>` : ''}`;
     };
     return `<div class="tools">${groups.map((g, gi) => {
       if (g.items.length === 1) return row(g.items[0], `${keyPrefix}-${gi}`);
@@ -5689,8 +5830,16 @@
 
   function askHtml(r) {
     if (r.kind === 'question') {
-      const qs = (r.input && r.input.questions) || [];
-      return qs.map((q) => `<div class="ask"><div class="h"><co-icon name="question" size="16"></co-icon>${esc(q.question)}</div><div class="opts">${(q.options || []).map((o) => `<co-button variant="stroke" size="sm" label="${esc(o.label)}" title="${esc(o.description || '')}" data-answer="${esc(r.id)}" data-behavior="allow" data-label="${esc(o.label)}" data-question="${esc(q.question)}"></co-button>`).join('')}</div></div>`).join('');
+      const qs = questionsOf(r);
+      const picks = ai.picks[r.id] || {};
+      const quick = qs.length === 1 && !qs[0].multiSelect;
+      const cards = qs.map((q, qi) => {
+        const mine = picks[q.question] || [];
+        return `<div class="ask"><div class="h"><co-icon name="question" size="16"></co-icon>${esc(q.question)}</div><div class="opts">${(q.options || []).map((o) => `<co-button variant="${mine.includes(o.label) ? 'primary' : 'stroke'}" size="sm" label="${esc(o.label)}" title="${esc(o.description || '')}" data-pick="${esc(r.id)}" data-q="${qi}" data-label="${esc(o.label)}"></co-button>`).join('')}</div>${q.multiSelect ? '<div class="note">Pick one or more.</div>' : ''}</div>`;
+      }).join('');
+      const ready = qs.length > 0 && qs.every((q) => (picks[q.question] || []).length);
+      const own = qs.length > 1 ? 'Or write an answer in the box below and press Enter: it answers every question without a choice.' : 'Or write your own answer in the box below and press Enter.';
+      return `${cards}<div class="ask-send">${quick ? '' : `<co-button variant="primary" size="sm" label="Send answers" data-send-picks="${esc(r.id)}"${ready ? '' : ' disabled'}></co-button>`}<span class="note">${esc(own)}</span></div>`;
     }
     const i = r.input && typeof r.input === 'object' ? r.input : {};
     const detail = i.command || i.file_path || i.notebook_path || JSON.stringify(i, null, 2);

@@ -232,11 +232,20 @@ to run from a pipe or a script; agents use the flag commands below).
   may only edit files under `accounts/<domain>/`.
   The message box is laid out like the Claude Code box in VS Code: the text with a microphone
   button, and under it one toolbar with **+** (attach images, dictation language), the model and
-  effort menu, the permissions menu and Send (Enter sends, Shift+Enter breaks the line). The
+  effort menu, the permissions menu and Send (Enter sends, Shift+Enter breaks the line; Up on the
+  first line and Down on the last go through the messages sent in the topic, like a terminal,
+  and past the newest give back what was being typed). The
   microphone dictates into the box through the browser's own speech recognition (Chrome, Edge
   and Safari; hidden where the browser has none): Chrome and Edge send the audio to their
   vendor's speech service, so it needs the internet. Every choice is saved with its topic, so
   each chat keeps its own model, effort and permissions.
+  When the agent asks a question, its options are buttons: one question with one choice is
+  answered by its click; several questions, or one that takes several choices, are sent together
+  with **Send answers**. Text sent from the box while a question waits is the answer (to every
+  question without a choice), since the agent is stopped on the question. Each tool call shows
+  how long it has been running; past a minute the clock turns amber (Stop ends the turn). A call
+  that took 10 seconds or more keeps its duration, and a command that passed its time limit, which
+  Claude Code moves to the background instead of ending, is marked with an hourglass.
   Permission mode per topic: **auto** (Claude Code's classifier decides and
   asks only when unsure; the default on test accounts), "edit files freely, ask for commands",
   "ask before every tool" (the default on production), "plan only", or "never ask". Tool calls

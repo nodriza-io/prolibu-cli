@@ -288,6 +288,7 @@ function appendMessage({ rootDir, domain, slug, session, message, secret }) {
       isError: Boolean(t.isError),
       decision: t.decision,
       sub: t.sub ? true : undefined,
+      ms: Number.isFinite(t.ms) && t.ms >= 0 ? Math.round(t.ms) : undefined,
     }));
   }
   const steps = storedSteps(message, m, secret);
