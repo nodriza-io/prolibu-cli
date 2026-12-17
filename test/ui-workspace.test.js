@@ -13,6 +13,23 @@ const SECRET = 'workspace-secret-key-987654';
 const TOKEN = 'ws-token';
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
+// The platform as the ✦ designer's brands and menu see it (prolibu-designer-agent).
+const WS = 'e'.repeat(24);
+const BRAND_SKILL = 'b'.repeat(24);
+const designerApi = { catalogStatus: 200 };
+async function designerFetch(url) {
+  const u = new URL(url);
+  const reply = (status, body) => ({ ok: status < 400, status, text: async () => JSON.stringify(body) });
+  if (u.pathname === '/v2/aiagentprofile') return reply(200, { data: [{ _id: 'a'.repeat(24), surfaces: ['designStudio'], active: true, skills: [BRAND_SKILL] }] });
+  if (u.pathname === '/v2/skill') return reply(200, { data: [{ _id: BRAND_SKILL, skillName: 'Marca · Acme', skillType: 'agent', workspace: WS, active: true, content: 'Warm and calm.' }] });
+  if (u.pathname === '/v2/workspace') return reply(200, { data: [{ _id: WS, workspaceName: 'Acme', active: true }] });
+  if (u.pathname === '/v2/aichat/designer/catalog') {
+    if (designerApi.catalogStatus !== 200) return reply(designerApi.catalogStatus, { error: 'no access' });
+    return reply(200, { workspace: { id: WS, name: 'Acme' }, brand: { name: 'Marca · Acme', tokens: { tokens: { color: { primary: '#112233' } } } }, skills: [{ id: BRAND_SKILL, name: 'Marca · Acme', classification: 'brand', alwaysOn: true }], assets: [] });
+  }
+  return reply(404, { error: 'unexpected' });
+}
+
 describe('ui workspace: files, design drafts and previews', () => {
   let root;
   let server;
@@ -71,7 +88,7 @@ describe('ui workspace: files, design drafts and previews', () => {
       async interrupt() {},
       stop() {},
     });
-    server = createServer({ rootDir: root, token: TOKEN, runtimeFactory, authStatus: async () => ({ loggedIn: true, authMethod: 'claude.ai', email: 'me@claude.test' }) });
+    server = createServer({ rootDir: root, token: TOKEN, runtimeFactory, dataModelOpts: { fetchImpl: designerFetch }, authStatus: async () => ({ loggedIn: true, authMethod: 'claude.ai', email: 'me@example.com' }) });
     await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
     base = `http://127.0.0.1:${server.address().port}`;
   });
@@ -194,6 +211,41 @@ describe('ui workspace: files, design drafts and previews', () => {
     expect(tree.data.preview).toMatch(new RegExp(`^/preview/[0-9a-f]{32}/${DOMAIN}/design/propuesta-verano-2027/$`));
     // The design folder does not count as an unknown folder of the account.
     expect(info.describeAccount(root, DOMAIN).counts.other).toBe(0);
+  });
+
+  it('creates a draft for a designer brand, with what the designer loads for it', async () => {
+    const brands = await call(`/api/accounts/${DOMAIN}/design/brands`);
+    expect(brands.data.brands).toEqual([{ workspace: WS, name: 'Acme', guide: 'Marca · Acme' }]);
+    const made = await call(`/api/accounts/${DOMAIN}/work/design`, { method: 'POST', body: { title: 'Acme cover', type: 'layout', brand: WS } });
+    expect(made.status).toBe(201);
+    expect(made.data).toMatchObject({ name: 'acme-cover', brand: { workspace: WS, name: 'Acme' } });
+    expect(made.data.brandError).toBeUndefined();
+    const brandJson = JSON.parse(fs.readFileSync(acc('design', 'acme-cover', 'brand', 'brand.json'), 'utf8'));
+    expect(brandJson.tokens.color.primary).toBe('#112233');
+    expect(fs.readFileSync(acc('design', 'acme-cover', 'brand', 'skills', '01-marca-acme.md'), 'utf8')).toContain('Warm and calm.');
+    // The page names a workspace only; the name comes from the designer, and an unknown one is refused.
+    const bad = await call(`/api/accounts/${DOMAIN}/work/design`, { method: 'POST', body: { title: 'Other', type: 'layout', brand: 'f'.repeat(24) } });
+    expect(bad.status).toBe(400);
+    expect(fs.existsSync(acc('design', 'other'))).toBe(false);
+    const ctx = workspace.describeContext(root, DOMAIN, { kind: 'design', name: 'acme-cover', view: 'preview' });
+    expect(ctx.brand).toEqual({ workspace: WS, name: 'Acme', ready: true });
+    expect(workspace.contextNote(DOMAIN, ctx)).toContain(`Its brand is "Acme" (workspace ${WS}): what the ✦ designer loads for it is in accounts/${DOMAIN}/design/acme-cover/brand/`);
+  });
+
+  it('keeps a branded draft when the designer menu fails, and tells the agent to build its brand', async () => {
+    designerApi.catalogStatus = 403;
+    try {
+      const made = await call(`/api/accounts/${DOMAIN}/work/design`, { method: 'POST', body: { title: 'Acme menu down', type: 'layout', brand: WS } });
+      expect(made.status).toBe(201);
+      expect(made.data.brandError).toMatch(/403/);
+      expect(made.data.brandError).not.toContain(SECRET);
+      expect(fs.existsSync(acc('design', 'acme-menu-down', 'brand'))).toBe(false);
+      const ctx = workspace.describeContext(root, DOMAIN, { kind: 'design', name: 'acme-menu-down' });
+      expect(ctx.brand.ready).toBe(false);
+      expect(workspace.contextNote(DOMAIN, ctx)).toContain(`designer.js context ${DOMAIN} --workspace ${WS} --out accounts/${DOMAIN}/design/acme-menu-down/brand`);
+    } finally {
+      designerApi.catalogStatus = 200;
+    }
   });
 
   it('serves a site preview without the page token, with the bridge in every page', async () => {

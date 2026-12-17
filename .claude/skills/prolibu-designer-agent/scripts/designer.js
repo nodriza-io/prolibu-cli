@@ -12,6 +12,9 @@
 //   designer.js user    <domain> <e-mail | user _id>               why the ✦ button shows or hides for someone
 //   designer.js preview <domain> '<plan json>'                     writes nothing; returns a version
 //   designer.js apply   <domain> '<plan json>' --version <v> --confirmed
+//   designer.js brands  <domain>                                   the brands the ✦ offers, one per workspace
+//   designer.js context <domain> --workspace <id> --out <folder>   writes what the ✦ loads for that brand into
+//                                                                  a folder of accounts/<domain>/ (a local draft)
 //
 // Plans: {"kind":"skill", "id"?, "set":{...}, "tokens"?:{...}|null}
 //        {"kind":"resources", "skill":"<id|SKL-…>", "add":[...], "remove":[...]}
@@ -20,6 +23,7 @@
 // (nothing sent), 3 blocked (nothing written).
 
 const fs = require('fs');
+const path = require('path');
 const crypto = require('crypto');
 const { createClient, assertDataFileAllowed, UsageError, DEFAULT_ROOT } = require('../../_shared/prolibu-api');
 const { effectivePermissions } = require('../../prolibu-access-review/scripts/access');
@@ -746,6 +750,124 @@ async function cmdApply(client, [planArg], flags, ctx) {
   return { saved: problems.length === 0, agent: String(p.agent._id), skills: got.length, linked: got.includes(String(p.skill._id)), version: after.updatedAt, problems };
 }
 
+// ─── A brand for a local design draft ──────────────────────────────────────────
+
+/** The brands the designer offers: one per active workspace with a brand guide, by name. */
+async function designerBrands(client) {
+  const served = (await designerAgents(client)).find((a) => a.active !== false);
+  if (!served) return [];
+  // No content here: the role only needs the name, type, workspace and active flag.
+  const docs = await byIds(client, 'skill', served.skills, 'skillName skillType workspace active');
+  const byId = new Map(docs.map((s) => [String(s._id), s]));
+  const guides = (served.skills || []).map((id) => byId.get(String(id))).filter((s) => s && classifySkill(s).role === 'brand');
+  const names = await workspaceNames(client, guides.map((s) => idOf(s.workspace)));
+  const seen = new Set();
+  return guides
+    .filter((s) => { const ws = idOf(s.workspace); if (seen.has(ws) || !names.has(ws) || !names.get(ws).active) return false; seen.add(ws); return true; })
+    .map((s) => ({ workspace: idOf(s.workspace), name: names.get(idOf(s.workspace)).name, guide: s.skillName }))
+    .sort((a, b) => a.name.localeCompare(b.name));
+}
+
+async function cmdBrands(client) {
+  return { brands: await designerBrands(client) };
+}
+
+const LOGO_EXT = { png: 'png', jpeg: 'jpg', 'svg+xml': 'svg', webp: 'webp' };
+// The editor's base tokens (type scale t1…, p1…, spacing, radii) that every brand merges over;
+// copied from design-studio .claude/skills/composing-editor-pages/foundations/tokens.base.json.
+const BASE_TOKENS_FILE = path.join(__dirname, '..', 'references', 'editor-base-tokens.json');
+
+/** Same merge as the editor (mergeAgentTokens): per group, the brand's keys over the base's. */
+function mergeTokenGroups(base, brand) {
+  const out = { ...base };
+  for (const [group, values] of Object.entries(brand || {})) {
+    const prev = out[group];
+    out[group] = prev && typeof prev === 'object' && values && typeof values === 'object' ? { ...prev, ...values } : values;
+  }
+  return out;
+}
+const fileSlug = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+  .replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 50) || 'skill';
+
+/**
+ * Writes into `out` (a folder inside accounts/<domain>/) what the designer loads for a workspace,
+ * read from the same menu the editor reads: brand.json (palette, fonts, logos, the skills),
+ * skills/*.md (each text the way the model gets it) and photos.json (public photos and videos
+ * with their descriptions). Embedded logos become files. The folder is replaced on every run.
+ */
+async function brandContext(client, { rootDir, domain, workspace, out }) {
+  if (!ID_RE.test(String(workspace || ''))) throw new UsageError('--workspace takes the brand\'s workspace _id (24 hex).');
+  const accountDir = path.resolve(rootDir, 'accounts', domain);
+  const dir = path.resolve(rootDir, String(out || ''));
+  if (!out || !dir.startsWith(accountDir + path.sep)) throw new UsageError(`--out must be a folder inside accounts/${domain}/.`);
+  const rel = path.relative(rootDir, dir);
+  if (fs.existsSync(dir) && fs.readdirSync(dir).length && !fs.existsSync(path.join(dir, 'brand.json'))) {
+    throw new Blocked(`${rel} already holds other files: give --out a new folder.`);
+  }
+  const res = await client.request('GET', `/v2/aichat/designer/catalog?${qs({ workspaceId: workspace })}`);
+  if (!res.ok) {
+    const msg = res.body && res.body.error;
+    const why = { 403: 'no access to the designer, the AI chat or that workspace', 404: 'no active designer agent in this account' }[res.status] || 'server error';
+    throw Object.assign(new Error(`The designer's menu answered ${res.status} (${why})${msg ? `: ${msg}` : ''}.`), { status: res.status });
+  }
+  const b = res.body || {};
+  const listed = b.skills || [];
+  const docs = await byIds(client, 'skill', listed.map((s) => s.id), 'skillName content');
+  const texts = new Map(docs.map((d) => [String(d._id), tokens.inspectContent(d.content).text]));
+
+  fs.rmSync(dir, { recursive: true, force: true });
+  fs.mkdirSync(path.join(dir, 'skills'), { recursive: true });
+
+  // Embedded logos (data: URLs up to 200 KB) become files so a page links them like any image.
+  const block = b.brand && b.brand.tokens ? JSON.parse(JSON.stringify(b.brand.tokens)) : null;
+  const merged = mergeTokenGroups(JSON.parse(fs.readFileSync(BASE_TOKENS_FILE, 'utf8')), block && block.tokens);
+  const logos = [];
+  for (const [key, logo] of Object.entries(merged.logo || {})) {
+    const m = /^data:image\/(png|jpeg|svg\+xml|webp);base64,(.+)$/.exec(String(logo && logo.src));
+    if (m) {
+      const file = `logo-${fileSlug(key)}.${LOGO_EXT[m[1]]}`;
+      fs.writeFileSync(path.join(dir, file), Buffer.from(m[2], 'base64'));
+      logo.src = file;
+    }
+    logos.push({ key, src: logo.src, width: logo.width, height: logo.height });
+  }
+
+  const skills = listed.map((s, i) => {
+    const text = texts.get(String(s.id));
+    const file = `skills/${String(i + 1).padStart(2, '0')}-${fileSlug(s.name)}.md`;
+    const when = s.alwaysOn ? 'Always loaded for this brand.' : `Load it when: ${s.classification || '(no classification)'}`;
+    const body = text === undefined ? '(The profile user cannot read this skill: its text is missing here.)'
+      : text.length > tokens.MAX_SKILL_TEXT ? `${text.slice(0, tokens.MAX_SKILL_TEXT)}\n\n(…recortado)` : text;
+    fs.writeFileSync(path.join(dir, file), `# ${s.name}\n\n${s.general ? 'General rule, for every brand.' : 'Of this brand.'} ${when}\n\n${body}\n`);
+    return { name: s.name, file, alwaysOn: !!s.alwaysOn, general: !!s.general, classification: s.classification || null, readable: text !== undefined };
+  });
+
+  const photos = (b.assets || []).map((a) => ({ url: a.url, family: a.family, path: a.path, mimeType: a.mimeType, description: a.description || '' }))
+    .concat(((block && block.photos) || []).map((url) => ({ url, family: 'Image', path: null, mimeType: null, description: '(listed in the brand guide)' })));
+  fs.writeFileSync(path.join(dir, 'photos.json'), `${JSON.stringify(photos, null, 2)}\n`);
+
+  const summary = {
+    folder: rel,
+    readAt: new Date().toISOString(),
+    workspace: b.workspace || null,
+    brand: b.brand ? { guide: b.brand.name, palette: b.brand.tokens ? 'valid' : 'base palette', warning: b.brand.warning || null } : null,
+    tokens: merged,
+    logos,
+    skills,
+    photos: { file: 'photos.json', images: photos.filter((p) => p.family === 'Image').length, videos: photos.filter((p) => p.family === 'Video').length, truncated: !!b.assetsTruncated },
+  };
+  fs.writeFileSync(path.join(dir, 'brand.json'), `${JSON.stringify(summary, null, 2)}\n`);
+  return {
+    ...summary,
+    tokens: Object.keys(merged),
+    nextStep: `Paths are relative to ${rel}/. Read brand.json (its tokens are the editor's base merged with the brand's: the names the guides use, such as t5, p3 or fondo, are keys there) and every always-on skill; read the other skills whose "Load it when" fits the page; pick photos from photos.json by description and use their url as is.`,
+  };
+}
+
+async function cmdContext(client, rest, flags, ctx) {
+  return brandContext(client, { rootDir: ctx.rootDir, domain: ctx.domain, workspace: flags.workspace, out: flags.out });
+}
+
 // ─── CLI ───────────────────────────────────────────────────────────────────────
 
 function parseCli(argv) {
@@ -764,6 +886,7 @@ function parseCli(argv) {
     else if (arg === '--workspace') flags.workspace = next();
     else if (arg === '--deal') flags.deal = next();
     else if (arg === '--template') flags.template = next();
+    else if (arg === '--out') flags.out = next();
     else if (arg.startsWith('--')) throw new UsageError(`Unknown option ${arg}.`);
     else positional.push(arg);
   }
@@ -772,6 +895,7 @@ function parseCli(argv) {
 
 const COMMANDS = {
   status: cmdStatus, skill: cmdSkill, catalog: cmdCatalog, user: cmdUser, preview: cmdPreview, apply: cmdApply,
+  brands: cmdBrands, context: cmdContext,
 };
 
 async function main(argv, opts = {}) {
@@ -785,7 +909,7 @@ async function main(argv, opts = {}) {
     const handler = COMMANDS[command];
     if (!handler || !domain) throw new UsageError(`Usage: designer.js <${Object.keys(COMMANDS).join('|')}> <domain> …`);
     client = createClient({ domain, rootDir, profile: flags.profile, fetchImpl: opts.fetchImpl, stderr });
-    const result = await handler(client, rest, flags, { rootDir });
+    const result = await handler(client, rest, flags, { rootDir, domain });
     stdout.write(`${hide(JSON.stringify(result, null, 2))}\n`);
     if (command === 'apply' && !result.saved) return 1;
     return result.blockers && result.blockers.length ? BLOCKED : 0;
@@ -808,5 +932,5 @@ if (require.main === module) {
 }
 
 module.exports = {
-  main, readPlan, classifySkill, classifyResource, userGates, catalogFor, BRAND_PREFIX,
+  main, readPlan, classifySkill, classifyResource, userGates, catalogFor, BRAND_PREFIX, designerBrands, brandContext,
 };

@@ -393,3 +393,73 @@ describe('writes', () => {
     }
   });
 });
+
+describe('a brand for a local design draft', () => {
+  const LOGO = 'iVBORw0KGgo=';
+  const OUT = `accounts/${D}/design/cover/brand`;
+  const outDir = () => path.join(rootDir, OUT);
+  beforeEach(() => {
+    state.catalog.body = {
+      workspace: { id: WS, name: 'Acme' }, locked: false, choices: [],
+      brand: { name: 'Marca · Acme', warning: null, tokens: { tokens: { color: { primary: '#112233' }, logo: { main: { src: `data:image/png;base64,${LOGO}`, width: 10, height: 10 } } }, photos: ['https://cdn.example.com/p.jpg'] } },
+      skills: [
+        { id: BRAND, name: 'Marca · Acme', classification: 'brand', general: false, alwaysOn: true },
+        { id: GENERAL, name: 'Price tables', classification: 'prices', general: true, alwaysOn: false },
+      ],
+      assets: [{ url: 'https://cdn.example.com/a.jpg', family: 'Image', path: '/designer-assets/acme/a.jpg', mimeType: 'image/jpeg', description: 'Lobby' }],
+    };
+  });
+
+  test('brands: one per workspace with a brand guide, nothing else', async () => {
+    expect(await run(['brands'])).toBe(0);
+    expect(json().brands).toEqual([{ workspace: WS, name: 'Acme', guide: 'Marca · Acme' }]);
+    expect(writes()).toEqual([]);
+  });
+
+  test('context writes what the designer loads: merged tokens, logo file, skill texts, photos', async () => {
+    expect(await run(['context', '--workspace', WS, '--out', OUT])).toBe(0);
+    const brand = JSON.parse(fs.readFileSync(path.join(outDir(), 'brand.json'), 'utf8'));
+    expect(brand.workspace).toEqual({ id: WS, name: 'Acme' });
+    expect(brand.tokens.color.primary).toBe('#112233');
+    expect(brand.tokens.color.linea).toBe('#e5e5e5'); // the editor's base under the brand's
+    expect(brand.tokens.type.t5.size).toBe(36);
+    expect(brand.tokens.logo.main.src).toBe('logo-main.png');
+    expect(fs.readFileSync(path.join(outDir(), 'logo-main.png')).toString('base64')).toBe(LOGO);
+    const guide = fs.readFileSync(path.join(outDir(), brand.skills[0].file), 'utf8');
+    expect(guide).toMatch(/Always loaded/);
+    expect(guide).toMatch(/Guide/);
+    expect(guide).not.toMatch(/design-tokens/);
+    expect(fs.readFileSync(path.join(outDir(), brand.skills[1].file), 'utf8')).toMatch(/Load it when: prices/);
+    const photos = JSON.parse(fs.readFileSync(path.join(outDir(), 'photos.json'), 'utf8'));
+    expect(photos.map((p) => p.url)).toEqual(['https://cdn.example.com/a.jpg', 'https://cdn.example.com/p.jpg']);
+    expect(writes()).toEqual([]);
+  });
+
+  test('context replaces its own folder and refuses any other', async () => {
+    fs.mkdirSync(path.join(outDir(), 'skills'), { recursive: true });
+    fs.writeFileSync(path.join(outDir(), 'brand.json'), '{}');
+    fs.writeFileSync(path.join(outDir(), 'skills', '09-old.md'), 'old');
+    expect(await run(['context', '--workspace', WS, '--out', OUT])).toBe(0);
+    expect(fs.existsSync(path.join(outDir(), 'skills', '09-old.md'))).toBe(false);
+    const other = `accounts/${D}/design/cover`;
+    fs.writeFileSync(path.join(rootDir, other, 'page-1.html'), '<p>mine</p>');
+    expect(await run(['context', '--workspace', WS, '--out', other])).toBe(3);
+    expect(fs.readFileSync(path.join(rootDir, other, 'page-1.html'), 'utf8')).toBe('<p>mine</p>');
+  });
+
+  test('context: --out outside the account or a bad id is a usage error and sends nothing', async () => {
+    for (const argv of [['--workspace', WS, '--out', 'accounts/other.example.com/x'], ['--workspace', WS, '--out', `accounts/${D}/../../x`],
+      ['--workspace', WS], ['--workspace', '{"$ne":1}', '--out', OUT]]) {
+      calls = [];
+      expect(await run(['context', ...argv])).toBe(2);
+      expect(calls).toEqual([]);
+    }
+  });
+
+  test('context: a menu that refuses is an API error and writes nothing', async () => {
+    state.catalog = { status: 403, body: { error: 'no access' } };
+    expect(await run(['context', '--workspace', WS, '--out', OUT])).toBe(1);
+    expect(err).toMatch(/403/);
+    expect(fs.existsSync(outDir())).toBe(false);
+  });
+});

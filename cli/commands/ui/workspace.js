@@ -139,6 +139,12 @@ function listItems(rootDir, domain, kind) {
     .sort((a, b) => a.name.localeCompare(b.name));
 }
 
+// The designer brand a draft was made for: { workspace (24 hex), name }, or null.
+function designBrand(raw) {
+  if (!raw || typeof raw !== 'object' || !/^[a-f0-9]{24}$/i.test(String(raw.workspace || ''))) return null;
+  return { workspace: String(raw.workspace), name: typeof raw.name === 'string' ? raw.name.trim().slice(0, 120) : '' };
+}
+
 function designMeta(dir, name) {
   const json = readJson(path.join(dir, 'design.json')) || {};
   const type = DESIGN_TYPES[json.type] ? json.type : 'layout';
@@ -159,6 +165,7 @@ function designMeta(dir, name) {
     type,
     width: size(json.width, type === 'snippet' ? 720 : SHEET.width),
     height: type === 'snippet' && !json.height ? null : size(json.height, SHEET.height),
+    brand: designBrand(json.brand),
     pages,
     mtime,
   };
@@ -210,7 +217,8 @@ function starterPage({ title, type, width, height, kicker }) {
 `;
 }
 
-function createDesign(rootDir, domain, { title, type } = {}) {
+// brand: { workspace, name } from the designer's list (the server checks it), or nothing.
+function createDesign(rootDir, domain, { title, type, brand } = {}) {
   const clean = String(title || '').trim().slice(0, 80);
   if (!clean) throw fail('Give the design a name.');
   if (!DESIGN_TYPES[type]) throw fail('The type is layout, content or snippet.');
@@ -219,6 +227,7 @@ function createDesign(rootDir, domain, { title, type } = {}) {
   const dir = path.join(info.accountDir(rootDir, domain), KINDS.design, slug);
   if (lexists(dir)) throw fail(`design/${slug} already exists.`, 409);
   const meta = { title: clean, type, width: type === 'snippet' ? 720 : SHEET.width, height: type === 'snippet' ? null : SHEET.height };
+  if (designBrand(brand)) meta.brand = designBrand(brand);
   fs.mkdirSync(dir, { recursive: true });
   fs.writeFileSync(path.join(dir, 'design.json'), `${JSON.stringify(meta, null, 2)}\n`);
   fs.writeFileSync(path.join(dir, 'page-1.html'), starterPage(meta));
@@ -266,6 +275,10 @@ function describeContext(rootDir, domain, raw) {
   const line = Number.parseInt(raw.line, 10);
   if (out.file && Number.isInteger(line) && line > 0 && line < 1e6) out.line = line;
   if (['code', 'split', 'preview'].includes(raw.view)) out.view = raw.view;
+  if (raw.kind === 'design') {
+    const { brand } = designMeta(dir, raw.name);
+    if (brand) out.brand = { ...brand, ready: Boolean(statOrNull(path.join(dir, 'brand', 'brand.json'))) };
+  }
   return out;
 }
 
@@ -282,7 +295,9 @@ function contextNote(domain, ctx) {
   const what = { scripts: 'script', sites: 'site', design: 'design draft' }[ctx.kind];
   const seeing = ctx.view === 'preview' || ctx.view === 'split' ? ' and is looking at its live preview, which reloads after each of your edits' : '';
   const file = ctx.file ? `, file ${folder}/${ctx.file}${ctx.line ? ` (cursor on line ${ctx.line})` : ''}` : '';
-  return `[Page context: the person has the ${what} "${ctx.name}" open in the page's editor (${folder}/)${file}${seeing}. "This file", "this ${ctx.kind === 'design' ? 'page' : what}" or "here" mean that. Edits you make there show up in the page right away.]`;
+  const b = ctx.brand;
+  const brand = b ? ` Its brand is "${b.name}" (workspace ${b.workspace}): ${b.ready ? `what the ✦ designer loads for it is in ${folder}/brand/` : `${folder}/brand/ is missing, so build it first with node .claude/skills/prolibu-designer-agent/scripts/designer.js context ${domain} --workspace ${b.workspace} --out ${folder}/brand`}.` : '';
+  return `[Page context: the person has the ${what} "${ctx.name}" open in the page's editor (${folder}/)${file}${seeing}. "This file", "this ${ctx.kind === 'design' ? 'page' : what}" or "here" mean that. Edits you make there show up in the page right away.${brand}]`;
 }
 
 // ─── Preview ─────────────────────────────────────────────────────────────────

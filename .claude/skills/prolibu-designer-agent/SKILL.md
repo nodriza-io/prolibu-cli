@@ -36,6 +36,9 @@ node .claude/skills/prolibu-designer-agent/scripts/designer.js <command> <domain
   user    <domain> <e-mail | user _id>      why the ✦ shows or not for someone, and which brands they get
   preview <domain> '<plan json>'            writes nothing; returns a version
   apply   <domain> '<plan json>' --version <v> --confirmed
+  brands  <domain>                          the brands the ✦ offers: one per workspace with a brand guide
+  context <domain> --workspace <id> --out <folder>   writes what the ✦ loads for that brand into a
+                                            folder of accounts/<domain>/ (for a local design draft)
 ```
 
 Output is JSON. Exit codes: 0 ok, 1 API error, 2 usage error (nothing sent), 3 blocked
@@ -84,6 +87,24 @@ Output is JSON. Exit codes: 0 ok, 1 API error, 2 usage error (nothing sent), 3 b
    changed since the preview, or on blockers.
 6. **Report** the skill code, its brand, what is still missing (`nextSteps`, e.g. the link), and
    run `catalog --workspace <id>` after a link to show what the menu now returns.
+
+## A local design draft with a brand
+
+The CLI page's Design tab (`npm run ui`) makes drafts in `accounts/<domain>/design/<name>/`. A
+draft created with a brand has `"brand": { "workspace", "name" }` in `design.json` and a `brand/`
+folder written by `context`, read from the same menu the editor reads:
+
+- `brand.json`: the workspace, the guide, the skills (`alwaysOn`, `classification`, `file`) and
+  `tokens` = the editor's base (`references/editor-base-tokens.json`: type scale `t1`…, `p1`…,
+  spacing, radii) merged per group with the brand's, the way the editor merges them. So the
+  names the guides use (`t5`, `p3`, `fondo`, `titulo`) are keys there. Embedded logos become
+  `logo-<key>.<ext>` files.
+- `skills/NN-<name>.md`: each text as the model gets it (no tokens block, cut at 24,000).
+- `photos.json`: the public photos and videos with their descriptions, plus the guide's `photos`.
+
+`context` reads only; it replaces its own folder (one with `brand.json`) and refuses any other.
+Run it again to refresh a draft's brand. The editor's base tokens are a copy: when the editor
+changes its scale, copy `foundations/tokens.base.json` from design-studio again.
 
 ## How the platform behaves
 
