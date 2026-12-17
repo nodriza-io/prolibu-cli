@@ -90,14 +90,23 @@ const liveSheets = (dir) => { const l = live.get(path.resolve(dir)); return l ? 
 // One page as the editor's renderer draws it, with its Google Fonts. null when there is no such page.
 // The script that draws a page the way the proposal viewer does: doc-render fills its variables
 // and components (quote, signature, cover letter header, agent card…) with the editor's sample deal.
-const PAINT = "(function(){var host=document.getElementById('doc');var root=host.attachShadow({mode:'open'});"
-  + "var t=JSON.parse(document.getElementById('template').textContent);var s=JSON.parse(document.getElementById('sample').textContent);"
-  + "var D=window.DocRender;var f=D.shadowFontInjector&&D.shadowFontInjector.getSharedFontSheet&&D.shadowFontInjector.getSharedFontSheet();"
+const PAINT = "(function(){var D=window.DocRender;var root=document.getElementById('doc').attachShadow({mode:'open'});"
+  + "var f=D.shadowFontInjector&&D.shadowFontInjector.getSharedFontSheet&&D.shadowFontInjector.getSharedFontSheet();"
   // The proposal viewer's sheets (useProposalDocRender): the components' styles, then the shared fonts.
   + "root.adoptedStyleSheets=[D.styles,f].filter(Boolean);"
   + "var wrap=document.createElement('div');wrap.setAttribute('data-dr-root','');root.appendChild(wrap);"
-  + "try{wrap.innerHTML=window.DocRender.render({shadowRoot:root,doc:s.doc,template:t,styleSheet:window.DocRender.styles,preferences:s.preferences,mode:'replace'});}"
-  + "catch(e){wrap.innerHTML=t;console.error('doc-render',e);}})();";
+  + "var read=function(d,id){return JSON.parse(d.getElementById(id).textContent);};"
+  // Emptied and painted in the same task as the render, like the suite: no blank frame in between.
+  + "var paint=function(d){var t=read(d,'template'),s=read(d,'sample');wrap.replaceChildren();"
+  + "try{wrap.innerHTML=D.render({shadowRoot:root,doc:s.doc,template:t,styleSheet:D.styles,preferences:s.preferences,mode:'replace'});}"
+  + "catch(e){wrap.innerHTML=t;console.error('doc-render',e);}};"
+  + "paint(document);"
+  // The page changed: the preview bridge asks for this instead of reloading, so the sheet is redrawn in place
+  // (no white flash, no second load of doc-render). Fonts the new version uses are linked too.
+  + "window.__prolibuRefresh=function(){return fetch(location.href,{cache:'no-store'}).then(function(r){if(!r.ok)throw new Error(r.status);return r.text();})"
+  + ".then(function(h){var d=new DOMParser().parseFromString(h,'text/html');var have=[].map.call(document.querySelectorAll('link[rel=stylesheet]'),function(l){return l.getAttribute('href');});"
+  + "d.querySelectorAll('link[rel=stylesheet]').forEach(function(l){if(have.indexOf(l.getAttribute('href'))<0)document.head.appendChild(l.cloneNode());});paint(d);});};"
+  + "})();";
 // Functional components doc-render could not fill still show where they go.
 const PLACEHOLDER_STYLE = '<style>.page{margin:0!important;box-shadow:none!important}'
   + '[data-plugin-id]:empty{min-height:120px;display:flex;align-items:center;justify-content:center;border:1px dashed #c4c4c4;border-radius:8px;background:#fafafa}'
