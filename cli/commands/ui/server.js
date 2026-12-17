@@ -20,6 +20,8 @@ const jobs = require('./jobs');
 const topics = require('./ai/topics');
 const { createManager } = require('./ai/manager');
 const workspace = require('./workspace');
+const scriptRun = require('./scriptRun');
+const syncCommon = require('../../core/sync/common');
 const dataModel = require('../../core/dataModel');
 const { UsageError, createClient } = require('../../../.claude/skills/_shared/prolibu-api');
 const designer = require('../../../.claude/skills/prolibu-designer-agent/scripts/designer');
@@ -381,6 +383,48 @@ function makeRoutes(rootDir, baseUrlFor, ai, previewSecret, dataModelOpts = {}) 
       }
     }],
     ['POST', /^\/api\/accounts\/([^/]+)\/work\/design\/([^/]+)\/pages$/, async (m) => { account(m[1]); return [201, workspace.addPage(rootDir, m[1], m[2])]; }],
+    // A new script or site: a folder laid out from its skill. A name the account already has is
+    // refused, so that the next Push cannot overwrite a record nobody pulled. remoteChecked says
+    // whether the account could be asked (null: no key).
+    ['POST', /^\/api\/accounts\/([^/]+)\/work\/(scripts|sites)$/, async (m, body) => {
+      account(m[1]);
+      const code = workspace.itemCode(body.name);
+      const ctx = ctxFor(m[1], false);
+      let remoteChecked = null;
+      if (code && ctx.apiKey) {
+        const model = m[2] === 'scripts' ? 'script' : 'site';
+        let existing = null;
+        try {
+          existing = await syncCommon.getOrNull(ctx, `/v2/${model}/${encodeURIComponent(code)}?select=_id`);
+          remoteChecked = true;
+        } catch { remoteChecked = false; }
+        if (existing) throw Object.assign(new actions.ActionError(`${m[1]} already has a ${model} called ${code}. Pull it from the list instead of creating it again.`), { status: 409 });
+      }
+      return [201, { ...workspace.createItem(rootDir, m[1], m[2], { name: body.name }), remoteChecked }];
+    }],
+    // The Run panel of a script: check (GET), run as a job (POST), the script's latest log lines.
+    ['GET', /^\/api\/accounts\/([^/]+)\/work\/scripts\/([^/]+)\/run$/, readable(async (m) => {
+      account(m[1]);
+      keyed(m[1]);
+      workspace.itemDir(rootDir, m[1], 'scripts', m[2]);
+      return scriptRun.check(rootDir, m[1], m[2], dmOpts(m[1]));
+    })],
+    ['POST', /^\/api\/accounts\/([^/]+)\/work\/scripts\/([^/]+)\/run$/, readable(async (m, body) => {
+      const acc = account(m[1]);
+      keyed(m[1]);
+      workspace.itemDir(rootDir, m[1], 'scripts', m[2]);
+      const pairs = scriptRun.queryPairs(body.query);
+      const push = body.push === true;
+      const ctx = ctxFor(m[1], true);
+      const job = jobs.start(`${push ? 'Push and run' : 'Run'} ${m[2]} on ${acc.domain}`, (log) => scriptRun.run(rootDir, m[1], m[2], { pairs, push, log, ctx, opts: dmOpts(m[1]) }), { kind: 'run' });
+      return [202, { job: jobs.view(job) }];
+    })],
+    ['GET', /^\/api\/accounts\/([^/]+)\/work\/scripts\/([^/]+)\/logs$/, readable(async (m) => {
+      account(m[1]);
+      keyed(m[1]);
+      workspace.itemDir(rootDir, m[1], 'scripts', m[2]);
+      return scriptRun.logs(rootDir, m[1], m[2], dmOpts(m[1]));
+    })],
     ['GET', /^\/api\/accounts\/([^/]+)\/work\/(scripts|sites|design)\/([^/]+)\/tree$/, async (m) => {
       account(m[1]);
       const out = { ...workspace.tree(rootDir, m[1], m[2], m[3]), preview: workspace.previewPath(previewSecret, rootDir, m[1], m[2], m[3]) };
@@ -422,7 +466,11 @@ function createServer({ rootDir, token, baseUrlFor, runtimeFactory, authStatus, 
       if (!previewHost && !isLocalHost(req.headers.host)) return send(res, 403, { error: 'Only reachable from this computer.' });
       const url = new URL(req.url, 'http://127.0.0.1');
       if (previewHost && !/^\/(preview|vendor|ui\/static)\//.test(url.pathname)) return send(res, 404, { error: 'Only previews are served on this address.' });
-      if (url.pathname === '/' || url.pathname === '/index.html') {
+      // The page, at / and at every address of the app (/<account>/<tab>/…), which the page itself
+      // routes. Only a navigation gets it (a GET that asks for HTML), outside the server's own
+      // paths: /favicon.ico or a mistyped /api/… still answers 404.
+      const appAddress = req.method === 'GET' && /text\/html/i.test(req.headers.accept || '') && !/^\/(api|vendor|preview|ui\/static)(\/|$)/.test(url.pathname);
+      if (url.pathname === '/' || url.pathname === '/index.html' || appAddress) {
         if (req.method !== 'GET') return send(res, 405, { error: 'Method not allowed.' });
         const page = fs.readFileSync(PAGE);
         res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Content-Length': page.length, 'Cache-Control': 'no-store', 'X-Frame-Options': 'DENY', 'Content-Security-Policy': "frame-ancestors 'none'" });

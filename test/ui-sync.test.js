@@ -20,6 +20,7 @@ function mockPlatform() {
   const calls = [];
   let seq = 0;
   const zips = {};
+  const logs = [];
   const server = http.createServer((req, res) => {
     const url = new URL(req.url, 'http://x');
     const chunks = [];
@@ -28,9 +29,20 @@ function mockPlatform() {
       const raw = Buffer.concat(chunks);
       const ct = req.headers['content-type'] || '';
       const body = ct.includes('json') && raw.length ? JSON.parse(raw.toString()) : null;
-      calls.push({ method: req.method, path: url.pathname, body, multipart: ct.includes('multipart') });
+      calls.push({ method: req.method, path: url.pathname, query: Object.fromEntries(url.searchParams), body, multipart: ct.includes('multipart') });
       const json = (status, data) => { res.writeHead(status, { 'content-type': 'application/json' }); res.end(JSON.stringify(data)); };
       let m;
+      // A manual run, by _id: it answers 200 even when the script fails, and stores a log line.
+      if (req.method === 'GET' && url.pathname === '/v2/script/run') {
+        const s = [...(db.script || new Map()).values()].find((d) => d._id === url.searchParams.get('scriptId'));
+        if (!s) return json(404, { error: 'Script not found' });
+        const query = Object.fromEntries([...url.searchParams].filter(([k]) => k !== 'scriptId'));
+        seq += 1;
+        logs.unshift({ _id: `log${seq}`, createdAt: '2026-12-17T12:00:00.000Z', status: 'info', message: `ran with ${JSON.stringify(query)}`, meta: { scriptId: s._id, eventName: 'ApiRun' } });
+        if (query.fail) return json(200, { output: null, error: 'Boom', errorStack: 'Error: Boom\n    at line 3', timeMs: 5 });
+        return json(200, { output: { ok: true, query, ...(query.leak ? { auth: req.headers.authorization } : {}) }, error: null, timeMs: 7 });
+      }
+      if (req.method === 'GET' && url.pathname === '/v2/log') return json(200, { data: logs.slice(0, Number(url.searchParams.get('limit')) || 100) });
       if ((m = /^\/files\/(.+)\.zip$/.exec(url.pathname))) { res.writeHead(200, { 'content-type': 'application/zip' }); return res.end(zips[m[1]]); }
       if ((m = /^\/v2\/file\/([^/]+)$/.exec(url.pathname))) return json(200, { _id: m[1], fileName: 'dist.zip', url: `${server.base}/files/${m[1]}.zip` });
       if ((m = /^\/v2\/([a-z]+)(?:\/([^/]+))?$/.exec(url.pathname))) {
@@ -55,7 +67,7 @@ function mockPlatform() {
     });
   });
   return {
-    db, calls, zips, server,
+    db, calls, zips, logs, server,
     start: () => new Promise((resolve) => server.listen(0, '127.0.0.1', () => { server.base = `http://127.0.0.1:${server.address().port}`; resolve(server.base); })),
     stop: () => new Promise((resolve) => server.close(resolve)),
     seed: (model, doc) => { seq += 1; db[model] = db[model] || new Map(); const d = { _id: `id${seq}`, ...doc }; db[model].set(d[CODE_FIELD[model]], d); return d; },
@@ -262,5 +274,160 @@ describe('sync modules', () => {
     } finally {
       await new Promise((resolve) => server.close(resolve));
     }
+  });
+});
+
+describe('the Scripts and Sites tabs: new items and the Run panel', () => {
+  const workspace = require('../cli/commands/ui/workspace');
+  const scriptRun = require('../cli/commands/ui/scriptRun');
+  // A key long enough that masking it cannot touch anything else in an answer.
+  const KEY = 'ui-run-test-key-7f3a';
+  const TEMPLATE = path.join(__dirname, '..', '.claude', 'skills', 'prolibu-scripts', 'assets', 'index.js');
+  let root;
+  let mock;
+  let server;
+  let base;
+  const acc = () => path.join(root, 'accounts', DOMAIN);
+  const call = async (p, opts = {}) => {
+    const res = await fetch(base + p, { method: opts.method || 'GET', headers: { 'x-ui-token': 't', ...(opts.body ? { 'content-type': 'application/json' } : {}) }, body: opts.body ? JSON.stringify(opts.body) : undefined });
+    return { status: res.status, data: await res.json() };
+  };
+  const waitJob = async (id) => {
+    let job;
+    for (let i = 0; i < 100; i += 1) {
+      job = (await call(`/api/jobs/${id}`)).data;
+      if (job.status !== 'running') break;
+      await new Promise((r) => setTimeout(r, 30));
+    }
+    return job;
+  };
+  const runUrl = (name) => `/api/accounts/${DOMAIN}/work/scripts/${name}/run`;
+
+  beforeAll(async () => {
+    root = fs.mkdtempSync(path.join(os.tmpdir(), 'prolibu-new-run-'));
+    // The template requires the repo's lib/ four levels up, as it does under the real accounts/.
+    fs.symlinkSync(path.join(__dirname, '..', 'lib'), path.join(root, 'lib'));
+    fs.symlinkSync(path.join(__dirname, '..', 'node_modules'), path.join(root, 'node_modules'));
+    write(path.join(acc(), 'profile.json'), JSON.stringify({ apiKey: KEY }));
+    mock = mockPlatform();
+    await mock.start();
+    mock.seed('script', { scriptCode: 'taken', scriptName: 'taken', active: true, code: '// on the platform' });
+    mock.seed('site', { siteCode: 'landing', siteName: 'landing', siteType: 'Static', active: true });
+    server = createServer({ rootDir: root, token: 't', baseUrlFor: () => mock.server.base, dataModelOpts: { sleep: () => Promise.resolve() } });
+    await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+    base = `http://127.0.0.1:${server.address().port}`;
+  });
+
+  afterAll(async () => {
+    await new Promise((resolve) => server.close(resolve));
+    await mock.stop();
+    fs.rmSync(root, { recursive: true, force: true });
+  });
+
+  it('makes the code of a new item from the name typed', () => {
+    expect(workspace.itemCode('  Sync Contacts → HubSpot! ')).toBe('sync-contacts-hubspot');
+    expect(workspace.itemCode('Cotización Rápida')).toBe('cotizacion-rapida');
+    expect(workspace.itemCode('***')).toBe('');
+    expect(workspace.itemCode(`${'a'.repeat(70)}-b`)).toBe('a'.repeat(60));
+  });
+
+  it('creates a script from the skill template and a site with a Cobalt page, refusing names already taken', async () => {
+    const s = await call(`/api/accounts/${DOMAIN}/work/scripts`, { method: 'POST', body: { name: 'Sync Contacts' } });
+    expect(s.status).toBe(201);
+    expect(s.data).toEqual({ name: 'sync-contacts', kind: 'scripts', file: 'index.js', remoteChecked: true });
+    const dir = path.join(acc(), 'scripts', 'sync-contacts');
+    expect(fs.readFileSync(path.join(dir, 'index.js'), 'utf8')).toBe(fs.readFileSync(TEMPLATE, 'utf8'));
+    expect(JSON.parse(fs.readFileSync(path.join(dir, 'config.json'), 'utf8'))).toEqual({ variables: [], lifecycleHooks: [], readme: '', git: { repositoryUrl: '' } });
+    expect(JSON.parse(fs.readFileSync(path.join(dir, 'settings.json'), 'utf8'))).toEqual({ minify: false, removeComments: true });
+    expect(fs.readFileSync(path.join(dir, 'README.md'), 'utf8')).toMatch(/^# sync-contacts\n/);
+    expect(mock.calls.some((c) => c.method !== 'GET')).toBe(false);
+
+    // The account already has it: Push would overwrite a record nobody pulled.
+    const taken = await call(`/api/accounts/${DOMAIN}/work/scripts`, { method: 'POST', body: { name: 'Taken' } });
+    expect(taken.status).toBe(409);
+    expect(taken.data.error).toMatch(/already has a script called taken/);
+    expect(fs.existsSync(path.join(acc(), 'scripts', 'taken'))).toBe(false);
+    expect((await call(`/api/accounts/${DOMAIN}/work/scripts`, { method: 'POST', body: { name: 'sync contacts' } })).status).toBe(409);
+    expect((await call(`/api/accounts/${DOMAIN}/work/scripts`, { method: 'POST', body: { name: '¿?' } })).status).toBe(400);
+
+    const site = await call(`/api/accounts/${DOMAIN}/work/sites`, { method: 'POST', body: { name: 'Customer Portal' } });
+    expect(site.status).toBe(201);
+    expect(site.data).toMatchObject({ name: 'customer-portal', kind: 'sites', file: 'public/index.html' });
+    const html = fs.readFileSync(path.join(acc(), 'sites', 'customer-portal', 'public', 'index.html'), 'utf8');
+    expect(html).toContain(`https://${DOMAIN}/site/customer-portal/`);
+    expect(html).toContain('/ui/static/cobalt/tokens/tokens.css');
+    expect(JSON.parse(fs.readFileSync(path.join(acc(), 'sites', 'customer-portal', 'config.json'), 'utf8'))).toEqual({ siteType: 'Static' });
+    expect((await call(`/api/accounts/${DOMAIN}/work/sites`, { method: 'POST', body: { name: 'Landing' } })).status).toBe(409);
+  });
+
+  it('checks a script against the account before a run, building it as Push would without touching dist/', async () => {
+    const dir = path.join(acc(), 'scripts', 'sync-contacts');
+    let chk = await call(runUrl('sync-contacts'));
+    expect(chk.status).toBe(200);
+    expect(chk.data).toMatchObject({ onAccount: false, sameCode: null, build: { ok: true } });
+    expect(fs.existsSync(path.join(dir, 'dist'))).toBe(false);
+
+    // Push and run, in one job: the script is created, then run by its _id with the query.
+    const started = await call(runUrl('sync-contacts'), { method: 'POST', body: { query: 'name=Ana&limit=5', push: true } });
+    expect(started.status).toBe(202);
+    expect(started.data.job).toMatchObject({ kind: 'run', title: `Push and run sync-contacts on ${DOMAIN}` });
+    const job = await waitJob(started.data.job.id);
+    expect(job.status).toBe('done');
+    expect(job.result).toMatchObject({ pushed: true, query: ['name=Ana', 'limit=5'], error: null, output: { ok: true, query: { name: 'Ana', limit: '5' } } });
+    expect(job.result.logs.map((l) => l.message)).toEqual(['ran with {"name":"Ana","limit":"5"}']);
+    const runCall = mock.calls.filter((c) => c.path === '/v2/script/run').pop();
+    expect(runCall.query.scriptId).toBe(mock.db.script.get('sync-contacts')._id);
+
+    chk = await call(runUrl('sync-contacts'));
+    expect(chk.data).toMatchObject({ onAccount: true, active: true, sameCode: true, build: { ok: true } });
+
+    // An edit not pushed yet: the account's code differs, and dist/ is still the pushed bundle.
+    const pushed = fs.readFileSync(path.join(dir, 'dist', 'bundle.js'), 'utf8');
+    fs.appendFileSync(path.join(dir, 'index.js'), "console.info('edited');\n");
+    chk = await call(runUrl('sync-contacts'));
+    expect(chk.data.sameCode).toBe(false);
+    expect(fs.readFileSync(path.join(dir, 'dist', 'bundle.js'), 'utf8')).toBe(pushed);
+
+    // A build that fails says where, and nothing is sent.
+    const good = fs.readFileSync(path.join(dir, 'index.js'), 'utf8');
+    fs.writeFileSync(path.join(dir, 'index.js'), 'const x = require("./nope");\noutput = x;\n');
+    chk = await call(runUrl('sync-contacts'));
+    expect(chk.data.build).toMatchObject({ ok: false, location: { file: 'index.js', line: 1 } });
+    expect(chk.data.build.error).toMatch(/Could not resolve/);
+    fs.writeFileSync(path.join(dir, 'index.js'), good);
+  });
+
+  it("runs the account's version, reports a failed run, masks the key and reads the script's latest logs", async () => {
+    let job = await waitJob((await call(runUrl('sync-contacts'), { method: 'POST', body: { query: 'fail=1' } })).data.job.id);
+    expect(job.status).toBe('done');
+    expect(job.result).toMatchObject({ pushed: false, error: 'Boom', output: null });
+    expect(job.result.errorStack).toMatch(/Boom/);
+
+    job = await waitJob((await call(runUrl('sync-contacts'), { method: 'POST', body: { query: 'leak=1' } })).data.job.id);
+    expect(JSON.stringify(job.result)).not.toContain(KEY);
+    expect(job.result.output.auth).toBe('Bearer ***');
+
+    const logs = await call(`/api/accounts/${DOMAIN}/work/scripts/sync-contacts/logs`);
+    expect(logs.status).toBe(200);
+    expect(logs.data.logs.map((l) => l.message)).toEqual(['ran with {"leak":"1"}', 'ran with {"fail":"1"}', 'ran with {"name":"Ana","limit":"5"}']);
+
+    // A bad query is refused before anything runs; a script the account lacks does not run.
+    const runs = mock.calls.filter((c) => c.path === '/v2/script/run').length;
+    expect((await call(runUrl('sync-contacts'), { method: 'POST', body: { query: 'scriptId=x' } })).status).toBe(400);
+    expect((await call(runUrl('sync-contacts'), { method: 'POST', body: { query: 'bad key=1' } })).status).toBe(400);
+    write(path.join(acc(), 'scripts', 'only-here', 'index.js'), 'output = 1;\n');
+    job = await waitJob((await call(runUrl('only-here'), { method: 'POST', body: {} })).data.job.id);
+    expect(job.status).toBe('error');
+    expect(job.error).toMatch(/only-here is not on/);
+    expect(mock.calls.filter((c) => c.path === '/v2/script/run').length).toBe(runs);
+    expect((await call(runUrl('nowhere'))).status).toBe(404);
+  });
+
+  it('reads the query typed in the panel', () => {
+    expect(scriptRun.queryPairs('')).toEqual([]);
+    expect(scriptRun.queryPairs('?a=1&b=two words')).toEqual(['a=1', 'b=two words']);
+    expect(scriptRun.queryPairs('a=1\nb=2')).toEqual(['a=1', 'b=2']);
+    expect(scriptRun.queryPairs('x=a%3Db')).toEqual(['x=a=b']);
+    expect(() => scriptRun.queryPairs('scriptId=1')).toThrow(/scriptId/);
   });
 });

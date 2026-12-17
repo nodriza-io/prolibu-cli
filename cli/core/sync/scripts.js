@@ -62,6 +62,39 @@ async function compare(ctx) {
   return { rows: [...rows.values()].sort(c.byName), notes };
 }
 
+// The code Push uploads: index.js and what it requires, bundled by esbuild into dist/bundle.js.
+// With write: false the same text comes back and dist/ is left alone: the Run panel builds this
+// way to tell whether the account already has the folder's code. A failed build carries where
+// it failed (err.location: file, line, column, lineText).
+async function buildBundle(folder, { write = true } = {}) {
+  const entry = path.join(folder, 'index.js');
+  if (!fs.existsSync(entry)) throw new Error('no index.js in the folder');
+  const settings = c.readJson(path.join(folder, 'settings.json'), {}) || {};
+  const distPath = path.join(folder, 'dist', 'bundle.js');
+  if (write) fs.mkdirSync(path.dirname(distPath), { recursive: true });
+  const esbuild = require('esbuild');
+  const buildOptions = { entryPoints: [entry], outfile: distPath, bundle: true, platform: 'node', format: 'cjs', logLevel: 'silent', write };
+  if (settings.minify) buildOptions.minify = true;
+  if (settings.removeComments) {
+    buildOptions.minifySyntax = true;
+    buildOptions.legalComments = 'none';
+  }
+  let result;
+  try {
+    result = await esbuild.build(buildOptions);
+  } catch (err) {
+    const first = err.errors && err.errors[0];
+    const failed = new Error(`build failed: ${(first && first.text) || err.message}`);
+    if (first && first.location) {
+      const { file, line, column, lineText } = first.location;
+      // esbuild names files by their real path, relative to the working folder.
+      failed.location = { file: path.relative(fs.realpathSync(folder), path.resolve(file)).split(path.sep).join('/'), line, column, lineText };
+    }
+    throw failed;
+  }
+  return write ? fs.readFileSync(distPath, 'utf8') : result.outputFiles[0].text;
+}
+
 async function pushOne(ctx, name, log) {
   const folder = path.join(scriptsDir(ctx), name);
   const code = name;
@@ -74,22 +107,7 @@ async function pushOne(ctx, name, log) {
     config.readme = fs.readFileSync(readmePath, 'utf8');
     c.writeJson(configPath, config);
   }
-  const settings = c.readJson(path.join(folder, 'settings.json'), {}) || {};
-  const distPath = path.join(folder, 'dist', 'bundle.js');
-  fs.mkdirSync(path.dirname(distPath), { recursive: true });
-  const esbuild = require('esbuild');
-  const buildOptions = { entryPoints: [entry], outfile: distPath, bundle: true, platform: 'node', format: 'cjs', logLevel: 'silent' };
-  if (settings.minify) buildOptions.minify = true;
-  if (settings.removeComments) {
-    buildOptions.minifySyntax = true;
-    buildOptions.legalComments = 'none';
-  }
-  try {
-    await esbuild.build(buildOptions);
-  } catch (err) {
-    throw new Error(`build failed: ${(err.errors && err.errors[0] && err.errors[0].text) || err.message}`);
-  }
-  const bundled = fs.readFileSync(distPath, 'utf8');
+  const bundled = await buildBundle(folder);
 
   const existing = await c.getOrNull(ctx, `/v2/script/${encodeURIComponent(code)}?select=_id%20scriptCode`);
   if (!existing) {
@@ -150,4 +168,4 @@ async function deleteRemote(ctx, name) {
   try { await c.del(ctx, `/v2/script/${encodeURIComponent(name)}`); } catch (err) { if (err.status !== 404) throw err; }
 }
 
-module.exports = { compare, push, pull, pushOne, pullOne, deleteRemote, localScripts };
+module.exports = { compare, push, pull, pushOne, pullOne, deleteRemote, localScripts, buildBundle };

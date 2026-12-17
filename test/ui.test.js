@@ -241,6 +241,22 @@ describe('ui web server', () => {
     expect(r.text).toContain('<title>Prolibu CLI</title>');
   });
 
+  it('serves the page at every address of the app, and nothing else in its place', async () => {
+    const html = { accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8' };
+    for (const p of ['/dev10.prolibu.com/scripts', '/dev10.prolibu.com/sites/portal/public/index.html', '/dev10.prolibu.com/datamodel/Pet/age?chat=brand-kit']) {
+      const r = await call(p, { headers: html });
+      expect(r.status).toBe(200);
+      expect(r.text).toContain('<title>Prolibu CLI</title>');
+    }
+    // Not a navigation (an image, a script, a fetch), or the server's own paths: their own answer.
+    expect((await call('/favicon.ico', { headers: { accept: 'image/avif,image/webp,*/*' } })).status).toBe(404);
+    expect((await call('/dev10.prolibu.com/scripts')).status).toBe(404);
+    expect((await call('/api/nope', { headers: html })).status).toBe(404);
+    expect((await call('/vendor/nope.js', { headers: html })).status).toBe(404);
+    expect((await call('/preview/nope', { headers: html })).status).not.toBe(200);
+    expect((await call('/dev10.prolibu.com/scripts', { method: 'POST', headers: html, body: {} })).status).toBe(404);
+  });
+
   it('refuses API calls without the token', async () => {
     const r = await call('/api/accounts', { headers: { 'x-ui-token': 'wrong' } });
     expect(r.status).toBe(401);

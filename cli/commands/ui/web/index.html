@@ -244,6 +244,25 @@
   .pv-foot .r { display: flex; align-items: center; gap: var(--co-spacing-md); margin-left: auto; flex: none; }
   .pv-foot a { color: var(--co-semantic-text-link); text-decoration: none; }
   .pv-foot a:hover { text-decoration: underline; }
+  /* The Run panel of a script: the query in .pv-bar, the run in .pv-stage */
+  .pv-bar co-input[data-input="run-query"] { flex: 1 1 auto; min-width: 0; }
+  .run { height: 100%; overflow: auto; padding: var(--co-spacing-md); display: flex; flex-direction: column; gap: var(--co-spacing-md); background: var(--co-semantic-surface-secondary); }
+  .run > co-empty-state { margin: auto 0; }
+  .run-head { display: flex; align-items: center; gap: var(--co-spacing-sm); flex-wrap: wrap; min-width: 0; }
+  .run-head .gap { flex: 1 1 auto; }
+  .run-sec { display: flex; flex-direction: column; gap: var(--co-spacing-xs); min-width: 0; }
+  .run-h { font-size: var(--co-font-size-11); font-weight: var(--co-font-weight-medium); letter-spacing: .06em; text-transform: uppercase; color: var(--co-semantic-text-muted); }
+  .run .log { max-height: none; }
+  .run .log.bad { color: var(--co-semantic-text-error); background: var(--co-semantic-surface-error); }
+  .run-wait { display: flex; align-items: center; gap: var(--co-spacing-sm); color: var(--co-semantic-text-muted); font-size: var(--co-font-size-13); }
+  .run-clock { font-variant-numeric: tabular-nums; }
+  .run-logs { display: flex; flex-direction: column; border: 1px solid var(--co-semantic-border-hairline); border-radius: var(--co-border-radius-xs); }
+  .run-logs .ll { display: grid; grid-template-columns: max-content max-content minmax(0, 1fr); gap: var(--co-spacing-sm); padding: var(--co-spacing-xs) var(--co-spacing-sm); font-family: var(--co-font-family-mono); font-size: var(--co-font-size-12); border-top: 1px solid var(--co-semantic-border-hairline); }
+  .run-logs .ll:first-child { border-top: 0; }
+  .run-logs .tm, .run-logs .lv { color: var(--co-semantic-text-muted); white-space: nowrap; }
+  .run-logs .msg { white-space: pre-wrap; overflow-wrap: anywhere; }
+  .run-logs .ll.bad .lv, .run-logs .ll.bad .msg { color: var(--co-semantic-text-error); }
+  .run-logs .ll.warn .lv { color: var(--co-semantic-text-warning); }
 
   /* What the agent is told the person has open. */
   .ai .composer .ctx { display: flex; align-items: center; gap: var(--co-spacing-sm); min-width: 0; padding: var(--co-spacing-sm) var(--co-spacing-sm) 0; color: var(--co-semantic-text-muted); font-size: var(--co-font-size-12); white-space: nowrap; }
@@ -616,7 +635,7 @@
 </head>
 <body>
 <header class="topbar">
-  <h1><a id="homeLink" href="#" title="Home: the accounts and what this page does"><co-icon name="terminal-window" size="18"></co-icon>Prolibu CLI</a></h1>
+  <h1><a id="homeLink" href="/" title="Home: the accounts and what this page does"><co-icon name="terminal-window" size="18"></co-icon>Prolibu CLI</a></h1>
   <div class="switch" id="acctSwitch"></div>
   <co-button id="aiBtn" variant="stroke" size="sm" icon-left="sparkle" label="AI"></co-button>
   <co-button id="addBtn" variant="primary" size="sm" icon-left="plus" label="Add account"></co-button>
@@ -631,10 +650,10 @@
 
 <co-modal id="addModal" heading="Add an account" description="A folder under accounts/ for one Prolibu account." size="sm" close-on-escape>
   <div class="modal-body">
-    <div class="stack" style="gap: var(--co-spacing-xs)"><co-input id="fDomain" label="Account domain" placeholder="name.prolibu.com" required></co-input><co-helper-text id="fDomainHelp" message="A first label like dev, stg, qa or test means a test account; anything else is production."></co-helper-text></div>
+    <div class="stack" style="gap: var(--co-spacing-xs)"><co-input id="fDomain" label="Account domain" placeholder="name.prolibu.com" required></co-input></div>
     <div class="stack" style="gap: var(--co-spacing-xs)"><co-input id="fRepo" label="Git repository URL" secondary-label="Optional" placeholder="git@github.com:org/account-repo.git"></co-input><co-helper-text message="With a URL the repository is cloned into accounts/<domain>. Without one an empty folder is created."></co-helper-text></div>
     <co-checkbox id="fInit" label="Initialize an empty git repository in the folder" checked></co-checkbox>
-    <div class="stack" style="gap: var(--co-spacing-xs)"><co-input id="fKey" type="password" autocomplete="new-password" label="API key" secondary-label="Optional" placeholder="Paste the key the app showed once"></co-input><co-helper-text message="Stored in accounts/<domain>/profile.json, readable only by you, kept out of git, never shown again. Create it in the app: avatar menu › Security › API Keys."></co-helper-text></div>
+    <div class="stack" style="gap: var(--co-spacing-xs)"><co-input id="fKey" type="password" autocomplete="new-password" label="API key" secondary-label="Optional" placeholder="Paste the key the app showed once"></co-input><co-helper-text message="Stored in accounts/<domain>/profile.json, readable only by you, kept out of git, never shown again. Create it in the app: avatar menu › Security › API Keys, with only the roles the work needs."></co-helper-text></div>
     <co-helper-text id="fError" status="error" hidden></co-helper-text>
   </div>
   <div slot="footer" class="modal-footer">
@@ -645,7 +664,6 @@
 
 <co-modal id="keyModal" heading="Replace the API key" size="sm" close-on-escape>
   <div class="modal-body">
-    <co-helper-text id="keyProd" status="warning" message="This looks like a production account: use a key with only the roles the work needs." hidden></co-helper-text>
     <co-input id="newKey" type="password" autocomplete="new-password" label="API key" placeholder="Paste the key the app showed once"></co-input>
     <co-helper-text id="keyHelp"></co-helper-text>
     <co-helper-text id="keyError" status="error" hidden></co-helper-text>
@@ -661,7 +679,6 @@
     <div class="small muted" id="pushWhere"></div>
     <pre class="log status-pre" id="pushStatus"></pre>
     <co-input id="commitMsg" label="Commit message" placeholder="feat: update agreements-handler"></co-input>
-    <co-helper-text id="pushHelp" status="warning" hidden></co-helper-text>
     <co-helper-text id="pushError" status="error" hidden></co-helper-text>
   </div>
   <div slot="footer" class="modal-footer">
@@ -678,6 +695,7 @@
   </div>
   <div slot="footer" class="modal-footer">
     <co-button id="confirmCancel" variant="stroke" size="sm" label="Cancel"></co-button>
+    <co-button id="confirmAlt" variant="stroke" size="sm" label="" hidden></co-button>
     <co-button id="confirmOk" variant="primary" size="sm" label="Continue"></co-button>
   </div>
 </co-modal>
@@ -709,6 +727,18 @@
   <div slot="footer" class="modal-footer">
     <co-button id="dCancel" variant="stroke" size="sm" label="Cancel"></co-button>
     <co-button id="dSubmit" variant="primary" size="sm" label="Create"></co-button>
+  </div>
+</co-modal>
+
+<co-modal id="itemModal" heading="New script" size="sm" close-on-escape>
+  <div class="modal-body">
+    <div class="stack" style="gap: var(--co-spacing-xs)"><co-input id="iName" label="Name" placeholder="e.g. sync-contacts" required></co-input><co-helper-text id="iCode" message=""></co-helper-text></div>
+    <co-helper-text id="iNote" message=""></co-helper-text>
+    <co-helper-text id="iError" status="error" hidden></co-helper-text>
+  </div>
+  <div slot="footer" class="modal-footer">
+    <co-button id="iCancel" variant="stroke" size="sm" label="Cancel"></co-button>
+    <co-button id="iSubmit" variant="primary" size="sm" label="Create"></co-button>
   </div>
 </co-modal>
 
@@ -770,15 +800,19 @@
     accounts: [], meta: { localTypes: [], remoteTypes: [], syncTypes: [] }, accountsDir: '', selected: null, tab: 'scripts',
     sync: {}, remote: {}, me: {}, job: null, jobTimer: null, busy: '', form: {},
   };
-  // ─── Route: #<domain>/<tab>[/ai[/<topic>]] — back/forward and refresh restore it ───
-  const routing = { writing: false, applying: false };
-  function readRoute() {
-    const parts = location.hash.slice(1).split('/').filter(Boolean).map((p) => { try { return decodeURIComponent(p); } catch { return p; } });
+  // ─── Route: /<domain>/<tab>[/<item>[/<file…>]][?chat[=<topic>]] — back/forward and refresh restore it ───
+  // The server answers this page at every such address. A file keeps the slashes of its path; in
+  // the Data model the item is the object and the next part its field. Links of the old form
+  // (#<domain>/<tab>:<item>:<file>/ai/<topic>) still open, and are rewritten to the new one.
+  const routing = { applying: false, href: '' };
+  const dec = (p) => { try { return decodeURIComponent(p); } catch { return p; } };
+  function readLegacyRoute(hash) {
+    const parts = hash.slice(1).split('/').filter(Boolean).map(dec);
     const r = { domain: parts[0] || null, tab: null, item: null, file: null, aiOpen: false, topic: null };
     for (let i = 1; i < parts.length; i += 1) {
       if (parts[i] === 'ai') { r.aiOpen = true; r.topic = parts[i + 1] || null; break; }
       if (i === 1) {
-        const sub = parts[i].split(':').map((s) => { try { return decodeURIComponent(s); } catch { return s; } });
+        const sub = parts[i].split(':').map(dec);
         r.tab = sub[0] || null;
         r.item = sub[1] || null;
         r.file = sub[2] || null;
@@ -786,25 +820,47 @@
     }
     return r;
   }
+  function readRoute() {
+    if (location.hash.length > 1) return readLegacyRoute(location.hash);
+    const parts = location.pathname.split('/').filter(Boolean).map(dec);
+    if (parts[0] === 'index.html') parts.shift();
+    const query = new URLSearchParams(location.search);
+    return {
+      domain: parts[0] || null,
+      tab: parts[1] || null,
+      item: parts[2] || null,
+      file: parts.length > 3 ? parts.slice(3).join('/') : null,
+      aiOpen: query.has('chat'),
+      topic: query.get('chat') || null,
+    };
+  }
+  // The address of what is on screen: the account, the tab, what is open in it, and the chat.
+  function routeUrl() {
+    if (!state.selected) return '/';
+    const segs = [state.selected, state.tab || 'scripts'];
+    const wbn = isWb(state.tab) ? wbNow() : null;
+    const dms = state.tab === 'datamodel' ? dmS(state.selected) : null;
+    if (wbn && wbn.name) {
+      segs.push(wbn.name);
+      if (wbn.it && wbn.it.file) segs.push(...wbn.it.file.split('/'));
+    } else if (dms && dms.sel) {
+      segs.push(dms.sel);
+      if (dms.field) segs.push(dms.field);
+    }
+    const chat = ai.open ? (ai.topic ? `?chat=${enc(ai.topic)}` : '?chat') : '';
+    return `/${segs.map(enc).join('/')}${chat}`;
+  }
   function writeRoute(opts = {}) {
     if (routing.applying && !opts.final) return;
-    const parts = [];
-    if (state.selected) {
-      const wbn = isWb(state.tab) ? wbNow() : null;
-      const dms = state.tab === 'datamodel' ? dmS(state.selected) : null;
-      const tabSeg = wbn && wbn.name
-        ? [state.tab, wbn.name, wbn.it && wbn.it.file || ''].filter((v, i) => i === 0 || v).map(encodeURIComponent).join(':')
-        : (dms && dms.sel ? [state.tab, dms.sel, dms.field || ''].filter((v, i) => i === 0 || v).map(encodeURIComponent).join(':') : (state.tab || 'scripts'));
-      parts.push(state.selected, tabSeg);
-      if (ai.open) { parts.push('ai'); if (ai.topic) parts.push(ai.topic); }
-    }
-    const hash = parts.length ? `#${parts.map(encodeURIComponent).join('/')}` : '';
-    if ((location.hash || '') === hash) return;
-    if (opts.replace) { history.replaceState(null, '', location.pathname + location.search + hash); return; }
-    if (hash) { routing.writing = true; location.hash = hash; } else history.pushState(null, '', location.pathname + location.search);
+    const url = routeUrl();
+    if (location.pathname + location.search === url && !location.hash) return;
+    if (opts.replace) history.replaceState(null, '', url);
+    else history.pushState(null, '', url);
+    routing.href = location.href;
   }
   async function applyRoute() {
     routing.applying = true;
+    routing.href = location.href;
     const r = readRoute();
     const known = r.domain && state.accounts.some((a) => a.domain === r.domain);
     state.selected = known ? r.domain : null;
@@ -821,8 +877,11 @@
     routing.applying = false;
     writeRoute({ replace: true, final: true });
   }
-  window.addEventListener('hashchange', () => { if (routing.writing) { routing.writing = false; return; } applyRoute(); });
-  window.addEventListener('popstate', () => { if (!location.hash && state.selected) applyRoute(); });
+  // Back and forward, and an old #… link pasted in the address bar. A browser may fire both
+  // events for one step: the address it was applied for is not applied twice.
+  const reroute = () => { if (location.href !== routing.href) applyRoute(); };
+  window.addEventListener('popstate', reroute);
+  window.addEventListener('hashchange', reroute);
 
   const TAB_ICON = { scripts: 'code', sites: 'globe', design: 'pen-nib', datamodel: 'tree-structure', plugins: 'puzzle-piece', virtualTours: 'panorama', other: 'dots-three-outline' };
 
@@ -879,14 +938,14 @@
 
   const inputValue = (id) => (state.form[id] !== undefined ? state.form[id] : ($(id).value || '')).trim();
   const setInput = (id, v) => { state.form[id] = v; $(id).value = v; };
-  for (const id of ['fDomain', 'fRepo', 'fKey', 'newKey', 'commitMsg', 'tTitle', 'dTitle', 'dmNewName']) {
+  for (const id of ['fDomain', 'fRepo', 'fKey', 'newKey', 'commitMsg', 'tTitle', 'dTitle', 'dmNewName', 'iName']) {
     $(id).addEventListener('coInput', (e) => { state.form[id] = e.detail; });
     $(id).addEventListener('coChange', (e) => { state.form[id] = e.detail; });
   }
   const showHelper = (id, message) => { const el = $(id); if (message) { el.setAttribute('message', message); el.hidden = false; } else { el.hidden = true; } };
   const openModal = (id) => { $(id).open = true; };
   const closeModal = (id) => { $(id).open = false; };
-  for (const id of ['addModal', 'keyModal', 'pushModal', 'confirmModal', 'topicModal', 'designModal', 'dmNewModal']) $(id).addEventListener('coClose', () => closeModal(id));
+  for (const id of ['addModal', 'keyModal', 'pushModal', 'confirmModal', 'topicModal', 'designModal', 'dmNewModal', 'itemModal']) $(id).addEventListener('coClose', () => closeModal(id));
   document.addEventListener('keydown', (e) => {
     if (e.key !== 'Enter' || e.metaKey || e.ctrlKey) return;
     if ($('addModal').open) submitAdd();
@@ -895,10 +954,12 @@
     else if ($('topicModal').open) submitTopic();
     else if ($('designModal').open) submitDesign();
     else if ($('dmNewModal').open) submitDmNew();
+    else if ($('itemModal').open) submitItem();
   });
 
   let confirmResolve = null;
-  function askConfirm({ heading, text, warn, label, danger, toggle }) {
+  // `alt` adds a second way forward beside the main one; choosing it resolves { ok: true, alt: true }.
+  function askConfirm({ heading, text, warn, label, danger, toggle, alt }) {
     $('confirmModal').setAttribute('heading', heading);
     $('confirmText').textContent = text;
     showHelper('confirmWarn', warn || '');
@@ -906,10 +967,13 @@
     $('confirmOk').setAttribute('variant', danger ? 'danger' : 'primary');
     const tb = $('confirmToggle');
     if (toggle) { tb.setAttribute('label', toggle); tb.checked = false; tb.hidden = false; } else { tb.hidden = true; }
+    const ab = $('confirmAlt');
+    if (alt) { ab.setAttribute('label', alt); ab.hidden = false; } else { ab.hidden = true; }
     openModal('confirmModal');
     return new Promise((resolve) => { confirmResolve = resolve; });
   }
   const settleConfirm = (v) => { const t = v && !$('confirmToggle').hidden ? $('confirmToggle').checked : false; closeModal('confirmModal'); if (confirmResolve) { confirmResolve(v ? { ok: true, toggle: t } : false); confirmResolve = null; } };
+  $('confirmAlt').addEventListener('click', () => { const r = confirmResolve; confirmResolve = null; closeModal('confirmModal'); if (r) r({ ok: true, alt: true }); });
   $('confirmOk').addEventListener('click', () => settleConfirm(true));
   $('confirmCancel').addEventListener('click', () => settleConfirm(false));
   $('confirmModal').addEventListener('coClose', () => settleConfirm(false));
@@ -939,9 +1003,10 @@
     render();
   }
 
-  function envChip(acc) {
-    if (!acc.valid) return '<co-chip size="small" color="warning" label="not a domain"></co-chip>';
-    return acc.production ? '<co-chip size="small" variant="outlined" label="PROD"></co-chip>' : '<co-chip size="small" label="test"></co-chip>';
+  // Only a folder the CLI cannot call carries a mark. Accounts are not tagged test or PROD:
+  // the warnings come with the writes that need them (push, publish, a new key).
+  function domainChip(acc) {
+    return acc.valid ? '' : '<co-chip size="small" color="warning" label="not a domain"></co-chip>';
   }
 
   function countsText(acc) {
@@ -951,7 +1016,7 @@
   }
 
   const accountFacts = (acc) => `${acc.key === 'set' ? 'key set' : 'no key'} · ${acc.git ? 'git' : 'no git'} · ${countsText(acc)}`;
-  const accountLine = (acc) => `${acc.valid ? (acc.production ? 'PROD' : 'test') : 'not a domain'} · ${accountFacts(acc)}`;
+  const accountLine = (acc) => `${acc.valid ? '' : 'not a domain · '}${accountFacts(acc)}`;
   // The account switcher in the top bar (and, with no account open, the list to pick one).
   function renderAccounts() {
     const el = $('acctSwitch');
@@ -963,7 +1028,7 @@
         <co-menu-divider></co-menu-divider>
         ${items}${items ? '<co-menu-divider></co-menu-divider>' : ''}
         <co-menu-item data-add icon="plus" label="Add account"></co-menu-item>
-      </co-menu>${acc ? envChip(acc) : ''}`;
+      </co-menu>${acc ? domainChip(acc) : ''}`;
     el.querySelectorAll('co-menu-item[data-domain]').forEach((b) => b.addEventListener('coSelect', () => { if (b.dataset.domain !== state.selected) select(b.dataset.domain); }));
     el.querySelector('co-menu-item[data-home]').addEventListener('coSelect', goHome);
     const add = el.querySelector('co-menu-item[data-add]');
@@ -1240,7 +1305,7 @@
     const acc = current();
     if (!acc) {
       const n = state.accounts.length;
-      const rows = state.accounts.map((a) => `<co-list-item data-domain="${esc(a.domain)}" label="${esc(a.domain)}" description="${esc(accountFacts(a))}" icon="${a.key === 'set' ? 'buildings' : 'warning-circle'}"><span slot="suffix">${envChip(a)}</span></co-list-item>`).join('');
+      const rows = state.accounts.map((a) => `<co-list-item data-domain="${esc(a.domain)}" label="${esc(a.domain)}" description="${esc(accountFacts(a))}" icon="${a.key === 'set' ? 'buildings' : 'warning-circle'}">${a.valid ? '' : `<span slot="suffix">${domainChip(a)}</span>`}</co-list-item>`).join('');
       el.innerHTML = `<div class="home-wrap"><div class="home">
           <div class="panel hero">
             <div class="hero-copy">
@@ -1307,7 +1372,7 @@
     const keyLine = acc.key === 'set'
       ? `<span class="dot ${keyDot}" title="Key ${esc(keyText)}${who}"></span><span>${busy === 'check' ? 'Checking…' : esc(keyText)}${who}</span><co-menu placement="bottom-end"><co-icon-button slot="trigger" icon="dots-three" size="xxs" variant="ghost" label="Key actions"></co-icon-button><co-menu-item data-bar="key-check" icon="check-circle" label="${busy === 'check' ? 'Checking…' : 'Check'}"${acc.key !== 'set' || busy ? ' disabled' : ''}></co-menu-item><co-menu-item data-bar="key-replace" icon="key" label="Replace…"${busy ? ' disabled' : ''}></co-menu-item></co-menu>`
       : `<span class="dot warn"></span><span class="muted">${esc(keyText)}</span><co-button data-bar="key-replace" variant="stroke" size="xs" label="Set…"${busy ? ' disabled' : ''}></co-button>`;
-    morph($('acctBar'), `<div class="seg fix">${envChip(acc)}</div><div class="seg"><co-icon name="folder-simple" size="14"></co-icon><span class="mono" title="${esc(state.accountsDir)}/${esc(acc.domain)}">accounts/${esc(acc.domain)}/</span><co-icon-button data-bar="copy" icon="copy" size="xxs" variant="ghost" label="Copy path"></co-icon-button></div><div class="sep"></div><div class="seg">${gitLine}</div><div class="sep"></div><div class="seg end">${keyLine}</div>`);
+    morph($('acctBar'), `${acc.valid ? '' : `<div class="seg fix">${domainChip(acc)}</div>`}<div class="seg"><co-icon name="folder-simple" size="14"></co-icon><span class="mono" title="${esc(state.accountsDir)}/${esc(acc.domain)}">accounts/${esc(acc.domain)}/</span><co-icon-button data-bar="copy" icon="copy" size="xxs" variant="ghost" label="Copy path"></co-icon-button></div><div class="sep"></div><div class="seg">${gitLine}</div><div class="sep"></div><div class="seg end">${keyLine}</div>`);
     const notes = [];
     acc.warnings.forEach((w) => notes.push(`<co-helper-text status="warning" message="${esc(w)}"></co-helper-text>`));
     if (me && me.keyWorks === false) notes.push(`<co-helper-text status="error" message="${esc('The account refused this key (401). ' + me.message)}"></co-helper-text>`);
@@ -1378,8 +1443,7 @@
     setInput('newKey', '');
     showHelper('keyError', '');
     $('keyModal').setAttribute('heading', acc.key === 'set' ? 'Replace the API key' : 'Set the API key');
-    $('keyProd').hidden = !acc.production;
-    $('keyHelp').setAttribute('message', `Saved to accounts/${acc.domain}/profile.json (readable only by you, kept out of git) and checked right away. It is never shown again. Create it in the app: avatar menu › Security › API Keys.`);
+    $('keyHelp').setAttribute('message', `Saved to accounts/${acc.domain}/profile.json (readable only by you, kept out of git) and checked right away. It is never shown again. Create it in the app: avatar menu › Security › API Keys, with only the roles the work needs.`);
     $('keyModal').dataset.domain = acc.domain;
     openModal('keyModal');
     setTimeout(() => $('newKey').setFocus && $('newKey').setFocus(), 150);
@@ -1415,7 +1479,6 @@
     setInput('commitMsg', '');
     showHelper('pushError', '');
     $('pushWhere').textContent = `git add . && git commit && git push in accounts/${acc.domain}/${acc.git.remote ? ` → ${acc.git.remote}` : ' (no remote: commit only)'}`;
-    showHelper('pushHelp', acc.production ? 'This looks like a production account.' : '');
     $('pushSubmit').setAttribute('label', acc.git.remote ? 'Commit and push' : 'Commit');
     $('pushStatus').textContent = 'Loading status…';
     $('pushModal').dataset.domain = acc.domain;
@@ -1540,9 +1603,7 @@
     const ok = await askConfirm({
       heading: `${verb === 'pull' ? 'Pull' : 'Push'} ${what}?`,
       text: `${verb === 'pull' ? 'Pull' : 'Push'} ${what} ${where}.\n\n${verb === 'pull' ? t.pullNote : t.pushNote}`,
-      warn: verb === 'push' && acc.production ? 'This looks like a production account.' : '',
       label: verb === 'pull' ? 'Pull' : 'Push',
-      danger: verb === 'push' && acc.production,
     });
     if (!ok) return;
     try {
@@ -1578,12 +1639,16 @@
     state.jobTimer = setTimeout(async () => {
       try {
         const fresh = await api(`/api/jobs/${j.id}`);
-        state.job = { ...fresh, domain: j.domain, type: j.type };
+        state.job = { ...fresh, domain: j.domain, type: j.type, name: j.name };
       } catch (err) {
         state.job = { ...j, status: 'error', error: err.message };
       }
       const acc = current();
       const j2 = state.job;
+      if (j2.type === 'run') {
+        if (j2.status === 'running') { runJobTick(j2); pollJob(); } else runJobDone(j2);
+        return;
+      }
       if (j2.type === 'datamodel') {
         dmJobTick(j2);
         if (j2.status === 'running') pollJob();
@@ -2050,6 +2115,7 @@
     wb.shown = next;
     wb.editor.setModel(next ? next.model : null);
     if (next && next.view) wb.editor.restoreViewState(next.view);
+    if (next && next.goLine) applyGoLine(next);
   }
 
   function saveRec(rec, opts = {}) {
@@ -2411,6 +2477,242 @@
     }
   }
 
+  // ─── New script or site: a folder from its skill's template, on this computer until Push ───
+  // The same rule as the server's itemCode(): what the name becomes (folder, code, address).
+  const itemCodeOf = (raw) => String(raw || '').trim().normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-').replace(/^-+/, '').slice(0, 60).replace(/-+$/, '');
+  let itemKind = 'scripts';
+  // Why a code cannot be used: a folder here, or a record on the account nobody pulled.
+  function itemTaken(domain, kind, code) {
+    const row = wbRows(domain, kind).find((r) => r.name === code);
+    if (!row) return '';
+    return row.local ? `${kind}/${code} already exists on this computer.` : `${domain} already has a ${WB_WORD[kind]} called ${code}: pull it from the list instead.`;
+  }
+  function paintItemCode() {
+    const acc = current();
+    const code = itemCodeOf(inputValue('iName'));
+    const taken = acc && code ? itemTaken(acc.domain, itemKind, code) : '';
+    let msg;
+    if (!code) msg = itemKind === 'scripts' ? 'Lowercase letters, digits and hyphens: it becomes the folder and the script’s code.' : 'Lowercase letters, digits and hyphens: it becomes the folder and the end of the site’s address.';
+    else msg = taken || (itemKind === 'scripts' ? `Folder scripts/${code}/ · scriptCode ${code}` : `Folder sites/${code}/ · https://${acc ? acc.domain : '…'}/site/${code}/`);
+    $('iCode').setAttribute('message', msg);
+    $('iCode').setAttribute('status', taken ? 'error' : 'default');
+    $('iSubmit').disabled = !code || Boolean(taken);
+  }
+  function openItemModal(kind) {
+    itemKind = kind;
+    $('itemModal').setAttribute('heading', kind === 'scripts' ? 'New script' : 'New site');
+    $('iName').setAttribute('placeholder', kind === 'scripts' ? 'e.g. sync-contacts' : 'e.g. customer-portal');
+    $('iNote').setAttribute('message', kind === 'scripts'
+      ? 'It starts from the prolibu-scripts template, with an ApiRun handler you can try with Run. Nothing reaches the account until you push it.'
+      : 'It starts as one Cobalt page in public/. Nothing reaches the account until you push it. For a React or Vue app, ask the AI panel.');
+    setInput('iName', '');
+    showHelper('iError', '');
+    paintItemCode();
+    openModal('itemModal');
+    setTimeout(() => $('iName').setFocus && $('iName').setFocus(), 150);
+  }
+  async function submitItem() {
+    const acc = current();
+    if (!acc || $('iSubmit').disabled) return;
+    const kind = itemKind;
+    const name = inputValue('iName');
+    showHelper('iError', '');
+    $('iSubmit').disabled = true;
+    try {
+      const r = await api(`/api/accounts/${enc(acc.domain)}/work/${kind}`, { method: 'POST', body: { name } });
+      closeModal('itemModal');
+      await loadList(acc.domain, kind);
+      if (acc.key === 'set') loadSync(acc.domain, kind, { quiet: true });
+      wbPick(acc.domain, kind, r.name, r.file);
+      if (r.remoteChecked === false) toast(`${r.name} was created on this computer`, 'warning', `${acc.domain} did not answer, so it was not checked for a ${WB_WORD[kind]} with that name. If one exists there, Push replaces it.`);
+    } catch (err) {
+      showHelper('iError', err.message);
+    } finally {
+      paintItemCode();
+    }
+  }
+  $('iName').addEventListener('coInput', paintItemCode);
+  $('iCancel').addEventListener('click', () => closeModal('itemModal'));
+  $('iSubmit').addEventListener('click', submitItem);
+
+  // ─── The Run panel of a script: the right side of the editor ───
+  // A run is the prolibu-scripts skill's: the version on the account, by its _id, with the query
+  // in eventData.query, then the log lines it stored. When the folder's code is not the account's,
+  // the person chooses: push it first, or run what the account has.
+  function runOf(it) {
+    if (!it.run) it.run = { query: '', phase: null, jobId: null, startedAt: 0, endedAt: 0, lines: [], result: null, error: null, build: null, view: 'run', logs: null, logsLoading: false, logsError: null };
+    return it.run;
+  }
+  const runBusy = (R) => R.phase === 'checking' || R.phase === 'running';
+  // Another job (a pull, a push, a publish, another script's run) keeps this one from starting.
+  const otherJob = (domain, name) => Boolean(state.job && state.job.status === 'running' && !(state.job.type === 'run' && state.job.domain === domain && state.job.name === name));
+
+  function logLinesHtml(lines, withDate) {
+    if (!lines || !lines.length) return '<div class="muted small">No log lines stored. console.log is never stored: use console.info, warn or error.</div>';
+    const at = (iso) => (iso ? (withDate ? new Date(iso).toLocaleString() : new Date(iso).toLocaleTimeString()) : '');
+    return `<div class="run-logs">${lines.map((l) => {
+      const lv = String(l.status || '').toLowerCase();
+      return `<div class="ll${/err|fail/.test(lv) ? ' bad' : (/warn/.test(lv) ? ' warn' : '')}"><span class="tm">${esc(at(l.createdAt))}</span><span class="lv">${esc(l.status || '')}</span><span class="msg">${esc(l.message || '')}${l.errorStack ? `\n${esc(l.errorStack)}` : ''}</span></div>`;
+    }).join('')}</div>`;
+  }
+
+  function runBuildHtml(b) {
+    const loc = b.location;
+    const inside = Boolean(loc && loc.file && !loc.file.startsWith('../'));
+    const where = loc ? `${loc.file}:${loc.line}:${(loc.column || 0) + 1}` : '';
+    return `<div class="run-head"><co-chip size="small" color="error" label="build failed"></co-chip><span class="muted small">Nothing was sent to the account.</span></div>`
+      + `<pre class="log bad">${esc(b.error)}${where ? `\n\n${esc(where)}${loc.lineText ? `\n${esc(loc.lineText)}` : ''}` : ''}</pre>`
+      + (inside ? `<div><co-button data-act="run-open" data-file="${esc(loc.file)}" data-line="${loc.line}" data-col="${(loc.column || 0) + 1}" variant="stroke" size="xs" icon-left="arrow-square-out" label="Open ${esc(loc.file)} at line ${loc.line}"></co-button></div>` : '');
+  }
+
+  function runResultHtml(it, R) {
+    const r = R.result;
+    const failed = Boolean(r.error);
+    const noAnswer = Boolean(r.timedOutLocally);
+    const chip = noAnswer ? '<co-chip size="small" color="warning" label="no answer"></co-chip>' : (failed ? '<co-chip size="small" color="error" label="failed"></co-chip>' : '<co-chip size="small" color="success" label="ran"></co-chip>');
+    const meta = [r.pushed ? 'pushed first' : null, Number.isFinite(r.timeMs) ? `${r.timeMs} ms` : null, R.endedAt ? new Date(R.endedAt).toLocaleTimeString() : null, r.query && r.query.length ? r.query.join('&') : 'no query'].filter(Boolean).join(' · ');
+    let html = `<div class="run-head">${chip}<span class="muted small">${esc(meta)}</span></div>`;
+    if (noAnswer) return `${html}<co-helper-text status="warning" message="${esc(r.note || 'No answer in time: the run may still be going. Open Logs in a minute.')}"></co-helper-text>`;
+    if (failed) {
+      const m = /at line (\d+)/i.exec(r.errorStack || '');
+      const bundle = Boolean(it.tree && it.tree.files.some((f) => f.path === 'dist/bundle.js'));
+      // The stack usually starts with the message itself: show it once.
+      const errText = !r.errorStack ? r.error : (String(r.errorStack).startsWith(r.error) ? r.errorStack : `${r.error}\n\n${r.errorStack}`);
+      html += `<div class="run-sec"><div class="run-h">Error</div><pre class="log bad">${esc(errText)}</pre>${m && bundle ? `<div><co-button data-act="run-open" data-file="dist/bundle.js" data-line="${m[1]}" variant="ghost" size="xs" icon-left="arrow-square-out" label="Open dist/bundle.js at line ${m[1]}"></co-button></div>` : ''}</div>`;
+    }
+    const out = r.output === null || r.output === undefined ? null : (typeof r.output === 'string' ? r.output : JSON.stringify(r.output, null, 2));
+    html += `<div class="run-sec"><div class="run-h">Output</div>${out === null ? `<div class="muted small">${failed ? 'No output.' : 'null: the script assigned nothing to output, or its work had not finished when the last statement did.'}</div>` : `<pre class="log">${esc(out)}</pre>`}</div>`;
+    html += `<div class="run-sec"><div class="run-h">Logs of this run</div>${logLinesHtml(r.logs)}</div>`;
+    return html;
+  }
+
+  function runLogsHtml(c, R) {
+    const back = R.result || R.error || (R.build && !R.build.ok) ? '<co-button data-act="run-back" variant="ghost" size="xs" icon-left="arrow-left" label="Last run"></co-button>' : '';
+    let body;
+    if (R.logsLoading) body = '<div class="run-wait"><co-loader size="sm"></co-loader><span>Reading the logs…</span></div>';
+    else if (R.logsError) body = `<co-helper-text status="error" message="${esc(R.logsError)}"></co-helper-text>`;
+    else body = `${logLinesHtml(R.logs && R.logs.logs, true)}${R.logs && R.logs.note ? `<div class="muted small">${esc(R.logs.note)}</div>` : ''}`;
+    return `<div class="run-head"><span class="run-h">Latest log lines of ${esc(c.name)}</span><span class="gap"></span>${back}<co-icon-button data-act="run-logs" icon="arrows-clockwise" variant="ghost" size="xxs" label="Read the logs again"${R.logsLoading ? ' disabled' : ''}></co-icon-button></div>${body}`;
+  }
+
+  function runBodyHtml(acc, c, it, R) {
+    if (acc.key !== 'set') return '<co-empty-state icon="key" heading="No API key" description="Set the account’s key in the header to run scripts here."></co-empty-state>';
+    if (R.view === 'logs') return runLogsHtml(c, R);
+    if (R.phase === 'checking') return `<div class="run-wait"><co-loader size="sm"></co-loader><span>Checking ${esc(c.name)} on ${esc(acc.domain)}…</span></div>`;
+    if (R.phase === 'running') {
+      return `<div class="run-wait"><co-loader size="sm"></co-loader><span>Running on ${esc(acc.domain)}</span><span class="run-clock" data-since="${R.startedAt}">${fmtElapsed(Date.now() - R.startedAt)}</span></div>${R.lines.length ? `<pre class="log">${esc(R.lines.join('\n'))}</pre>` : ''}`;
+    }
+    if (R.build && !R.build.ok) return runBuildHtml(R.build);
+    let html = '';
+    if (R.error) html += `<co-helper-text status="error" message="${esc(R.error)}"></co-helper-text>${R.lines.length ? `<pre class="log">${esc(R.lines.join('\n'))}</pre>` : ''}`;
+    if (R.result) html += runResultHtml(it, R);
+    return html || `<co-empty-state icon="play" heading="Run ${esc(c.name)}" description="${esc(`Run executes the version on ${acc.domain}, by its id. The query goes to eventData.query; console.info, warn and error show below as its logs. If this folder’s code is not the account’s, you choose whether to push it first.`)}"></co-empty-state>`;
+  }
+
+  function renderRunPanel(acc, it, c) {
+    const R = runOf(it);
+    const hasKey = acc.key === 'set';
+    morph(wb.el.pvBar, `<co-input data-k="rq" data-input="run-query" size="xs" placeholder="${esc('Query: name=Ana&limit=5 · Enter runs')}" clearable${hasKey ? '' : ' disabled'}></co-input>`
+      + `<co-tooltip content="This script’s latest stored log lines"><co-button data-act="run-logs" variant="ghost" size="xs" icon-left="list-bullets" label="Logs"${hasKey && !R.logsLoading ? '' : ' disabled'}></co-button></co-tooltip>`
+      + '<co-tooltip content="Close the run panel"><co-icon-button data-act="run-close" icon="x" variant="ghost" size="xxs" label="Close the run panel"></co-icon-button></co-tooltip>');
+    const q = wb.el.pvBar.querySelector('co-input[data-input="run-query"]');
+    if (q && q._wbRun !== `${c.domain}/${c.name}`) { q._wbRun = `${c.domain}/${c.name}`; q.value = R.query; }
+    paint(wb.el.pvStage, `<div class="run">${runBodyHtml(acc, c, it, R)}</div>`);
+    paint(wb.el.pvFoot, `<span class="t">Runs the version on ${esc(acc.domain)}, by its id · console.log is not stored</span>`);
+  }
+
+  async function runScript(c) {
+    const acc = current();
+    if (!acc || !c || c.kind !== 'scripts' || !c.name) return;
+    const it = wbItem(c.domain, 'scripts', c.name);
+    const R = runOf(it);
+    if (runBusy(R)) return;
+    if (otherJob(c.domain, c.name)) { toast('Another operation is still running', 'error', state.job.title); return; }
+    const s = wbState(c.domain, 'scripts');
+    s.mode = 'split';
+    const show = () => wbRenderIf(c.domain, 'scripts', c.name);
+    const stop = (error) => { R.phase = null; R.error = error || null; show(); };
+    await wbSaveOpen();
+    Object.assign(R, { phase: 'checking', view: 'run', error: null, build: null, lines: [] });
+    show();
+    let chk;
+    try { chk = await api(`${workUrl(c.domain, 'scripts', c.name)}/run`); } catch (err) { stop(err.message); return; }
+    if (!chk.build.ok) { R.phase = null; R.build = chk.build; R.result = null; show(); return; }
+    // Every account is treated alike: a question only when the account lacks this folder's code.
+    let push = false;
+    if (!chk.onAccount) {
+      const ok = await askConfirm({ heading: `Push and run ${c.name}?`, text: `${c.name} is not on ${acc.domain} yet. Push creates it there, active, with this folder's code; then it runs once, with that account's data.`, label: 'Push and run' });
+      if (!ok) { stop(); return; }
+      push = true;
+    } else if (chk.active === false) {
+      stop(`${c.name} is inactive on ${acc.domain}, so the platform does not run it. Turn it on in the app first.`);
+      return;
+    } else if (chk.sameCode === false) {
+      const ok = await askConfirm({ heading: `Push ${c.name} before running it?`, text: `The code on ${acc.domain} is not this folder's code. Push and run sends your code, then runs it. Or run the version the account has now.`, label: 'Push and run', alt: 'Run the account’s version' });
+      if (!ok) { stop(); return; }
+      push = !ok.alt;
+    }
+    try {
+      const r = await api(`${workUrl(c.domain, 'scripts', c.name)}/run`, { method: 'POST', body: { query: R.query, push } });
+      Object.assign(R, { phase: 'running', jobId: r.job.id, startedAt: Date.now(), lines: r.job.lines || [] });
+      state.job = { ...r.job, domain: c.domain, type: 'run', name: c.name };
+      show();
+      pollJob();
+    } catch (err) {
+      stop(err.message);
+    }
+  }
+
+  // A run job is polled with the others (one job at a time); its result goes to the panel.
+  function runJobTick(j) {
+    const R = runOf(wbItem(j.domain, 'scripts', j.name));
+    if (R.jobId !== j.id) return;
+    R.lines = j.lines || [];
+    wbRenderIf(j.domain, 'scripts', j.name);
+  }
+  function runJobDone(j) {
+    const R = runOf(wbItem(j.domain, 'scripts', j.name));
+    if (R.jobId !== j.id) return;
+    Object.assign(R, { phase: null, endedAt: Date.now(), lines: j.lines || [], view: 'run', result: j.status === 'done' ? j.result : null, error: j.status === 'done' ? null : (j.error || 'The run did not finish.') });
+    if (/^Push and run /.test(j.title || '')) {
+      loadSync(j.domain, 'scripts', { quiet: true });
+      loadTree(j.domain, 'scripts', j.name, true);
+    }
+    if (!wbShows(j.domain, 'scripts', j.name)) {
+      const bad = j.status !== 'done' || (j.result && j.result.error);
+      toast(`${j.name} ${bad ? 'failed' : 'ran'}`, bad ? 'error' : 'success', bad ? (j.error || (j.result && j.result.error) || '') : '');
+    }
+    wbRenderIf(j.domain, 'scripts', j.name);
+  }
+
+  async function loadRunLogs(c) {
+    const R = runOf(wbItem(c.domain, 'scripts', c.name));
+    Object.assign(R, { view: 'logs', logsLoading: true, logsError: null });
+    wbRenderIf(c.domain, 'scripts', c.name);
+    try { R.logs = await api(`${workUrl(c.domain, 'scripts', c.name)}/logs`); } catch (err) { R.logsError = err.message; }
+    R.logsLoading = false;
+    wbRenderIf(c.domain, 'scripts', c.name);
+  }
+
+  // Opens a file of the open item with the caret on a line (a build error, a failed run).
+  function wbGoTo(c, file, line, column) {
+    wbOpenFile(c, file);
+    const rec = recFor(c, file);
+    rec.goLine = { line: Number(line) || 1, column: Number(column) || 1 };
+    if (wb.shown === rec) applyGoLine(rec);
+    wbRenderIf(c.domain, c.kind, c.name);
+    routeSoon();
+  }
+  function applyGoLine(rec) {
+    if (!rec || !rec.goLine || !wb.editor || wb.shown !== rec) return;
+    const { line, column } = rec.goLine;
+    rec.goLine = null;
+    wb.editor.revealLineInCenter(line);
+    wb.editor.setPosition({ lineNumber: line, column });
+    wb.editor.focus();
+  }
+
   async function wbPoll() {
     if (document.hidden || wb.polling || conn.state !== 'ok') return;
     const c = wbNow();
@@ -2481,7 +2783,7 @@
     if (kind === 'design') {
       topActs = `<co-icon-button icon="plus" label="New design" size="xs" variant="ghost" data-act="new-design"></co-icon-button>`;
     } else {
-      topActs = `<co-menu placement="bottom-end"><co-icon-button slot="trigger" icon="dots-three" label="Actions" size="xs" variant="ghost"></co-icon-button><co-menu-item data-pick="reload" icon="arrows-clockwise" label="Reload the list"></co-menu-item><co-menu-divider></co-menu-divider><co-menu-item data-pick="pull-all" icon="cloud-arrow-down" label="Pull all…"></co-menu-item><co-menu-item data-pick="push-all" icon="cloud-arrow-up" label="Push all…"></co-menu-item></co-menu>`;
+      topActs = `<co-icon-button icon="plus" label="New ${WB_WORD[kind]}" size="xs" variant="ghost" data-act="new-item"></co-icon-button><co-menu placement="bottom-end"><co-icon-button slot="trigger" icon="dots-three" label="Actions" size="xs" variant="ghost"></co-icon-button><co-menu-item data-pick="reload" icon="arrows-clockwise" label="Reload the list"></co-menu-item><co-menu-divider></co-menu-divider><co-menu-item data-pick="pull-all" icon="cloud-arrow-down" label="Pull all…"></co-menu-item><co-menu-item data-pick="push-all" icon="cloud-arrow-up" label="Push all…"></co-menu-item></co-menu>`;
     }
     morph(wb.el.top, topFilter + topActs);
 
@@ -2530,7 +2832,7 @@
         const expanded = open && !thisIt.folded && hasTree;
         let suffix = '';
         if (!local && row.sync) suffix = `<span slot="suffix" class="hint">not pulled</span>`;
-        else if (local && hasKey && sy.data && !row.sync) suffix = `<span slot="suffix" class="hint">local only</span>`;
+        else if (local && hasKey && sy.data && !(row.sync && row.sync.remote)) suffix = `<span slot="suffix" class="hint">local only</span>`;
         const delBtn = local ? `<co-icon-button slot="suffix" class="del-btn" data-del="${esc(name)}" icon="trash" variant="ghost" size="xxs" label="Delete ${esc(name)}"></co-icon-button>` : '';
         listHtml += `<co-tree-item data-k="i:${esc(name)}" data-item="${esc(name)}" label="${esc(name)}" icon="${WB_ICON[kind]}" size="s" depth="0" locale="en"${expandable ? ' expandable' : ''}${expanded ? ' expanded' : ''}${open ? ' selection="soft"' : ' selection="none"'}>${suffix}${delBtn}`;
         if (expanded && thisIt.tree) {
@@ -2627,6 +2929,13 @@
         const pub = row && row.remote && row.remote.published;
         acts += `<co-tooltip content="Open the published site"><co-icon-button data-act="open-cloud" icon="globe" variant="ghost" size="xxs" label="Open on the platform"${pub ? '' : ' disabled'}></co-icon-button></co-tooltip>`;
       }
+      if (kind === 'scripts') {
+        const R = runOf(it);
+        const canRun = hasKey && Boolean(it.tree) && !runBusy(R) && !otherJob(domain, name);
+        const open = s.mode === 'split';
+        acts += `<co-tooltip content="${esc(hasKey ? `Run it on ${domain}` : 'Set the API key first')}"><co-button data-act="run-go" variant="stroke" size="xs" icon-left="play" label="${R.phase === 'checking' ? 'Checking…' : (R.phase === 'running' ? 'Running…' : 'Run')}"${canRun ? '' : ' disabled'}></co-button></co-tooltip>`;
+        acts += `<co-tooltip content="${open ? 'Hide' : 'Show'} the run panel"><co-icon-button data-act="run-panel" icon="terminal-window" variant="ghost" size="xxs" label="Run panel"${open ? ' selected' : ''}></co-icon-button></co-tooltip>`;
+      }
     } else if (kind === 'design') {
       acts += `<span class="gap"></span><co-button data-act="ai" variant="soft" size="xs" icon-left="sparkle" label="Design with AI"></co-button>`;
     }
@@ -2687,9 +2996,7 @@
     renderFcover(it, c, rec);
 
     if (kind === 'scripts') {
-      paint(wb.el.pvBar, '');
-      paint(wb.el.pvStage, '<co-empty-state icon="code" heading="Scripts have no visual preview" description="Use the code editor on the left."></co-empty-state>');
-      paint(wb.el.pvFoot, '');
+      renderRunPanel(acc, it, c);
       return;
     }
 
@@ -2834,13 +3141,14 @@
       if (kind === 'design') {
         el.innerHTML = `<div class="wb-cover"><co-empty-state icon="pen-nib" heading="No designs yet" description="Create a design draft and use the AI chat to build it."><co-button data-act="new-design" variant="stroke" size="sm" icon-left="plus" label="New design"></co-button></co-empty-state></div>`;
       } else {
-        el.innerHTML = `<div class="wb-cover"><co-empty-state icon="${WB_ICON[kind]}" heading="No ${WB_WORD[kind]}s yet" description="Create a folder in accounts/ or pull from the platform."></co-empty-state></div>`;
+        el.innerHTML = `<div class="wb-cover"><co-empty-state icon="${WB_ICON[kind]}" heading="No ${WB_WORD[kind]}s yet" description="${esc(kind === 'scripts' ? 'Start one here, from the template the skills use, or ask the AI panel to write it.' : 'Start one here as a Cobalt page, or ask the AI panel to build it.')}"><co-button data-act="new-item" variant="stroke" size="sm" icon-left="plus" label="New ${WB_WORD[kind]}"></co-button></co-empty-state></div>`;
       }
       return true;
     }
     if (!s.name) {
       el.hidden = false;
-      el.innerHTML = `<div class="wb-cover"><co-empty-state icon="${WB_ICON[kind]}" heading="Open a ${WB_WORD[kind]} from the sidebar"></co-empty-state></div>`;
+      const newBtn = kind === 'design' ? '' : `<co-button data-act="new-item" variant="stroke" size="sm" icon-left="plus" label="New ${WB_WORD[kind]}"></co-button>`;
+      el.innerHTML = `<div class="wb-cover"><co-empty-state icon="${WB_ICON[kind]}" heading="Open a ${WB_WORD[kind]} from the sidebar"${newBtn ? ' description="Or start a new one."' : ''}>${newBtn}</co-empty-state></div>`;
       return true;
     }
     if (kind !== 'design' && sy && sy.data) {
@@ -2893,7 +3201,6 @@
         const row = sy.data.rows.find((r) => r.name === c.name);
         if (row) {
           const parts = [];
-          if (row.remote && row.remote.detail) parts.push(`Platform: ${row.remote.detail}${row.remote.updatedAt ? ' · updated ' + when(row.remote.updatedAt) : ''}`);
           if (row.remote && row.remote.detail) parts.push(`Platform: ${row.remote.detail}${row.remote.updatedAt ? ' · updated ' + when(row.remote.updatedAt) : ''}`);
           right = parts.length ? parts.join(' · ') : 'Not on the platform yet';
         } else {
@@ -2981,7 +3288,7 @@
         const c = wbNow();
         const a = act.dataset.act;
         const file = act.dataset.file;
-        if (a === 'tab' && c && file) { wbOpenFile(c, file); wbRenderIf(c.domain, c.kind, c.name); return; }
+        if (a === 'tab' && c && file) { wbOpenFile(c, file); wbRenderIf(c.domain, c.kind, c.name); routeSoon(); return; }
         if (a === 'close' && c && file) {
           const it = wbItem(c.domain, c.kind, c.name);
           const rec = recOf(c, file);
@@ -3013,6 +3320,17 @@
         if (a === 'file-reload' && c) { const rec = recOf(c, act.dataset.file || (c.it && c.it.file)); if (rec) { rec.err = null; loadRec(rec); } return; }
         if (a === 'boot') { wb.bootErr = ''; const rec = c && c.it && c.it.file ? recOf(c, c.it.file) : null; bootEditor().then(() => { if (rec) loadRec(rec); }); return; }
         if (a === 'new-design') { const acc = current(); if (acc) loadDesignBrands(acc.domain); setInput('dTitle', ''); showHelper('dError', ''); openModal('designModal'); setTimeout(() => $('dTitle') && $('dTitle').setFocus && $('dTitle').setFocus(), 150); return; }
+        if (a === 'new-item' && c && (c.kind === 'scripts' || c.kind === 'sites')) { openItemModal(c.kind); return; }
+        if (a === 'run-go' && c) { runScript(c); return; }
+        if ((a === 'run-panel' || a === 'run-close') && c) {
+          const s = wbState(c.domain, c.kind);
+          s.mode = a === 'run-close' || s.mode === 'split' ? 'code' : 'split';
+          wbRenderIf(c.domain, c.kind);
+          return;
+        }
+        if (a === 'run-logs' && c && c.name) { loadRunLogs(c); return; }
+        if (a === 'run-back' && c && c.it) { runOf(c.it).view = 'run'; wbRenderIf(c.domain, c.kind, c.name); return; }
+        if (a === 'run-open' && c && c.name && act.dataset.file) { wbGoTo(c, act.dataset.file, act.dataset.line, act.dataset.col); return; }
         if (a === 'ai') { if (c && c.kind === 'design') designWithAi(c); else setAiOpen(true); return; }
         if (a === 'pv-reload') { wb.pending.clear(); reloadPreview(); return; }
         if (a === 'pv-open' && c && c.it) {
@@ -3136,7 +3454,7 @@
         const c = wbNow();
         if (!c) return;
         if (row.dataset.item) { wbPick(c.domain, c.kind, row.dataset.item); return; }
-        if (row.dataset.file) { wbOpenFile(c, row.dataset.file, { temp: true }); wbRenderIf(c.domain, c.kind, c.name); return; }
+        if (row.dataset.file) { wbOpenFile(c, row.dataset.file, { temp: true }); wbRenderIf(c.domain, c.kind, c.name); routeSoon(); return; }
       }
     });
 
@@ -3209,6 +3527,10 @@
         const c = wbNow();
         if (c) { const s = wbState(c.domain, c.kind); s.filter = e.detail || ''; wbRenderIf(c.domain, c.kind); }
       }
+      if (el && el.dataset.input === 'run-query') {
+        const c = wbNow();
+        if (c && c.it) runOf(c.it).query = String(e.detail || '');
+      }
     });
     wb.root.addEventListener('coClear', (e) => {
       const el = e.target.closest('[data-input]');
@@ -3216,6 +3538,19 @@
         const c = wbNow();
         if (c) { const s = wbState(c.domain, c.kind); s.filter = ''; wbRenderIf(c.domain, c.kind); }
       }
+      if (el && el.dataset.input === 'run-query') {
+        const c = wbNow();
+        if (c && c.it) runOf(c.it).query = '';
+      }
+    });
+    // Enter in the query runs the script, like the Run button.
+    wb.root.addEventListener('keydown', (e) => {
+      if (e.key !== 'Enter' || e.shiftKey || e.metaKey || e.ctrlKey || e.altKey || e.isComposing) return;
+      const el = e.target.closest && e.target.closest('[data-input="run-query"]');
+      if (!el) return;
+      e.preventDefault();
+      const c = wbNow();
+      if (c && c.kind === 'scripts' && c.name) runScript(c);
     });
 
     wb.root.addEventListener('coSelect', (e) => {
@@ -4619,10 +4954,10 @@
       const restarts = chosen.reduce((n, o) => n + (o.restarts || 1), 0);
       const minutes = Math.max(1, Math.round((restarts * 50) / 60));
       const waiting = r.objects.filter((o) => { const it = dmPubItem(o.object); return it && it.include && o.level === 'yes' && !it.accept; }).map((o) => o.object);
-      const banner = `${r.production ? '<b>This looks like a production account.</b> ' : ''}Each object is one write and one restart of the account (a new custom object, two): about half a minute each on a test account, longer on production. While it restarts, people using the account see “Synchronizing changes” and their saves can fail. Objects go one at a time, and publishing stops at the first one that fails.`;
+      const banner = `Each object is one write and one restart of ${esc(p.domain || 'the account')} (a new custom object, two): half a minute or more each. While it restarts, people using the account see “Synchronizing changes” and their saves can fail. Objects go one at a time, and publishing stops at the first one that fails.`;
       body.innerHTML = `<div class="dm-note warn"><co-icon name="warning" size="14"></co-icon><span class="t">${banner}</span></div>${r.objects.map(dmPubRowHtml).join('')}`;
       const footNote = [chosen.length ? `${dmPlural(restarts, 'restart')} · about ${minutes} min` : '', waiting.length ? `waiting for your yes on ${waiting.join(', ')}` : ''].filter(Boolean).join(' · ') || 'Nothing selected';
-      foot.innerHTML = `<span class="foot-note">${esc(footNote)}</span>${close('Cancel')}<co-button data-pub="go" variant="${r.production ? 'danger' : 'primary'}" size="sm" icon-left="cloud-arrow-up" label="${esc(chosen.length ? `Publish ${dmPlural(chosen.length, 'object')}` : 'Publish')}"${chosen.length ? '' : ' disabled'}></co-button>`;
+      foot.innerHTML = `<span class="foot-note">${esc(footNote)}</span>${close('Cancel')}<co-button data-pub="go" variant="primary" size="sm" icon-left="cloud-arrow-up" label="${esc(chosen.length ? `Publish ${dmPlural(chosen.length, 'object')}` : 'Publish')}"${chosen.length ? '' : ' disabled'}></co-button>`;
       body.querySelectorAll('[data-pv]').forEach((el) => { const v = el.getAttribute('data-pv') === 'true'; if (el.checked !== v) el.checked = v; });
       return;
     }
@@ -4641,7 +4976,7 @@
     });
     const res = job && job.result;
     const tail = running
-      ? `${restarting ? '<div class="small" data-k="why">The account restarts to load the change, and stops answering until it is back: about half a minute on a test account, longer on production. This window asks every few seconds and goes on by itself when it answers.</div>' : ''}<div class="muted small" data-k="bg">It keeps running if you close this window: the bar of the tab shows where it is.</div>`
+      ? `${restarting ? '<div class="small" data-k="why">The account restarts to load the change, and stops answering until it is back: half a minute or more. This window asks every few seconds and goes on by itself when it answers.</div>' : ''}<div class="muted small" data-k="bg">It keeps running if you close this window: the bar of the tab shows where it is.</div>`
       : (job && job.status === 'done' ? `<div class="small" data-k="end">${esc(res ? `${dmPlural(res.ok, 'object')} published${res.failed ? `, ${res.failed} failed` : ''}${res.skipped ? `, ${res.skipped} not sent` : ''}.${res.ok ? ` The published ${res.ok === 1 ? 'file now holds' : 'files now hold'} what the platform saved.` : ''}` : 'Finished.')}</div>` : `<co-helper-text data-k="stop" status="error" message="${esc((job && job.error) || 'Publishing stopped.')}"></co-helper-text>`);
     if (!body.dataset.live) { body.innerHTML = ''; body.painted = null; body.dataset.live = '1'; }
     morph(body, `<div data-k="rows">${rows}</div>${tail}`);
@@ -4866,8 +5201,6 @@
     state.form.fInit = true;
     showHelper('fError', '');
     $('fInit').hidden = false;
-    $('fDomainHelp').setAttribute('message', 'A first label like dev, stg, qa or test means a test account; anything else is production.');
-    $('fDomainHelp').setAttribute('status', 'default');
     openModal('addModal');
     setTimeout(() => $('fDomain').setFocus && $('fDomain').setFocus(), 150);
   }
@@ -4875,12 +5208,6 @@
   $('fCancel').addEventListener('click', () => closeModal('addModal'));
   $('fInit').addEventListener('coChange', (e) => { state.form.fInit = e.detail; });
   $('fRepo').addEventListener('coInput', (e) => { $('fInit').hidden = !!String(e.detail || '').trim(); });
-  $('fDomain').addEventListener('coInput', (e) => {
-    const d = String(e.detail || '').trim();
-    const prod = d && !/^(dev\d*|stg|staging|qa|test)$/.test(d.split('.')[0]);
-    $('fDomainHelp').setAttribute('message', d ? (prod ? 'This looks like a production account.' : 'This looks like a test account.') : 'A first label like dev, stg, qa or test means a test account; anything else is production.');
-    $('fDomainHelp').setAttribute('status', d && prod ? 'warning' : 'default');
-  });
   async function submitAdd() {
     const body = { domain: inputValue('fDomain'), repo: inputValue('fRepo'), apiKey: inputValue('fKey'), initGit: state.form.fInit !== false };
     showHelper('fError', '');
@@ -5550,6 +5877,8 @@
       el.textContent = fmtElapsed(ms);
       if (ms >= SLOW_TOOL_MS && !el.classList.contains('slow')) { el.classList.add('slow'); el.title = SLOW_TOOL_TIP; }
     });
+    // A script's run, in the Run panel of the Scripts tab.
+    document.querySelectorAll('.run-clock[data-since]').forEach((el) => { el.textContent = fmtElapsed(Date.now() - Number(el.dataset.since)); });
   }, 1000);
 
   function renderAi() {

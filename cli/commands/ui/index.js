@@ -67,10 +67,8 @@ function createUi({ inquirer, chalk, rootDir }) {
   const confirm = (message, def = false) => prompt({ type: 'confirm', name: 'v', message, default: def }).then((r) => r.v);
   const askKey = (message) => prompt({ type: 'password', name: 'v', mask: '*', message }).then((r) => r.v.trim());
 
-  const envTag = (acc) => {
-    if (!acc.valid) return chalk.red('bad ');
-    return acc.production ? chalk.magenta.bold('PROD') : chalk.green('test');
-  };
+  // Accounts are not tagged test or PROD: only a folder the CLI cannot call is marked.
+  const domainTag = (acc) => (acc.valid ? '' : chalk.red('  · not a domain'));
   const keyTag = (acc) => (acc.key === 'set' ? chalk.green('key ✓') : chalk.yellow('key ✗'));
   const gitTag = (acc) => (acc.git ? chalk.cyan('git ✓') : chalk.gray('git ✗'));
 
@@ -91,7 +89,7 @@ function createUi({ inquirer, chalk, rootDir }) {
     if (!accounts.length) console.log(chalk.yellow('   No accounts yet. Add the first one below.'));
     const width = Math.max(18, ...accounts.map((a) => a.domain.length));
     const choices = accounts.map((a) => ({
-      name: `${a.domain.padEnd(width)}  ${envTag(a)}  ${keyTag(a)}  ${gitTag(a)}  ${countsSummary(a)}`,
+      name: `${a.domain.padEnd(width)}  ${keyTag(a)}  ${gitTag(a)}  ${countsSummary(a)}${domainTag(a)}`,
       value: a.domain,
       short: a.domain,
     }));
@@ -105,8 +103,7 @@ function createUi({ inquirer, chalk, rootDir }) {
   function printHeader(acc, me) {
     console.log('');
     line();
-    const env = acc.valid ? (acc.production ? chalk.magenta.bold('production account') : chalk.green('test account')) : chalk.red('folder name is not a domain');
-    console.log(`🏢 ${chalk.white.bold(acc.domain)}   ${env}`);
+    console.log(`🏢 ${chalk.white.bold(acc.domain)}${acc.valid ? '' : `   ${chalk.red('folder name is not a domain')}`}`);
     console.log(chalk.gray(`   Folder: accounts/${acc.domain}/`));
     if (acc.git) {
       const bits = [acc.git.branch ? `branch ${acc.git.branch}` : null, acc.git.uncommitted ? chalk.yellow(`${acc.git.uncommitted} uncommitted change(s)`) : chalk.green('clean')].filter(Boolean);
@@ -241,9 +238,7 @@ function createUi({ inquirer, chalk, rootDir }) {
   }
 
   async function setKey(domain) {
-    const acc = info.describeAccount(rootDir, domain);
-    if (acc.production) console.log(chalk.magenta(`⚠️  ${domain} looks like a production account: use a key with only the roles the work needs.`));
-    console.log(chalk.gray('   Create one in the app: avatar menu › Security › API Keys › New. It is shown once.'));
+    console.log(chalk.gray('   Create one in the app: avatar menu › Security › API Keys › New, with only the roles the work needs. It is shown once.'));
     for (;;) {
       const apiKey = await askKey(`API key for ${domain} (stored in accounts/${domain}/profile.json, never shown; empty = cancel):`);
       if (!apiKey) {
@@ -289,7 +284,6 @@ function createUi({ inquirer, chalk, rootDir }) {
       console.log(chalk.gray('   Nothing pushed.'));
       return;
     }
-    if (acc.production && !(await confirm(`${acc.domain} looks like production. Push anyway?`, false))) return;
     try {
       const result = actions.gitPush({ rootDir, domain: acc.domain, message, stdio: 'inherit' });
       if (result.note) console.log(chalk.yellow(`   ${result.note}`));
@@ -313,14 +307,13 @@ function createUi({ inquirer, chalk, rootDir }) {
       },
     });
     if (!domain) return null;
-    if (info.isLikelyProduction(domain)) console.log(chalk.magenta(`   ${domain} looks like a production account.`));
 
     const repo = await ask('Git repository URL of the account (empty = start an empty folder):', {
       validate: (v) => (v.trim().startsWith('-') ? 'That is not a URL.' : true),
     });
     let initGit = true;
     if (!repo) initGit = await confirm('Initialize an empty git repository in it?', true);
-    console.log(chalk.gray('   Create a key in the app: avatar menu › Security › API Keys › New. It is shown once.'));
+    console.log(chalk.gray('   Create a key in the app: avatar menu › Security › API Keys › New, with only the roles the work needs. It is shown once.'));
     const apiKey = await askKey(`API key for ${domain} (stored in accounts/${domain}/profile.json, never shown; empty = set it later):`);
 
     let result;

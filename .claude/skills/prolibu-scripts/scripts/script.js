@@ -332,6 +332,7 @@ if (require.main === module) {
   main(process.argv.slice(2)).then((code) => { process.exitCode = code; });
 }
 
+// cmdRun and cmdLogs also back the Run panel of the CLI's local page (cli/commands/ui/scriptRun.js).
 module.exports = {
-  main, compare, newLogLines, parseQuery,
+  main, compare, newLogLines, parseQuery, cmdRun, cmdLogs, RUN_TIMEOUT_MS,
 };

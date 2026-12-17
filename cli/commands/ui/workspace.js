@@ -149,6 +149,87 @@ function designBrand(raw) {
   return { workspace: String(raw.workspace), name: typeof raw.name === 'string' ? raw.name.trim().slice(0, 120) : '' };
 }
 
+// ─── New scripts and sites ───────────────────────────────────────────────────
+// A new script or site is a folder laid out the way its skill starts one. It stays on this
+// computer until the person pushes it (the server first refuses a name the account already has,
+// so that Push cannot overwrite a record nobody pulled).
+const SKILLS_DIR = path.join(__dirname, '..', '..', '..', '.claude', 'skills');
+const ITEM_CODE_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+
+// What a typed name becomes: the folder, the scriptCode or siteCode, and for a site the end of
+// its address. Lowercase letters, digits and hyphens, as the skills ask.
+function itemCode(raw) {
+  return String(raw || '').trim().normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-').replace(/^-+/, '').slice(0, 60).replace(/-+$/, '');
+}
+
+const json = (value) => `${JSON.stringify(value, null, 2)}\n`;
+
+function scriptFiles(code) {
+  return {
+    // The skill's own entry: an ApiRun handler that the Run panel can call, and the main() call last.
+    'index.js': fs.readFileSync(path.join(SKILLS_DIR, 'prolibu-scripts', 'assets', 'index.js'), 'utf8'),
+    'config.json': json({ variables: [], lifecycleHooks: [], readme: '', git: { repositoryUrl: '' } }),
+    'settings.json': json({ minify: false, removeComments: true }),
+    'README.md': `# ${code}\n\nWhat this script does, what starts it (a run, a record event, a schedule) and what it changes.\n`,
+  };
+}
+
+function siteFiles(code, domain) {
+  const title = escapeHtml(code);
+  return {
+    'config.json': json({ siteType: 'Static' }),
+    'public/index.html': `<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>${title}</title>
+  <!-- Cobalt, Prolibu's design system, served by the account itself (the same version as the app). -->
+  <link rel="stylesheet" href="/ui/static/cobalt/tokens/tokens.css">
+  <script type="module" src="/ui/static/cobalt/cobalt/cobalt.esm.js"></script>
+  <style>
+    /* Layout only: every color, space and font comes from a --co-* token. */
+    * { box-sizing: border-box; }
+    [hidden] { display: none !important; } /* co-* set display on :host, which beats the hidden attribute */
+    body { margin: 0; padding: var(--co-spacing-2xl) var(--co-spacing-lg); font-family: var(--co-font-family-primary); color: var(--co-semantic-text-default); background: var(--co-semantic-surface-page); }
+    main { max-width: 720px; margin: 0 auto; display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--co-spacing-md); }
+    h1 { font-size: var(--co-font-size-24); margin: 0; }
+    p { margin: 0; color: var(--co-semantic-text-muted); }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>${title}</h1>
+    <p>Push publishes this folder's public/ at https://${escapeHtml(domain)}/site/${title}/</p>
+    <co-card variant="outlined" padding="sm">
+      <co-empty-state icon="browser" heading="An empty page" description="Write it in public/index.html, or ask the AI panel what it should show." variant="plain"></co-empty-state>
+    </co-card>
+  </main>
+</body>
+</html>
+`,
+  };
+}
+
+// Writes the new folder and returns its name and the file to open first.
+function createItem(rootDir, domain, kind, { name } = {}) {
+  if (kind !== 'scripts' && kind !== 'sites') throw fail(`Only scripts and sites are created here, not '${kind}'.`, 404);
+  const code = itemCode(name);
+  if (!code) throw fail('Use letters or numbers in the name.');
+  if (!ITEM_CODE_RE.test(code)) throw fail('That is not a name the platform takes.');
+  const base = path.join(info.accountDir(rootDir, domain), KINDS[kind]);
+  const dir = path.join(base, code);
+  if (lexists(dir)) throw fail(`${KINDS[kind]}/${code} already exists on this computer.`, 409);
+  const files = kind === 'scripts' ? scriptFiles(code) : siteFiles(code, domain);
+  for (const [rel, text] of Object.entries(files)) {
+    const file = path.join(dir, ...rel.split('/'));
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, text);
+  }
+  return { name: code, kind, file: kind === 'scripts' ? 'index.js' : 'public/index.html' };
+}
+
 function designMeta(dir, name) {
   const json = readJson(path.join(dir, 'design.json')) || {};
   const type = DESIGN_TYPES[json.type] ? json.type : 'layout';
@@ -446,6 +527,7 @@ module.exports = {
   KINDS, DESIGN_TYPES, MAX_FILE,
   tree, readFile, writeFile, deleteItem,
   listItems, listDesigns, createDesign, setDesignBrand, addPage, designMeta, itemDir,
+  itemCode, createItem,
   describeContext, contextNote,
   previewKey, previewPath, servePreview, withBridge,
 };

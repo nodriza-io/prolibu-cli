@@ -133,9 +133,20 @@ Every start first checks this copy of the CLI, so nobody has to remember `git pu
 
 `--no-checks` or `PROLIBU_SKIP_CHECKS=1` skips both.
 
-Both are a view over the accounts under `accounts/`. The page keeps the account, tab, AI panel
-and topic in the URL hash (`#<domain>/<tab>/ai/<topic>`), so refresh, back and forward restore
-where you were. With no account in the address it opens on a home: the accounts on the left,
+Both are a view over the accounts under `accounts/`. Every view of the page has its own
+address, without `#`: `/<domain>/<tab>`, then what is open in it and, when the AI panel is open,
+`?chat` or `?chat=<topic>`:
+
+```
+http://127.0.0.1:4848/compensar.prolibu.com/scripts/hello-world/index.js
+http://127.0.0.1:4848/compensar.prolibu.com/sites/customer-portal/public/index.html
+http://127.0.0.1:4848/compensar.prolibu.com/datamodel/Pet/age?chat=brand-kit
+```
+
+Reload, back and forward restore where you were; another tab or item is a step back can return
+to, another file of the same item only changes the address. The server answers the page at
+any such address (a browser navigation outside `/api`, `/vendor`, `/preview` and `/ui/static`),
+and an old link with `#` still opens and is rewritten. With no account in the address it opens on a home: the accounts on the left,
 and on the right a welcome band over what the page does (the title in the top bar goes back
 to it). The moving backdrop of that band is drawn with WebGL by the page itself, with no
 library and no network; it stops while it is off screen and is a still picture when the
@@ -150,21 +161,42 @@ icons and the Geist font come with `npm install`), so it works without an accoun
 it follows the system's light or dark theme. The terminal menu needs a terminal (it refuses
 to run from a pipe or a script; agents use the flag commands below).
 
-- **Accounts list**: every folder with its kind (test or production, from the domain), whether
-  `profile.json` holds a key, whether it is a git repository, and what it holds.
+- **Accounts list**: every folder, whether `profile.json` holds a key, whether it is a git
+  repository, and what it holds. Only a folder whose name is not a domain is marked. Every
+  account is treated alike: no screen calls one production or test, and each push, publish or
+  run asks with what it will do and on which account. A copy to try things on is another script
+  or site with its own name (`sync-contacts-dev`), not another kind of account. (The AI panel's
+  agent still starts more carefully where the domain's first label is not dev, stg, staging, qa
+  or test: see its permission modes below.)
 - **Add a new account**: asks the domain, the git repository URL (clone; or an empty folder
   with `git init`) and the API key. The key is typed masked, stored in
   `accounts/<domain>/profile.json` with mode 0600, added to the repository's `.gitignore`
   and checked against the account (`GET /v2/user/me`): it shows who the key acts as and
   whether it is admin. The key is never printed or sent back to the page.
-- **Inside an account**: one tab per object type. Scripts and Sites compare the local folder
-  with the platform row by row (one folder, one platform record, matched by name) and offer
-  **Pull all** (platform → `accounts/<domain>/…`) and **Push all** (local → platform), or the
-  arrows on one row, each after a confirmation that says what is overwritten. A log shows every
-  step while the job runs. Plugins and virtual tours are compared only (their deploys stay with
+- **Inside an account**: one tab per object type. Scripts and Sites are a code editor: the
+  sidebar lists every folder and every record on the platform (one folder, one record, matched
+  by name; "local only" and "not pulled" mark the ones on one side), and **Pull** and **Push**
+  work on the open one, or on all of them from the `…` menu, each after a confirmation that says
+  what is overwritten. A log shows every step while the job runs. A site has a Code, Split and
+  Preview view of its page. Plugins and virtual tours are compared only (their deploys stay with
   `plugin deploy` and `vt pull`); "Other" lists the endpoints, webhooks and forms on the
   platform. The header checks or replaces the key and runs `git pull` and `git push` (refused
   when `profile.json` is not git-ignored).
+- **New** (the `+` in the sidebar of Scripts or Sites) asks for a name and turns it into the code
+  (`Sync Contacts` → `sync-contacts`: the folder, the `scriptCode` or `siteCode`, and a site's
+  address). A script starts from the `prolibu-scripts` template (`index.js` with an `ApiRun`
+  handler, `config.json`, `settings.json`, `README.md`); a site, from one Cobalt page in
+  `public/index.html` with `config.json` set to `Static`. It stays on this computer until Push. A
+  name the account already has is refused, so that Push cannot overwrite a record nobody pulled.
+- **Run** (scripts) runs the version on the account by its `_id`, as the `prolibu-scripts` skill
+  does, with the query typed in the run panel (`name=Ana&limit=5`, read as `eventData.query`).
+  First it builds the folder the way Push would, without writing `dist/`: a build that fails is
+  shown with its file and line, and nothing is sent. A script the account does not have, or whose
+  code differs from the folder's, asks whether to push it first ("Push and run") or to run the
+  account's version; when the account already has the folder's code, Run runs. The panel shows the
+  output, the error with its stack (a line of `dist/bundle.js` opens there), and the log lines of
+  that run; **Logs** lists the script's latest stored lines (`console.info`, `warn`, `error` and
+  failures, kept 7 days; `console.log` is never stored).
 
   | Tab | Pull writes | Push sends |
   |---|---|---|
