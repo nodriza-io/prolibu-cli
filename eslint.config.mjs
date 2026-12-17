@@ -6,7 +6,7 @@ import { defineConfig } from "eslint/config";
 export default defineConfig([
   {
     files: ["**/*.{js,mjs,cjs}"],
-    ignores: ["node_modules/**", "templates/**", "accounts/**"],
+    ignores: ["node_modules/**", "templates/**", "accounts/**", "cli/commands/ui/design/engine/**"],
     plugins: { js },
     extends: ["js/recommended"],
     rules: {

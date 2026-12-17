@@ -3,7 +3,8 @@
 //
 //   accounts/<domain>/scripts/<name>/   a script (index.js, lib/, config.json…)
 //   accounts/<domain>/sites/<name>/     a site (public/ is what the platform serves)
-//   accounts/<domain>/design/<name>/    a design draft: design.json and one HTML file per page
+//   accounts/<domain>/design/<name>/    a design draft: design.json and an editor document
+//                                       (document.json; older drafts: one HTML file per page)
 //
 // Nothing here leaves those folders. Key files (profile*.json), .prolibu-secrets, .git and
 // node_modules are never listed, read or written; a path with `..`, or one that a symlink takes
@@ -13,6 +14,7 @@ const path = require('path');
 const crypto = require('crypto');
 const info = require('../../core/accountInfo');
 const { ActionError } = require('../../core/accountActions');
+const design = require('./design');
 
 const KINDS = { scripts: 'scripts', sites: 'sites', design: 'design' };
 const NAME_RE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$/;
@@ -27,6 +29,8 @@ const DESIGN_TYPES = { layout: 'Layout', content: 'Content', snippet: 'Snippet' 
 const PAGE_RE = /^[A-Za-z0-9][A-Za-z0-9._-]*\.html$/;
 // A sheet in CSS pixels: Letter at 96 dpi. A snippet has a width and grows with its content.
 const SHEET = { width: 816, height: 1056 };
+// The design editor's page: Letter landscape (792 × 612).
+const DOC_SHEET = { width: 792, height: 612 };
 
 const fail = (message, status = 400) => Object.assign(new ActionError(message), { status });
 const blocked = (segment) => SKIP_DIRS.has(segment) || KEY_FILE.test(segment);
@@ -139,9 +143,31 @@ function listItems(rootDir, domain, kind) {
     .sort((a, b) => a.name.localeCompare(b.name));
 }
 
+// The designer brand a draft was made for: { workspace (24 hex), name }, or null.
+function designBrand(raw) {
+  if (!raw || typeof raw !== 'object' || !/^[a-f0-9]{24}$/i.test(String(raw.workspace || ''))) return null;
+  return { workspace: String(raw.workspace), name: typeof raw.name === 'string' ? raw.name.trim().slice(0, 120) : '' };
+}
+
 function designMeta(dir, name) {
   const json = readJson(path.join(dir, 'design.json')) || {};
   const type = DESIGN_TYPES[json.type] ? json.type : 'layout';
+  const title = typeof json.title === 'string' && json.title.trim() ? json.title.trim().slice(0, 120) : name;
+  // An editor document (document.json): its pages are shown as page-1.html, page-2.html…
+  if (design.hasDocument(dir)) {
+    const doc = design.readDocument(dir);
+    const pages = doc ? design.documentPages(doc) : [];
+    const st = statOrNull(path.join(dir, design.DOC_FILE));
+    return {
+      name, title, type, document: true,
+      width: (pages[0] && pages[0].width) || DOC_SHEET.width,
+      height: (pages[0] && pages[0].height) || DOC_SHEET.height,
+      brand: designBrand(json.brand),
+      pages: pages.map((p) => p.file),
+      pageNames: pages.map((p) => p.name),
+      mtime: st ? st.mtimeMs : 0,
+    };
+  }
   const size = (v, fallback) => (Number.isFinite(Number(v)) && Number(v) >= 200 && Number(v) <= 4000 ? Math.round(Number(v)) : fallback);
   let pages = [];
   let mtime = 0;
@@ -155,10 +181,11 @@ function designMeta(dir, name) {
   pages.sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
   return {
     name,
-    title: typeof json.title === 'string' && json.title.trim() ? json.title.trim().slice(0, 120) : name,
+    title,
     type,
     width: size(json.width, type === 'snippet' ? 720 : SHEET.width),
     height: type === 'snippet' && !json.height ? null : size(json.height, SHEET.height),
+    brand: designBrand(json.brand),
     pages,
     mtime,
   };
@@ -210,7 +237,9 @@ function starterPage({ title, type, width, height, kicker }) {
 `;
 }
 
-function createDesign(rootDir, domain, { title, type } = {}) {
+// brand: { workspace, name } from the designer's list (the server checks it), or nothing.
+// document: an empty editor document (design.newDocument); without it, the older HTML draft.
+function createDesign(rootDir, domain, { title, type, brand, document } = {}) {
   const clean = String(title || '').trim().slice(0, 80);
   if (!clean) throw fail('Give the design a name.');
   if (!DESIGN_TYPES[type]) throw fail('The type is layout, content or snippet.');
@@ -218,17 +247,28 @@ function createDesign(rootDir, domain, { title, type } = {}) {
   if (!slug) throw fail('Use letters or numbers in the name.');
   const dir = path.join(info.accountDir(rootDir, domain), KINDS.design, slug);
   if (lexists(dir)) throw fail(`design/${slug} already exists.`, 409);
-  const meta = { title: clean, type, width: type === 'snippet' ? 720 : SHEET.width, height: type === 'snippet' ? null : SHEET.height };
+  const meta = document ? { title: clean, type } : { title: clean, type, width: type === 'snippet' ? 720 : SHEET.width, height: type === 'snippet' ? null : SHEET.height };
+  if (designBrand(brand)) meta.brand = designBrand(brand);
   fs.mkdirSync(dir, { recursive: true });
   fs.writeFileSync(path.join(dir, 'design.json'), `${JSON.stringify(meta, null, 2)}\n`);
-  fs.writeFileSync(path.join(dir, 'page-1.html'), starterPage(meta));
+  if (document) design.writeDocument(dir, document);
+  else fs.writeFileSync(path.join(dir, 'page-1.html'), starterPage(meta));
   return designMeta(dir, slug);
+}
+
+// The brand a draft designs with, once its brand/ folder was written.
+function setDesignBrand(rootDir, domain, name, brand) {
+  const file = path.join(itemDir(rootDir, domain, 'design', name), 'design.json');
+  const json = readJson(file) || {};
+  json.brand = designBrand(brand);
+  fs.writeFileSync(file, `${JSON.stringify(json, null, 2)}\n`);
 }
 
 // One more page for a draft, on the same sheet, named after the next free number.
 function addPage(rootDir, domain, name) {
   const dir = itemDir(rootDir, domain, 'design', name);
   const meta = designMeta(dir, name);
+  if (meta.document) throw fail('The designer makes the pages of this draft: ask for them in the AI chat.');
   if (meta.type === 'snippet') throw fail('A snippet is one block: it has no pages to add.');
   if (meta.pages.length >= 200) throw fail('That is too many pages for one draft.');
   let n = meta.pages.length + 1;
@@ -260,12 +300,20 @@ function describeContext(rootDir, domain, raw) {
   let dir;
   try { dir = itemDir(rootDir, domain, raw.kind, raw.name); } catch { return null; }
   const out = { kind: raw.kind, name: raw.name };
+  const doc = raw.kind === 'design' && design.hasDocument(dir);
   if (typeof raw.file === 'string' && raw.file) {
-    try { if (statOrNull(resolveFile(dir, raw.file))) out.file = raw.file; } catch { /* not a file of this item */ }
+    if (doc) { if (designMeta(dir, raw.name).pages.includes(raw.file)) out.file = raw.file; } else {
+      try { if (statOrNull(resolveFile(dir, raw.file))) out.file = raw.file; } catch { /* not a file of this item */ }
+    }
   }
   const line = Number.parseInt(raw.line, 10);
   if (out.file && Number.isInteger(line) && line > 0 && line < 1e6) out.line = line;
   if (['code', 'split', 'preview'].includes(raw.view)) out.view = raw.view;
+  if (raw.kind === 'design') {
+    const { brand } = designMeta(dir, raw.name);
+    if (brand) out.brand = { ...brand, ready: Boolean(statOrNull(path.join(dir, 'brand', 'brand.json'))) };
+    if (doc) out.document = true;
+  }
   return out;
 }
 
@@ -282,7 +330,15 @@ function contextNote(domain, ctx) {
   const what = { scripts: 'script', sites: 'site', design: 'design draft' }[ctx.kind];
   const seeing = ctx.view === 'preview' || ctx.view === 'split' ? ' and is looking at its live preview, which reloads after each of your edits' : '';
   const file = ctx.file ? `, file ${folder}/${ctx.file}${ctx.line ? ` (cursor on line ${ctx.line})` : ''}` : '';
-  return `[Page context: the person has the ${what} "${ctx.name}" open in the page's editor (${folder}/)${file}${seeing}. "This file", "this ${ctx.kind === 'design' ? 'page' : what}" or "here" mean that. Edits you make there show up in the page right away.]`;
+  const b = ctx.brand;
+  if (ctx.kind === 'design' && ctx.document) {
+    const page = ctx.file ? `, viewing ${ctx.file}` : '';
+    if (!design.available()) return `[Page context: the person has the design draft "${ctx.name}" open in the Design tab (${folder}/). ${design.NOT_INSTALLED} Tell the person so; do not design it by editing its files.]`;
+    const missing = b && !b.ready ? ` Its brand "${b.name}" did not load: call mcp__designer__use_brand with brandId ${b.workspace} before designing.` : '';
+    return `[Page context: the person has the design draft "${ctx.name}" open in the Design tab (${folder}/)${page}. It is a design editor document (document.json) that the page draws as it changes: design it only with the mcp__designer__ tools, never by editing its files.${missing}]`;
+  }
+  const brand = b ? ` Its brand is "${b.name}" (workspace ${b.workspace}): ${b.ready ? `what the ✦ designer loads for it is in ${folder}/brand/` : `${folder}/brand/ is missing, so build it first with node .claude/skills/prolibu-designer-agent/scripts/designer.js context ${domain} --workspace ${b.workspace} --out ${folder}/brand`}.` : '';
+  return `[Page context: the person has the ${what} "${ctx.name}" open in the page's editor (${folder}/)${file}${seeing}. "This file", "this ${ctx.kind === 'design' ? 'page' : what}" or "here" mean that. Edits you make there show up in the page right away.${brand}]`;
 }
 
 // ─── Preview ─────────────────────────────────────────────────────────────────
@@ -352,6 +408,19 @@ function servePreview(res, pathname, { rootDir, secret }) {
   if (!m[5]) return redirect();
   let rel = rest.replace(/^\/+/, '');
   if (!rel || rel.endsWith('/')) rel += 'index.html';
+  // An editor document's pages are drawn on request by the editor's renderer.
+  if (kind === 'design' && design.hasDocument(root)) {
+    if (design.pageIndex(rel) < 0) return plain(404, 'Not found.');
+    if (!design.available()) return plain(503, design.NOT_INSTALLED);
+    return design.renderPage(root, rel).then((html) => {
+      if (html === null) return plain(404, 'Not found.');
+      const apiKey = info.isValidDomain(domain) ? info.readApiKey(rootDir, domain) : null;
+      if (apiKey && html.includes(apiKey)) return plain(404, "This page holds the account's API key, so it is not shown.");
+      const data = Buffer.from(withBridge(html));
+      res.writeHead(200, { ...PREVIEW_HEAD, 'Content-Type': 'text/html; charset=utf-8', 'Content-Length': data.length });
+      return res.end(data);
+    }, () => plain(500, 'This page could not be drawn.'));
+  }
   let file;
   try { file = resolveFile(root, rel); } catch { return plain(404, 'Not found.'); }
   let st = statOrNull(file);
@@ -376,7 +445,7 @@ function servePreview(res, pathname, { rootDir, secret }) {
 module.exports = {
   KINDS, DESIGN_TYPES, MAX_FILE,
   tree, readFile, writeFile, deleteItem,
-  listItems, listDesigns, createDesign, addPage, designMeta, itemDir,
+  listItems, listDesigns, createDesign, setDesignBrand, addPage, designMeta, itemDir,
   describeContext, contextNote,
   previewKey, previewPath, servePreview, withBridge,
 };

@@ -702,6 +702,8 @@
     <co-input id="dTitle" label="Name" placeholder="e.g. Main proposal, Thank-you snippet" required></co-input>
     <co-select id="dType" label="Type" options='[{"value":"layout","label":"Layout (proposal pages)"},{"value":"content","label":"Content (email body, landing)"},{"value":"snippet","label":"Snippet (one reusable block)"}]' value="layout"></co-select>
     <co-helper-text id="dTypeHelp" message="A layout is sized for paper or screen. A snippet is one block with no fixed height."></co-helper-text>
+    <co-select id="dBrand" label="Brand" placeholder="No brand" searchable clearable options='[]'></co-select>
+    <co-helper-text id="dBrandHelp" message=""></co-helper-text>
     <co-helper-text id="dError" status="error" hidden></co-helper-text>
   </div>
   <div slot="footer" class="modal-footer">
@@ -2360,17 +2362,45 @@
     }
   }
 
+  // The brands of the platform's ✦ designer, read once per account while the page is open.
+  const designBrands = new Map();
+  const BRAND_HELP = 'The AI designs with this brand\'s palette, fonts, logo, photos and guides, the same ones the ✦ designer uses on the platform.';
+  async function loadDesignBrands(domain) {
+    const sel = $('dBrand');
+    const help = $('dBrandHelp');
+    const show = (list, message, status = 'default') => {
+      sel.setAttribute('options', JSON.stringify(list.map((b) => ({ value: b.workspace, label: b.name }))));
+      sel.value = '';
+      sel.disabled = !list.length;
+      sel.setAttribute('placeholder', list.length ? 'No brand' : 'No brands');
+      help.setAttribute('status', status);
+      help.setAttribute('message', message);
+    };
+    if (designBrands.has(domain)) { const list = designBrands.get(domain); show(list, list.length ? BRAND_HELP : 'This account\'s designer has no brand guides yet.'); return; }
+    show([], 'Reading the designer\'s brands…');
+    sel.setAttribute('placeholder', 'Loading…');
+    try {
+      const { brands } = await api(`/api/accounts/${enc(domain)}/design/brands`);
+      designBrands.set(domain, brands);
+      if (current() && current().domain === domain) show(brands, brands.length ? BRAND_HELP : 'This account\'s designer has no brand guides yet.');
+    } catch (err) {
+      show([], /not found/i.test(err.message) ? 'The running server is older than this page: stop npm run ui and start it again to pick a brand.' : err.message, 'warning');
+    }
+  }
+
   async function submitDesign() {
     const acc = current();
     if (!acc) return;
     const title = inputValue('dTitle');
     const type = $('dType').value;
+    const brand = $('dBrand').value || undefined;
     showHelper('dError', '');
     if (!title) { showHelper('dError', 'Give the design a name.'); return; }
     $('dSubmit').disabled = true;
     try {
-      const r = await api(`/api/accounts/${enc(acc.domain)}/work/design`, { method: 'POST', body: { title, type } });
+      const r = await api(`/api/accounts/${enc(acc.domain)}/work/design`, { method: 'POST', body: { title, type, brand } });
       closeModal('designModal');
+      if (r.brandError) toast('Design created without its brand files', 'warning', `${r.brandError} Ask the AI to build them.`);
       await loadList(acc.domain, 'design');
       wbPick(acc.domain, 'design', r.name);
     } catch (err) {
@@ -2565,7 +2595,7 @@
     if (kind === 'design' && it.tree && it.tree.design) {
       const d = it.tree.design;
       const dt = DESIGN_TYPES.find((t) => t.value === d.type) || DESIGN_TYPES[0];
-      crumb += `<span class="nm">${esc(d.title || name)}</span><span class="sub">${esc(dt.label)} · ${d.width} × ${d.height}${d.pages ? ` · ${plural(d.pages.length, 'page')}` : ''}</span>`;
+      crumb += `<span class="nm">${esc(d.title || name)}</span><span class="sub">${esc(dt.label)} · ${d.width} × ${d.height}${d.pages ? ` · ${plural(d.pages.length, 'page')}` : ''}${d.brand ? ` · ${esc(d.brand.name)}` : ''}</span>`;
     } else {
       crumb += `<span class="nm">${esc(name)}</span>`;
       if (it.file) {
@@ -2714,7 +2744,7 @@
         for (let i = 0; i < pages.length; i++) {
           barHtml += `<span class="pg${pages[i] === page ? ' on' : ''}" data-act="page" data-page="${esc(pages[i])}">${i + 1}</span>`;
         }
-        barHtml += `<span class="pg" data-act="page-add"><co-icon name="plus" size="12"></co-icon></span>`;
+        if (!design.document) barHtml += `<span class="pg" data-act="page-add"><co-icon name="plus" size="12"></co-icon></span>`;
         barHtml += '</div>';
       }
       morph(wb.el.pvBar, barHtml);
@@ -2723,17 +2753,22 @@
       if (wb.origin === null) {
         stageHtml = '<div class="pv-stage wait"><co-loader></co-loader></div>';
       } else if (!tree || !tree.preview || !pages.length) {
-        stageHtml = '<co-empty-state icon="pen-nib" heading="Nothing to preview yet" description="The design has no pages."></co-empty-state>';
+        stageHtml = design && design.document && tree && tree.preview
+          ? '<co-empty-state icon="pen-nib" heading="No pages yet" description="Press Design with AI and tell the designer what to make: a cover, a full proposal, one page."></co-empty-state>'
+          : '<co-empty-state icon="pen-nib" heading="Nothing to preview yet" description="The design has no pages."></co-empty-state>';
       } else {
         let sheetsHtml = '';
         for (const pg of pages) {
           const src = wb.origin ? `${wb.origin}${tree.preview}${enc(pg)}` : `${tree.preview}${enc(pg)}`;
           const sb = wb.origin ? 'allow-scripts allow-same-origin allow-forms allow-popups allow-modals allow-downloads' : 'allow-scripts allow-forms allow-popups allow-modals allow-downloads';
-          sheetsHtml += `<div class="sheet${pg === page ? ' on' : ''}" data-k="p:${esc(pg)}" data-page="${esc(pg)}"><div class="cap">${esc(pg)}</div><div class="paper"><iframe data-pv="page" data-page="${esc(pg)}" src="${esc(src)}" sandbox="${sb}" referrerpolicy="no-referrer"></iframe></div></div>`;
+          const cap = (design.pageNames && design.pageNames[pages.indexOf(pg)]) || pg;
+          sheetsHtml += `<div class="sheet${pg === page ? ' on' : ''}" data-k="p:${esc(pg)}" data-page="${esc(pg)}"><div class="cap">${esc(cap)}</div><div class="paper"><iframe data-pv="page" data-page="${esc(pg)}" src="${esc(src)}" sandbox="${sb}" referrerpolicy="no-referrer"></iframe></div></div>`;
         }
         stageHtml = `<div class="sheets" data-k="design:${esc(domain)}/${esc(name)}">${sheetsHtml}</div>`;
       }
       morph(wb.el.pvStage, stageHtml);
+      // New sheets get their size now: the stage's ResizeObserver only fires when the stage resizes.
+      layoutSheets();
 
       paint(wb.el.pvFoot, '<span class="r">Draft on this computer only</span>');
       return;
@@ -2977,8 +3012,8 @@
         if (a === 'tree-reload' && c) { const it = wbItem(c.domain, c.kind, c.name); it.tree = null; it.err = null; loadTree(c.domain, c.kind, c.name); return; }
         if (a === 'file-reload' && c) { const rec = recOf(c, act.dataset.file || (c.it && c.it.file)); if (rec) { rec.err = null; loadRec(rec); } return; }
         if (a === 'boot') { wb.bootErr = ''; const rec = c && c.it && c.it.file ? recOf(c, c.it.file) : null; bootEditor().then(() => { if (rec) loadRec(rec); }); return; }
-        if (a === 'new-design') { openModal('designModal'); setTimeout(() => $('dTitle') && $('dTitle').setFocus && $('dTitle').setFocus(), 150); return; }
-        if (a === 'ai') { setAiOpen(true); return; }
+        if (a === 'new-design') { const acc = current(); if (acc) loadDesignBrands(acc.domain); setInput('dTitle', ''); showHelper('dError', ''); openModal('designModal'); setTimeout(() => $('dTitle') && $('dTitle').setFocus && $('dTitle').setFocus(), 150); return; }
+        if (a === 'ai') { if (c && c.kind === 'design') designWithAi(c); else setAiOpen(true); return; }
         if (a === 'pv-reload') { wb.pending.clear(); reloadPreview(); return; }
         if (a === 'pv-open' && c && c.it) {
           const it = wbItem(c.domain, c.kind, c.name);
@@ -3269,7 +3304,8 @@
     if (ai.domain && ai.domain !== c.domain) return null;
     const it = c.it;
     const ctx = { kind: c.kind, name: c.name };
-    if (it.file) ctx.file = it.file;
+    // An editor document's pages are not files: the designer is told the page in view.
+    if (c.kind === 'design' && it.tree.design && it.tree.design.document) { if (it.page) ctx.file = it.page; } else if (it.file) ctx.file = it.file;
     if (wb.editor && wb.shown && wb.shown === recOf(c, it.file)) {
       const pos = wb.editor.getPosition();
       if (pos) ctx.line = pos.lineNumber;
@@ -5025,6 +5061,24 @@
     if (!opts.noRoute) writeRoute();
   }
   $('aiBtn').addEventListener('click', () => setAiOpen(!ai.open));
+
+  // "Design with AI": the draft's own topic (found by its resource, made the first time), open and
+  // ready to type in, so the person never lands on an empty topic list.
+  async function designWithAi(c) {
+    setAiOpen(true);
+    const resource = `design/${c.name}`;
+    try {
+      await loadTopics(c.domain);
+      let t = (ai.topics || []).find((x) => (x.resources || []).includes(resource));
+      if (!t) {
+        const meta = (wbListOf(c.domain, 'design').data || []).find((d) => d.name === c.name);
+        t = await api(`/api/accounts/${enc(c.domain)}/ai/topics`, { method: 'POST', body: { title: `Design: ${meta ? meta.title : c.name}`, resources: [resource] } });
+        await loadTopics(c.domain);
+      }
+      if (ai.topic !== t.slug) await openTopic(t.slug);
+      setTimeout(() => { const el = draftArea(); if (el) el.focus(); }, 150);
+    } catch (err) { toast('Could not open the design\'s AI topic', 'error', err.message); }
+  }
 
   async function loadTopics(domain) {
     const r = await api(`/api/accounts/${enc(domain)}/ai/topics`);

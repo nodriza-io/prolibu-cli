@@ -180,3 +180,6 @@ This skill writes **only local files** under `accounts/<domain>/assets/`; it nev
 Prolibu API. Applying the brand to the account's appearance is `prolibu-account-branding`; to a
 site, a template or a campaign, their skills,
 which follow [`../_shared/WRITE-FLOW.md`](../_shared/WRITE-FLOW.md).
+
+To put a brand's colors, fonts and logo into the AI designer of the design editor, turn them into
+a `Marca · <brand>` skill's design-tokens block with `prolibu-designer-agent`.
