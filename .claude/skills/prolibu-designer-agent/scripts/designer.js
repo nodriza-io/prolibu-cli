@@ -772,28 +772,14 @@ async function cmdBrands(client) {
   return { brands: await designerBrands(client) };
 }
 
-const LOGO_EXT = { png: 'png', jpeg: 'jpg', 'svg+xml': 'svg', webp: 'webp' };
-// The editor's base tokens (type scale t1…, p1…, spacing, radii) that every brand merges over;
-// copied from design-studio .claude/skills/composing-editor-pages/foundations/tokens.base.json.
-const BASE_TOKENS_FILE = path.join(__dirname, '..', 'references', 'editor-base-tokens.json');
-
-/** Same merge as the editor (mergeAgentTokens): per group, the brand's keys over the base's. */
-function mergeTokenGroups(base, brand) {
-  const out = { ...base };
-  for (const [group, values] of Object.entries(brand || {})) {
-    const prev = out[group];
-    out[group] = prev && typeof prev === 'object' && values && typeof values === 'object' ? { ...prev, ...values } : values;
-  }
-  return out;
-}
 const fileSlug = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
   .replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 50) || 'skill';
 
 /**
  * Writes into `out` (a folder inside accounts/<domain>/) what the designer loads for a workspace,
- * read from the same menu the editor reads: brand.json (palette, fonts, logos, the skills),
- * skills/*.md (each text the way the model gets it) and photos.json (public photos and videos
- * with their descriptions). Embedded logos become files. The folder is replaced on every run.
+ * read from the same menu the editor reads: brand.json (the brand's own tokens, unmerged, its
+ * skills), assets.json (the brand's photos and videos, as the menu lists them) and skills/*.md
+ * (each text the way the model gets it). The folder is replaced on every run.
  */
 async function brandContext(client, { rootDir, domain, workspace, out }) {
   if (!ID_RE.test(String(workspace || ''))) throw new UsageError('--workspace takes the brand\'s workspace _id (24 hex).');
@@ -818,49 +804,30 @@ async function brandContext(client, { rootDir, domain, workspace, out }) {
   fs.rmSync(dir, { recursive: true, force: true });
   fs.mkdirSync(path.join(dir, 'skills'), { recursive: true });
 
-  // Embedded logos (data: URLs up to 200 KB) become files so a page links them like any image.
-  const block = b.brand && b.brand.tokens ? JSON.parse(JSON.stringify(b.brand.tokens)) : null;
-  const merged = mergeTokenGroups(JSON.parse(fs.readFileSync(BASE_TOKENS_FILE, 'utf8')), block && block.tokens);
-  const logos = [];
-  for (const [key, logo] of Object.entries(merged.logo || {})) {
-    const m = /^data:image\/(png|jpeg|svg\+xml|webp);base64,(.+)$/.exec(String(logo && logo.src));
-    if (m) {
-      const file = `logo-${fileSlug(key)}.${LOGO_EXT[m[1]]}`;
-      fs.writeFileSync(path.join(dir, file), Buffer.from(m[2], 'base64'));
-      logo.src = file;
-    }
-    logos.push({ key, src: logo.src, width: logo.width, height: logo.height });
-  }
-
   const skills = listed.map((s, i) => {
     const text = texts.get(String(s.id));
     const file = `skills/${String(i + 1).padStart(2, '0')}-${fileSlug(s.name)}.md`;
-    const when = s.alwaysOn ? 'Always loaded for this brand.' : `Load it when: ${s.classification || '(no classification)'}`;
-    const body = text === undefined ? '(The profile user cannot read this skill: its text is missing here.)'
-      : text.length > tokens.MAX_SKILL_TEXT ? `${text.slice(0, tokens.MAX_SKILL_TEXT)}\n\n(…recortado)` : text;
-    fs.writeFileSync(path.join(dir, file), `# ${s.name}\n\n${s.general ? 'General rule, for every brand.' : 'Of this brand.'} ${when}\n\n${body}\n`);
-    return { name: s.name, file, alwaysOn: !!s.alwaysOn, general: !!s.general, classification: s.classification || null, readable: text !== undefined };
+    if (text !== undefined) fs.writeFileSync(path.join(dir, file), text.length > tokens.MAX_SKILL_TEXT ? `${text.slice(0, tokens.MAX_SKILL_TEXT)}\n\n(…recortado)` : text);
+    return { id: String(s.id), name: s.name, file: text === undefined ? null : file, alwaysOn: !!s.alwaysOn, general: !!s.general, classification: s.classification || null };
   });
+  const assets = Array.isArray(b.assets) ? b.assets : [];
+  fs.writeFileSync(path.join(dir, 'assets.json'), `${JSON.stringify(assets, null, 2)}\n`);
 
-  const photos = (b.assets || []).map((a) => ({ url: a.url, family: a.family, path: a.path, mimeType: a.mimeType, description: a.description || '' }))
-    .concat(((block && block.photos) || []).map((url) => ({ url, family: 'Image', path: null, mimeType: null, description: '(listed in the brand guide)' })));
-  fs.writeFileSync(path.join(dir, 'photos.json'), `${JSON.stringify(photos, null, 2)}\n`);
-
+  const block = b.brand && b.brand.tokens ? b.brand.tokens : null;
   const summary = {
     folder: rel,
     readAt: new Date().toISOString(),
     workspace: b.workspace || null,
-    brand: b.brand ? { guide: b.brand.name, palette: b.brand.tokens ? 'valid' : 'base palette', warning: b.brand.warning || null } : null,
-    tokens: merged,
-    logos,
+    brand: b.brand ? { guide: b.brand.name, palette: block ? 'valid' : 'base palette', warning: b.brand.warning || null } : null,
+    tokens: block ? block.tokens || null : null,
     skills,
-    photos: { file: 'photos.json', images: photos.filter((p) => p.family === 'Image').length, videos: photos.filter((p) => p.family === 'Video').length, truncated: !!b.assetsTruncated },
+    assets: { file: 'assets.json', images: assets.filter((a) => a.family === 'Image').length, videos: assets.filter((a) => a.family === 'Video').length, truncated: !!b.assetsTruncated },
   };
   fs.writeFileSync(path.join(dir, 'brand.json'), `${JSON.stringify(summary, null, 2)}\n`);
   return {
     ...summary,
-    tokens: Object.keys(merged),
-    nextStep: `Paths are relative to ${rel}/. Read brand.json (its tokens are the editor's base merged with the brand's: the names the guides use, such as t5, p3 or fondo, are keys there) and every always-on skill; read the other skills whose "Load it when" fits the page; pick photos from photos.json by description and use their url as is.`,
+    tokens: summary.tokens ? Object.keys(summary.tokens) : [],
+    nextStep: `The Design tab of "prolibu ui" designs with this folder: a draft made for the brand keeps it in its brand/ folder, and the ✦ designer's tools read it there.`,
   };
 }
 

@@ -90,21 +90,30 @@ Output is JSON. Exit codes: 0 ok, 1 API error, 2 usage error (nothing sent), 3 b
 
 ## A local design draft with a brand
 
-The CLI page's Design tab (`npm run ui`) makes drafts in `accounts/<domain>/design/<name>/`. A
-draft created with a brand has `"brand": { "workspace", "name" }` in `design.json` and a `brand/`
-folder written by `context`, read from the same menu the editor reads:
+The CLI page's Design tab (`npm run ui`) designs the way the editor's ✦ does. A draft in
+`accounts/<domain>/design/<name>/` is a design editor document (`document.json`, pages and
+nodes); its topic in the AI panel has the ✦'s own tools (`mcp__designer__insert_pages`,
+`read_page`, `replace_node`…), its production instructions and, with each message, the editor's
+context (page in view, pages, brand). The page draws each page with the editor's renderer.
 
-- `brand.json`: the workspace, the guide, the skills (`alwaysOn`, `classification`, `file`) and
-  `tokens` = the editor's base (`references/editor-base-tokens.json`: type scale `t1`…, `p1`…,
-  spacing, radii) merged per group with the brand's, the way the editor merges them. So the
-  names the guides use (`t5`, `p3`, `fondo`, `titulo`) are keys there. Embedded logos become
-  `logo-<key>.<ext>` files.
-- `skills/NN-<name>.md`: each text as the model gets it (no tokens block, cut at 24,000).
-- `photos.json`: the public photos and videos with their descriptions, plus the guide's `photos`.
+The tools, the knowledge and the renderer come from the private design-studio repo, so this
+public repo never holds them: `npm run design:sync` downloads them into
+`cli/commands/ui/design/engine/` (git-ignored) from a release of design-studio, with the GitHub
+CLI of someone who has access to it. Without it, the tab says so instead of designing. To update
+that release from the editor's code: `npm run design:sync -- --design-studio <checkout>
+--doc-render <clone> --publish`.
+
+A draft created with a brand has `"brand": { "workspace", "name" }` in `design.json` and a
+`brand/` folder written by `context`, read from the same menu the editor reads:
+
+- `brand.json`: the workspace, the guide, the skills (`id`, `alwaysOn`, `classification`, `file`)
+  and the brand's own `tokens`, unmerged (the engine merges them over the editor's base).
+- `skills/NN-<name>.md`: each text as the model gets it (no tokens block, cut at 24,000);
+  `use_design_skills` reads them.
+- `assets.json`: the brand's photos and videos as the menu lists them; `list_assets` reads it.
 
 `context` reads only; it replaces its own folder (one with `brand.json`) and refuses any other.
-Run it again to refresh a draft's brand. The editor's base tokens are a copy: when the editor
-changes its scale, copy `foundations/tokens.base.json` from design-studio again.
+The designer's `use_brand` runs it again for the draft.
 
 ## How the platform behaves
 

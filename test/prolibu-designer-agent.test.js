@@ -416,22 +416,19 @@ describe('a brand for a local design draft', () => {
     expect(writes()).toEqual([]);
   });
 
-  test('context writes what the designer loads: merged tokens, logo file, skill texts, photos', async () => {
+  test('context writes what the designer loads, as the menu gives it: tokens, skill texts, assets', async () => {
     expect(await run(['context', '--workspace', WS, '--out', OUT])).toBe(0);
     const brand = JSON.parse(fs.readFileSync(path.join(outDir(), 'brand.json'), 'utf8'));
     expect(brand.workspace).toEqual({ id: WS, name: 'Acme' });
-    expect(brand.tokens.color.primary).toBe('#112233');
-    expect(brand.tokens.color.linea).toBe('#e5e5e5'); // the editor's base under the brand's
-    expect(brand.tokens.type.t5.size).toBe(36);
-    expect(brand.tokens.logo.main.src).toBe('logo-main.png');
-    expect(fs.readFileSync(path.join(outDir(), 'logo-main.png')).toString('base64')).toBe(LOGO);
+    // The brand's own tokens, unmerged: the editor's engine merges them over its base.
+    expect(brand.tokens).toEqual({ color: { primary: '#112233' }, logo: { main: { src: `data:image/png;base64,${LOGO}`, width: 10, height: 10 } } });
+    expect(brand.skills.map((s) => [s.id, s.alwaysOn, s.classification])).toEqual([[BRAND, true, 'brand'], [GENERAL, false, 'prices']]);
     const guide = fs.readFileSync(path.join(outDir(), brand.skills[0].file), 'utf8');
-    expect(guide).toMatch(/Always loaded/);
     expect(guide).toMatch(/Guide/);
     expect(guide).not.toMatch(/design-tokens/);
-    expect(fs.readFileSync(path.join(outDir(), brand.skills[1].file), 'utf8')).toMatch(/Load it when: prices/);
-    const photos = JSON.parse(fs.readFileSync(path.join(outDir(), 'photos.json'), 'utf8'));
-    expect(photos.map((p) => p.url)).toEqual(['https://cdn.example.com/a.jpg', 'https://cdn.example.com/p.jpg']);
+    const assets = JSON.parse(fs.readFileSync(path.join(outDir(), 'assets.json'), 'utf8'));
+    expect(assets).toEqual(state.catalog.body.assets);
+    expect(brand.assets).toMatchObject({ file: 'assets.json', images: 1, videos: 0 });
     expect(writes()).toEqual([]);
   });
 

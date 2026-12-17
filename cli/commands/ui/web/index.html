@@ -2744,7 +2744,7 @@
         for (let i = 0; i < pages.length; i++) {
           barHtml += `<span class="pg${pages[i] === page ? ' on' : ''}" data-act="page" data-page="${esc(pages[i])}">${i + 1}</span>`;
         }
-        barHtml += `<span class="pg" data-act="page-add"><co-icon name="plus" size="12"></co-icon></span>`;
+        if (!design.document) barHtml += `<span class="pg" data-act="page-add"><co-icon name="plus" size="12"></co-icon></span>`;
         barHtml += '</div>';
       }
       morph(wb.el.pvBar, barHtml);
@@ -2753,13 +2753,16 @@
       if (wb.origin === null) {
         stageHtml = '<div class="pv-stage wait"><co-loader></co-loader></div>';
       } else if (!tree || !tree.preview || !pages.length) {
-        stageHtml = '<co-empty-state icon="pen-nib" heading="Nothing to preview yet" description="The design has no pages."></co-empty-state>';
+        stageHtml = design && design.document && tree && tree.preview
+          ? '<co-empty-state icon="pen-nib" heading="No pages yet" description="Press Design with AI and tell the designer what to make: a cover, a full proposal, one page."></co-empty-state>'
+          : '<co-empty-state icon="pen-nib" heading="Nothing to preview yet" description="The design has no pages."></co-empty-state>';
       } else {
         let sheetsHtml = '';
         for (const pg of pages) {
           const src = wb.origin ? `${wb.origin}${tree.preview}${enc(pg)}` : `${tree.preview}${enc(pg)}`;
           const sb = wb.origin ? 'allow-scripts allow-same-origin allow-forms allow-popups allow-modals allow-downloads' : 'allow-scripts allow-forms allow-popups allow-modals allow-downloads';
-          sheetsHtml += `<div class="sheet${pg === page ? ' on' : ''}" data-k="p:${esc(pg)}" data-page="${esc(pg)}"><div class="cap">${esc(pg)}</div><div class="paper"><iframe data-pv="page" data-page="${esc(pg)}" src="${esc(src)}" sandbox="${sb}" referrerpolicy="no-referrer"></iframe></div></div>`;
+          const cap = (design.pageNames && design.pageNames[pages.indexOf(pg)]) || pg;
+          sheetsHtml += `<div class="sheet${pg === page ? ' on' : ''}" data-k="p:${esc(pg)}" data-page="${esc(pg)}"><div class="cap">${esc(cap)}</div><div class="paper"><iframe data-pv="page" data-page="${esc(pg)}" src="${esc(src)}" sandbox="${sb}" referrerpolicy="no-referrer"></iframe></div></div>`;
         }
         stageHtml = `<div class="sheets" data-k="design:${esc(domain)}/${esc(name)}">${sheetsHtml}</div>`;
       }
@@ -3301,7 +3304,8 @@
     if (ai.domain && ai.domain !== c.domain) return null;
     const it = c.it;
     const ctx = { kind: c.kind, name: c.name };
-    if (it.file) ctx.file = it.file;
+    // An editor document's pages are not files: the designer is told the page in view.
+    if (c.kind === 'design' && it.tree.design && it.tree.design.document) { if (it.page) ctx.file = it.page; } else if (it.file) ctx.file = it.file;
     if (wb.editor && wb.shown && wb.shown === recOf(c, it.file)) {
       const pos = wb.editor.getPosition();
       if (pos) ctx.line = pos.lineNumber;

@@ -26,7 +26,7 @@ function blockText(content) {
 
 const clip = (s, max = TOOL_TEXT_MAX) => (s.length > max ? `${s.slice(0, max)}… [${s.length - max} more chars]` : s);
 
-function systemAppend({ domain, production, topic, seed }) {
+function systemAppend({ domain, production, topic, seed, designer }) {
   const lines = [
     'You are the AI panel inside the Prolibu CLI local web page (a browser, not a terminal).',
     `The person is working on the Prolibu account ${domain} (${production ? 'a PRODUCTION account: every write needs a clear warning and an explicit yes' : 'a test account'}).`,
@@ -34,14 +34,15 @@ function systemAppend({ domain, production, topic, seed }) {
     'Follow AGENTS.md: pick the prolibu-* skill for the task and follow .claude/skills/_shared/WRITE-FLOW.md before writing to the account.',
     'Keep replies short and concrete. Use AskUserQuestion when you need a decision from the person.',
     'The page has a code editor for scripts and sites, a live preview of a site, a Design tab and a Data model tab. A message may start with a [Page context: …] line naming what the person has open: treat it as what "this file", "this page" or "this object" means.',
-    `Design drafts for proposals live in accounts/${domain}/design/<name>/: design.json ({ "title", "type": "layout" | "content" | "snippet", "width", "height" in px; a snippet has "height": null) and one self-contained HTML file per page (page-1.html, page-2.html…), each exactly width × height px with its CSS inline and its images inside the draft folder (or the brand's photo URLs). The Design tab shows those pages as you write them. A draft is a local design to review: the platform's API cannot create or edit a design (see prolibu-document-design), so never present a draft as published.`,
-    `A draft made for a brand has "brand": { "workspace", "name" } in design.json and a brand/ folder with what the platform's ✦ designer loads for that brand (prolibu-designer-agent): brand.json (its tokens are the editor's base merged with the brand's colors, fonts, logos, type scale t1… p1…, spacing and radii, under the names the guides use), skills/*.md (the brand guide and its rules: read every always-on one, and the others whose "Load it when" fits the page) and photos.json (public photos with their descriptions: pick by description and use the url as is). Design as that designer would: only the brand's colors, fonts (load them from Google Fonts), logos and photos, following its guides. Functional pages (quote, payments, signature, approval) are inserted by the editor, never designed. To refresh the brand, run designer.js context again with the same --out.`,
+    `Design drafts for proposals live in accounts/${domain}/design/<name>/ (the Design tab). A draft is a design editor document (document.json, with design.json and, for a brand, a brand/ folder) that only the ✦ designer's tools change: its topic in the AI panel has them. Older drafts have one HTML file per page instead.`,
     `Custom objects and custom fields are edited in the Data model tab, one file per object: accounts/${domain}/objects/<Object>.json = { "object", "kind": "custom" (a custom object) | "standard" (an object of the platform), "version" (written by Pull and Publish: never edit it), "fields": { "<key>": { "label", "type", … } } }. A standard object also has "overrides": fields at the record's root, or the rules of a built-in field. Nested keys are dotted ("lost.reason"); lists are written ["string"]; leave out isCustomField. Field attributes are the ones in prolibu-custom-fields (label, type, enum, ref, required, unique, index, description, default, dependsOn…). To add fields to an object without a file, create it in this format with "version": null; to start a custom object, "kind": "custom". The tab shows your edits as you save them and checks them. Never publish from this page (no customfields.js apply, no ./prolibu object commands): publishing restarts the account once per object, so the person reviews the changes and presses Publish in the tab.`,
     '',
     `Topic: "${topic.title}" (files in accounts/${domain}/ai/${topic.slug}/: subject.md, summary.md).`,
   ];
   if (topic.subject && topic.subject.trim()) lines.push('', 'subject.md:', topic.subject.trim());
   if (topic.summary && topic.summary.trim()) lines.push('', 'Context from earlier sessions (summary.md):', topic.summary.trim());
+  // A design draft's topic: you are the editor's ✦ designer, with its tools and instructions.
+  if (designer) lines.push('', designer.instructions());
   if (seed && seed.length) {
     lines.push('', 'The last exchanges of this topic (other sessions, maybe other people):');
     for (const m of seed) lines.push(`${m.role === 'user' ? `User (${m.who || '?'})` : 'Assistant'}: ${clip(String(m.text || ''), 1200)}`);
@@ -105,7 +106,10 @@ function createSession(opts) {
   };
 
   async function run() {
-    const { query } = await import('@anthropic-ai/claude-agent-sdk');
+    const sdk = await import('@anthropic-ai/claude-agent-sdk');
+    const { query } = sdk;
+    // The design editor's tools, in process; they only change the draft's document.
+    const designer = opts.designer ? await opts.designer.mcpServer(sdk, require('zod')) : null;
     q = query({
       prompt: input(),
       options: {
@@ -123,6 +127,7 @@ function createSession(opts) {
         abortController: abort,
         canUseTool,
         hooks,
+        ...(designer ? { mcpServers: { designer }, allowedTools: ['mcp__designer'] } : {}),
         ...(opts.model ? { model: opts.model } : {}),
         ...(opts.effort ? { effort: opts.effort } : {}),
       },

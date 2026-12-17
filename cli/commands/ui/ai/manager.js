@@ -11,6 +11,7 @@ const { contextNote } = require('../workspace');
 
 const BUFFER_MAX = 4000;
 const POLL_WAIT_MS = 20000;
+const DRAFT_RE = /^design\/([A-Za-z0-9][A-Za-z0-9._-]{0,99})$/;
 const SEED_TURNS = 10;
 const THINK_MAX = 20000; // characters of one reasoning step kept while the turn runs
 const USAGE_MIN_MS = 10000; // the plan windows are asked again no sooner than this
@@ -39,6 +40,7 @@ function claudePlan() {
 
 function createManager({ rootDir, runtimeFactory, authStatus = claudeAuthStatus, usageProbe = null, usageMinMs = USAGE_MIN_MS }) {
   const live = new Map();
+  let designerFor = null;
   const limits = {}; // rateLimitType → latest info (the Claude account's windows, shared by every topic)
   let models = null; // last catalog the runtime reported
   let claudeAccount = null; // last accountInfo() the runtime reported
@@ -125,6 +127,10 @@ function createManager({ rootDir, runtimeFactory, authStatus = claudeAuthStatus,
     const topic = topics.getTopic(rootDir, domain, slug);
     if (!topic) throw new Error(`No topic '${slug}'.`);
     const secret = info.readApiKey(rootDir, domain);
+    // A topic made for a design draft designs it with the editor's ✦ tools (design/index.js).
+    const draft = (topic.resources || []).map((r) => DRAFT_RE.exec(String(r))).find(Boolean);
+    let designer = null;
+    if (draft && designerFor) { try { designer = designerFor(domain, draft[1]); } catch { /* the draft is gone */ } }
     const entry = {
       domain, slug, events: carry ? carry.events : (existing ? existing.events : []), seq: carry ? carry.seq : (existing ? existing.seq : 0), waiters: [], turn: null, secret, init: null,
       // What the page sends wins, including an explicit "Default" (null); the topic's saved choice is the fallback.
@@ -139,14 +145,19 @@ function createManager({ rootDir, runtimeFactory, authStatus = claudeAuthStatus,
       topic: { slug, title: topic.title, subject: topic.subject, summary: topic.summary },
       seed: topic.messages.slice(-SEED_TURNS).map((m) => ({ role: m.role, who: m.who, text: m.attachments && m.attachments.length ? `${m.text} [${m.attachments.length} image(s) attached: ${m.attachments.map((a) => `ai/${slug}/attachments/${a.file}`).join(', ')}]` : m.text })),
       permissionMode: entry.permissionMode, scopeEdits: entry.scopeEdits, model: entry.model || undefined, effort: entry.effort || undefined,
+      ...(designer ? { designer } : {}),
       onEvent: (event) => handle(entry, event),
     });
+    entry.designer = designer;
+    entry.draft = designer ? draft[1] : null;
     live.set(k, entry);
     return entry;
   }
 
   return {
     who,
+    // The server's factory of a draft's designer: (domain, name) → designer, or null.
+    useDesigners(fn) { designerFor = fn; },
     status(domain, slug) {
       const entry = live.get(key(domain, slug));
       if (!entry) return { active: false };
@@ -193,7 +204,15 @@ function createManager({ rootDir, runtimeFactory, authStatus = claudeAuthStatus,
       topics.appendMessage({ rootDir, domain, slug, session: entry.session, secret: entry.secret, message: { role: 'user', who, text: clean, attachments: attached, context } });
       entry.turn = { text: '', tools: [], requests: [], steps: [] };
       record(entry, { type: 'turn.start', who, text: topics.redact(clean, entry.secret), attachments: attached, context: context || undefined });
-      const note = contextNote(domain, context);
+      let note = contextNote(domain, context);
+      if (entry.designer) {
+        // Like the editor: every message starts a turn that reads the guide's base again, and
+        // carries the page in view, the pages and the brand.
+        await entry.designer.newTurn();
+        const viewing = context && context.kind === 'design' && context.name === entry.draft ? context.file : null;
+        const host = await entry.designer.context(viewing).catch(() => '');
+        if (host) note = `${note ? `${note}\n\n` : ''}[Design editor context]\n${host}`;
+      }
       entry.runtime.send(note ? `${note}\n\n${clean}` : clean, images.map((im) => ({ mediaType: im.mediaType, data: im.data })));
       return { seq: entry.seq };
     },

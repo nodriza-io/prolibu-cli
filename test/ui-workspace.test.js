@@ -5,6 +5,9 @@ const path = require('path');
 
 const info = require('../cli/core/accountInfo');
 const workspace = require('../cli/commands/ui/workspace');
+const design = require('../cli/commands/ui/design');
+
+const withEngine = design.available() ? it : it.skip;
 const { createServer } = require('../cli/commands/ui/server');
 
 const DOMAIN = 'qa.prolibu.com';
@@ -190,35 +193,57 @@ describe('ui workspace: files, design drafts and previews', () => {
     expect(fs.readFileSync(acc('scripts', 'welcome', 'lib', 'util.js'), 'utf8')).toBe(text);
   });
 
-  it('creates and lists design drafts', async () => {
+  it('lists and previews older HTML drafts: design.json and one file per page', async () => {
     expect((await call(`/api/accounts/${DOMAIN}/work/design`)).data.designs).toEqual([]);
-    const made = await call(`/api/accounts/${DOMAIN}/work/design`, { method: 'POST', body: { title: 'Propuesta Verano 2027', type: 'layout' } });
-    expect(made.status).toBe(201);
-    expect(made.data).toMatchObject({ name: 'propuesta-verano-2027', title: 'Propuesta Verano 2027', type: 'layout', width: 816, height: 1056, pages: ['page-1.html'] });
-    expect(fs.readFileSync(acc('design', 'propuesta-verano-2027', 'page-1.html'), 'utf8')).toContain('Propuesta Verano 2027');
-    const snippet = await call(`/api/accounts/${DOMAIN}/work/design`, { method: 'POST', body: { title: 'Garantía', type: 'snippet' } });
-    expect(snippet.data).toMatchObject({ name: 'garantia', type: 'snippet', width: 720, height: null });
-    expect((await call(`/api/accounts/${DOMAIN}/work/design`, { method: 'POST', body: { title: 'Garantía', type: 'snippet' } })).status).toBe(409);
-    expect((await call(`/api/accounts/${DOMAIN}/work/design`, { method: 'POST', body: { title: 'X', type: 'poster' } })).status).toBe(400);
-    expect((await call(`/api/accounts/${DOMAIN}/work/design`, { method: 'POST', body: { title: '  ', type: 'layout' } })).status).toBe(400);
-    put('design/propuesta-verano-2027/page-10.html', '<html><head></head><body>10</body></html>');
-    put('design/propuesta-verano-2027/page-2.html', '<html><head></head><body>2</body></html>');
+    put('design/viejo/design.json', JSON.stringify({ title: 'Viejo', type: 'layout' }));
+    put('design/viejo/page-1.html', '<html><head></head><body>1</body></html>');
+    put('design/viejo/page-10.html', '<html><head></head><body>10</body></html>');
+    put('design/viejo/page-2.html', '<html><head></head><body>2</body></html>');
     const list = await call(`/api/accounts/${DOMAIN}/work/design`);
-    expect(list.data.designs.map((d) => d.name)).toEqual(['garantia', 'propuesta-verano-2027']);
-    expect(list.data.designs[1].pages).toEqual(['page-1.html', 'page-2.html', 'page-10.html']);
-    const tree = await call(work('design', 'propuesta-verano-2027', 'tree'));
+    expect(list.data.designs).toHaveLength(1);
+    expect(list.data.designs[0]).toMatchObject({ name: 'viejo', width: 816, height: 1056, pages: ['page-1.html', 'page-2.html', 'page-10.html'] });
+    expect(list.data.designs[0].document).toBeUndefined();
+    const tree = await call(work('design', 'viejo', 'tree'));
     expect(tree.data.design.pages.length).toBe(3);
-    expect(tree.data.preview).toMatch(new RegExp(`^/preview/[0-9a-f]{32}/${DOMAIN}/design/propuesta-verano-2027/$`));
+    expect(tree.data.preview).toMatch(new RegExp(`^/preview/[0-9a-f]{32}/${DOMAIN}/design/viejo/$`));
+    expect((await call(`${tree.data.preview}page-2.html`, { token: false })).text).toContain('<body>2</body>');
     // The design folder does not count as an unknown folder of the account.
     expect(info.describeAccount(root, DOMAIN).counts.other).toBe(0);
   });
 
-  it('creates a draft for a designer brand, with what the designer loads for it', async () => {
+  // The engine comes from the private design-studio repo (npm run design:sync): a public
+  // checkout, like CI, has none and checks the message instead.
+  (design.available() ? it.skip : it)('without the design engine, a new draft says how to install it', async () => {
+    const r = await call(`/api/accounts/${DOMAIN}/work/design`, { method: 'POST', body: { title: 'Sin motor', type: 'layout' } });
+    expect(r.status).toBe(400);
+    expect(r.data.error).toContain('npm run design:sync');
+    expect(fs.existsSync(acc('design', 'sin-motor'))).toBe(false);
+  });
+
+  withEngine('creates editor document drafts', async () => {
+    const made = await call(`/api/accounts/${DOMAIN}/work/design`, { method: 'POST', body: { title: 'Propuesta Verano 2027', type: 'layout' } });
+    expect(made.status).toBe(201);
+    // An editor document that starts without pages: the designer makes every page.
+    expect(made.data).toMatchObject({ name: 'propuesta-verano-2027', title: 'Propuesta Verano 2027', type: 'layout', document: true, width: 792, height: 612, pages: [] });
+    expect(JSON.parse(fs.readFileSync(acc('design', 'propuesta-verano-2027', 'document.json'), 'utf8')).pages).toEqual([]);
+    expect(fs.existsSync(acc('design', 'propuesta-verano-2027', 'page-1.html'))).toBe(false);
+    const snippet = await call(`/api/accounts/${DOMAIN}/work/design`, { method: 'POST', body: { title: 'Garantía', type: 'snippet' } });
+    expect(snippet.data).toMatchObject({ name: 'garantia', type: 'snippet', document: true });
+    expect((await call(`/api/accounts/${DOMAIN}/work/design`, { method: 'POST', body: { title: 'Garantía', type: 'snippet' } })).status).toBe(409);
+    expect((await call(`/api/accounts/${DOMAIN}/work/design`, { method: 'POST', body: { title: 'X', type: 'poster' } })).status).toBe(400);
+    expect((await call(`/api/accounts/${DOMAIN}/work/design`, { method: 'POST', body: { title: '  ', type: 'layout' } })).status).toBe(400);
+    // The designer adds a document's pages, not the + button.
+    expect((await call(`${work('design', 'propuesta-verano-2027', 'pages')}`, { method: 'POST' })).status).toBe(400);
+    const list = await call(`/api/accounts/${DOMAIN}/work/design`);
+    expect(list.data.designs.map((d) => d.name)).toEqual(['garantia', 'propuesta-verano-2027', 'viejo']);
+  });
+
+  withEngine('creates a draft for a designer brand, with what the designer loads for it', async () => {
     const brands = await call(`/api/accounts/${DOMAIN}/design/brands`);
     expect(brands.data.brands).toEqual([{ workspace: WS, name: 'Acme', guide: 'Marca · Acme' }]);
     const made = await call(`/api/accounts/${DOMAIN}/work/design`, { method: 'POST', body: { title: 'Acme cover', type: 'layout', brand: WS } });
     expect(made.status).toBe(201);
-    expect(made.data).toMatchObject({ name: 'acme-cover', brand: { workspace: WS, name: 'Acme' } });
+    expect(made.data).toMatchObject({ name: 'acme-cover', document: true, brand: { workspace: WS, name: 'Acme' } });
     expect(made.data.brandError).toBeUndefined();
     const brandJson = JSON.parse(fs.readFileSync(acc('design', 'acme-cover', 'brand', 'brand.json'), 'utf8'));
     expect(brandJson.tokens.color.primary).toBe('#112233');
@@ -227,12 +252,15 @@ describe('ui workspace: files, design drafts and previews', () => {
     const bad = await call(`/api/accounts/${DOMAIN}/work/design`, { method: 'POST', body: { title: 'Other', type: 'layout', brand: 'f'.repeat(24) } });
     expect(bad.status).toBe(400);
     expect(fs.existsSync(acc('design', 'other'))).toBe(false);
-    const ctx = workspace.describeContext(root, DOMAIN, { kind: 'design', name: 'acme-cover', view: 'preview' });
-    expect(ctx.brand).toEqual({ workspace: WS, name: 'Acme', ready: true });
-    expect(workspace.contextNote(DOMAIN, ctx)).toContain(`Its brand is "Acme" (workspace ${WS}): what the ✦ designer loads for it is in accounts/${DOMAIN}/design/acme-cover/brand/`);
+    const ctx = workspace.describeContext(root, DOMAIN, { kind: 'design', name: 'acme-cover', view: 'preview', file: 'page-1.html' });
+    expect(ctx).toMatchObject({ document: true, brand: { workspace: WS, name: 'Acme', ready: true } });
+    expect(ctx.file).toBeUndefined(); // no such page yet
+    const note = workspace.contextNote(DOMAIN, ctx);
+    expect(note).toContain('design it only with the mcp__designer__ tools');
+    expect(note).not.toContain('did not load');
   });
 
-  it('keeps a branded draft when the designer menu fails, and tells the agent to build its brand', async () => {
+  withEngine('keeps a branded draft when the designer menu fails, and tells the designer to load its brand', async () => {
     designerApi.catalogStatus = 403;
     try {
       const made = await call(`/api/accounts/${DOMAIN}/work/design`, { method: 'POST', body: { title: 'Acme menu down', type: 'layout', brand: WS } });
@@ -242,10 +270,49 @@ describe('ui workspace: files, design drafts and previews', () => {
       expect(fs.existsSync(acc('design', 'acme-menu-down', 'brand'))).toBe(false);
       const ctx = workspace.describeContext(root, DOMAIN, { kind: 'design', name: 'acme-menu-down' });
       expect(ctx.brand.ready).toBe(false);
-      expect(workspace.contextNote(DOMAIN, ctx)).toContain(`designer.js context ${DOMAIN} --workspace ${WS} --out accounts/${DOMAIN}/design/acme-menu-down/brand`);
+      expect(workspace.contextNote(DOMAIN, ctx)).toContain(`call mcp__designer__use_brand with brandId ${WS}`);
     } finally {
       designerApi.catalogStatus = 200;
     }
+  });
+
+  withEngine('designs a document with the editor\'s ✦ tools and previews each page with the editor\'s renderer', async () => {
+    const dir = acc('design', 'acme-cover');
+    const brands = [];
+    const designer = design.createDesigner({ dir, listBrands: async () => brands, selectBrand: async () => ({ name: 'Acme' }) });
+    await designer.newTurn();
+    const page = { name: 'Portada', root: { type: 'column', options: { padding: 'page', gap: 'lg' }, children: [{ type: 'text', text: 'Propuesta para Acme' }] } };
+    // Like the editor: nothing is designed before the guide's base is read in this turn.
+    expect((await designer.call('insert_pages', { pages: [page] })).ok).toBe(false);
+    for (const section of ['base', 'base-2']) expect((await designer.call('get_design_guide', { section })).ok).toBe(true);
+    const skills = JSON.parse((await designer.call('use_design_skills', {})).applied);
+    expect(skills.loaded.map((x) => [x.name, x.content])).toEqual([['Marca · Acme', 'Warm and calm.']]);
+    const variants = await designer.call('get_variants', { ids: ['cover-01'] });
+    expect(variants.ok).toBe(true);
+    expect(variants.images[0]).toMatch(/^data:image\/jpeg;base64,/);
+    const inserted = await designer.call('insert_pages', { pages: [page] });
+    expect(inserted).toMatchObject({ ok: true });
+    expect(inserted.applied).toContain('Inserted: Portada');
+
+    const tree = await call(work('design', 'acme-cover', 'tree'));
+    expect(tree.data.design).toMatchObject({ pages: ['page-1.html'], pageNames: ['Portada'], width: 792, height: 612 });
+    const shown = await call(`${tree.data.preview}page-1.html`, { token: false });
+    expect(shown.status).toBe(200);
+    expect(shown.text).toContain('<script data-prolibu-preview>');
+    expect(shown.text).toContain('Propuesta para Acme');
+    expect(shown.text).toContain('data-page-name="Portada"');
+    // Only the pages are served: no other file of the draft, no page that does not exist.
+    for (const rel of ['page-2.html', 'document.json', 'brand/brand.json']) expect((await call(`${tree.data.preview}${rel}`, { token: false })).status).toBe(404);
+
+    const ctx = workspace.describeContext(root, DOMAIN, { kind: 'design', name: 'acme-cover', file: 'page-1.html' });
+    expect(ctx.file).toBe('page-1.html');
+    const host = await designer.context('page-1.html');
+    expect(host).toContain('[Current page]\nPage "Portada" (792×612)');
+    expect(host).toContain('[Brand]\nAcme · skills: Marca · Acme');
+    // A tool the CLI cannot run answers why, and changes nothing.
+    const before = fs.readFileSync(path.join(dir, 'document.json'), 'utf8');
+    expect((await designer.call('use_deal', { dealId: 'a'.repeat(24) })).ok).toBe(false);
+    expect(fs.readFileSync(path.join(dir, 'document.json'), 'utf8')).toBe(before);
   });
 
   it('serves a site preview without the page token, with the bridge in every page', async () => {

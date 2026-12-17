@@ -21,6 +21,7 @@ function fakeRuntime(opts) {
     opts,
     get state() { return { running, closed, started: true, permissionMode: opts.permissionMode, scopeEdits: opts.scopeEdits }; },
     send(text, images = []) {
+      opts.lastText = text;
       opts.lastImages = images;
       opts.ran = true;
       running = true;
@@ -348,6 +349,23 @@ describe('AI routes with a scripted runtime', () => {
     await waitFor(slug, 'turn.done');
     expect(created[n].opts.model).toBeUndefined();
     server.ai.close(DOMAIN, slug);
+  });
+
+  (require('../cli/commands/ui/design').available() ? it : it.skip)('gives a design draft\'s topic the editor\'s ✦ designer, and each message the editor\'s context', async () => {
+    expect((await call(`/api/accounts/${DOMAIN}/work/design`, { method: 'POST', body: { title: 'Cover', type: 'layout' } })).status).toBe(201);
+    const t = await call(`/api/accounts/${DOMAIN}/ai/topics`, { method: 'POST', body: { title: 'Design: Cover', resources: ['design/cover'] } });
+    const before = created.length;
+    const sent = await call(`/api/accounts/${DOMAIN}/ai/topics/${t.data.slug}/messages`, { method: 'POST', body: { text: 'Haz una portada', context: { kind: 'design', name: 'cover', view: 'preview' } } });
+    expect(sent.status).toBe(202);
+    const rt = created[before];
+    expect(typeof rt.opts.designer.mcpServer).toBe('function');
+    expect(rt.opts.designer.instructions()).toContain('# Proposal designer');
+    expect(rt.opts.lastText).toContain('design it only with the mcp__designer__ tools');
+    expect(rt.opts.lastText).toContain('[Design editor context]');
+    expect(rt.opts.lastText).toMatch(/Haz una portada$/);
+    // Any other topic has no designer.
+    expect(created[0].opts.designer).toBeUndefined();
+    await call(`/api/accounts/${DOMAIN}/ai/topics/${t.data.slug}/stop`, { method: 'POST' });
   });
 
   it('queues a message sent while the turn still runs, instead of refusing it', async () => {

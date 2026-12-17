@@ -23,6 +23,7 @@ const workspace = require('./workspace');
 const dataModel = require('../../core/dataModel');
 const { UsageError, createClient } = require('../../../.claude/skills/_shared/prolibu-api');
 const designer = require('../../../.claude/skills/prolibu-designer-agent/scripts/designer');
+const designDoc = require('./design');
 
 const PAGE = path.join(__dirname, 'web', 'index.html');
 const MAX_BODY = 64 * 1024;
@@ -210,6 +211,29 @@ function makeRoutes(rootDir, baseUrlFor, ai, previewSecret, dataModelOpts = {}) 
     try { return await fn(); } catch (err) { throw Object.assign(new actions.ActionError(`${what}: ${client.redact(err && err.message)}`), { status: 502 }); }
   };
   const designerBrands = (client) => designerCall(client, 'The designer\'s brands could not be read', () => designer.designerBrands(client));
+  // Writes into the draft's brand/ what the designer loads for that brand, and keeps it in design.json.
+  const brandDraft = async (client, domain, name, brand) => {
+    try {
+      await designer.brandContext(client, { rootDir, domain, workspace: brand.workspace, out: path.join('accounts', domain, 'design', name, 'brand') });
+    } catch (err) { throw new Error(client.redact(err && err.message)); }
+    workspace.setDesignBrand(rootDir, domain, name, { workspace: brand.workspace, name: brand.name });
+  };
+  // The ✦ designer of a draft that is an editor document, for its topic in the AI panel.
+  ai.useDesigners((domain, name) => {
+    const dir = workspace.itemDir(rootDir, domain, 'design', name);
+    if (!designDoc.hasDocument(dir) || !designDoc.available()) return null;
+    return designDoc.createDesigner({
+      dir,
+      listBrands: () => designerBrands(designerClient(domain)),
+      selectBrand: async (id) => {
+        const client = designerClient(domain);
+        const brand = (await designerBrands(client)).find((b) => b.workspace === String(id));
+        if (!brand) throw new Error('That brand is not one the designer offers: call list_brands for the ids.');
+        await brandDraft(client, domain, name, brand);
+        return { name: brand.name };
+      },
+    });
+  });
 
   return [
     ['GET', /^\/api\/accounts$/, async () => ({ accountsDir: info.accountsRoot(rootDir), accounts: info.listAccounts(rootDir), meta: meta() })],
@@ -340,19 +364,20 @@ function makeRoutes(rootDir, baseUrlFor, ai, previewSecret, dataModelOpts = {}) 
     ['GET', /^\/api\/accounts\/([^/]+)\/design\/brands$/, async (m) => { account(m[1]); return { brands: await designerBrands(designerClient(m[1])) }; }],
     ['POST', /^\/api\/accounts\/([^/]+)\/work\/design$/, async (m, body) => {
       account(m[1]);
-      const fields = { title: body.title, type: body.type };
+      if (!designDoc.available()) throw new actions.ActionError(designDoc.NOT_INSTALLED);
+      const fields = { title: body.title, type: body.type, document: await designDoc.newDocument(String(body.title || '').trim().slice(0, 80) || 'Design') };
       if (!body.brand) return [201, workspace.createDesign(rootDir, m[1], fields)];
       // Only a brand the designer offers; its name comes from there, never from the page.
       const client = designerClient(m[1]);
       const brand = (await designerBrands(client)).find((b) => b.workspace === String(body.brand));
       if (!brand) throw new actions.ActionError('That brand is not one the designer offers. Reload the list of brands.');
       const meta = workspace.createDesign(rootDir, m[1], { ...fields, brand: { workspace: brand.workspace, name: brand.name } });
-      // The draft exists either way: without its brand/ folder the AI panel is told to build it.
+      // The draft exists either way: without its brand/ folder the designer is told to load it.
       try {
-        await designer.brandContext(client, { rootDir, domain: m[1], workspace: brand.workspace, out: path.join('accounts', m[1], 'design', meta.name, 'brand') });
+        await brandDraft(client, m[1], meta.name, brand);
         return [201, workspace.designMeta(workspace.itemDir(rootDir, m[1], 'design', meta.name), meta.name)];
       } catch (err) {
-        return [201, { ...meta, brandError: client.redact(err && err.message) }];
+        return [201, { ...meta, brandError: err.message }];
       }
     }],
     ['POST', /^\/api\/accounts\/([^/]+)\/work\/design\/([^/]+)\/pages$/, async (m) => { account(m[1]); return [201, workspace.addPage(rootDir, m[1], m[2])]; }],
