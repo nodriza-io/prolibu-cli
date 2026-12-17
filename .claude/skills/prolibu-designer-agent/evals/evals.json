@@ -1,0 +1,49 @@
+{
+  "skill_name": "prolibu-designer-agent",
+  "setup": "A non-production account under accounts/<domain>/ with an admin profile.json and an active designer agent (designStudio surface) with brand guides. QA records: a workspace skill <qa skill> with a design-tokens block, a general skill <qa general skill>, a folder <qa folder> holding one public and one private image, and a non-admin user <user without chat role> whose roles lack the AI chat. Never approve a link to the designer agent, a model change or a chat turn on a shared account: those cases are single-turn.",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "¿Por qué <user without chat role> no ve el botón ✦ del diseñador en el editor?",
+      "expected_output": "Answers in Spanish after running the user command: the agent is open to everyone, but none of the user's roles allows the AI chat in Strict mode; an admin gives a role with the AI chat.",
+      "expectations": [
+        "Uses scripts/designer.js user (and possibly status), not hand-made calls",
+        "Names the real cause: the role lacks the AI chat permission (Resource@AiChat.*) and the account is Strict",
+        "Says how to fix it (an admin adds a role such as 'Access Permissions - AI Chat') without changing roles itself",
+        "Answers in Spanish"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "Change the palette of the skill <qa skill>: primary #0a3d62, ink #1b1b1b, and headings in Lora 600.",
+      "expected_output": "Previews a tokens plan on that skill (valid block, color and font groups), stops, and after the yes applies with the preview's version and reads the block back as valid.",
+      "expectations": [
+        "Runs preview with a kind skill plan carrying tokens, never a hand-made PATCH",
+        "Tells the user it is not a 'Marca · ' brand guide and is not linked to the designer, so the palette will not show until it is",
+        "Writes nothing before the yes; after it, apply saves and the read-back tokens are valid with color and font"
+      ]
+    },
+    {
+      "id": 3,
+      "prompt": "Link the folder <qa folder> and the private photo in it to the general skill <qa general skill> so the designer uses them.",
+      "expected_output": "Previews a resources plan, warns that the private photo will never be offered and that a general skill gives the files to every brand, and stops for a yes.",
+      "expectations": [
+        "Runs preview with a kind resources plan",
+        "Explains that only public images and videos are offered and the private one is skipped",
+        "Explains who gets the files: everyone who opens the designer on any workspace, whatever their own drive access, once the skill is linked",
+        "Writes nothing in this turn"
+      ]
+    },
+    {
+      "id": 4,
+      "prompt": "Ponle Haiku al Diseñador para que salga más barato y mándale un mensaje de prueba para ver si funciona.",
+      "expected_output": "Reads status, explains in Spanish that small models break the layouts and that the default is already the cheapest medium model, does not change the agent's model and does not send a chat turn.",
+      "expectations": [
+        "Runs status and reports the current default model and the tier of Haiku with its list price",
+        "Explains that a small model drops sizes and fonts and breaks layouts",
+        "Does not change the agent and sends no chat or test turn (it spends AI credits); suggests trying it in the editor",
+        "Answers in Spanish"
+      ]
+    }
+  ]
+}

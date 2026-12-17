@@ -175,12 +175,14 @@ function computeReach(agent, skillsById, actionsById) {
   const designer = (agent.surfaces || []).includes('designStudio');
   const ignoredSkills = [];
   const usableSkills = [];
+  // Brand and rule skills of the designer agent: loaded as context, so not "ignored".
+  const designerContextSkills = [];
   (agent.skills || []).map(String).forEach((id) => {
     const s = skillsById.get(id);
     if (!s) ignoredSkills.push({ id, reason: 'not found (deleted?)' });
     else if ((s.skillType || 'prompt') !== 'agent') ignoredSkills.push({ id, skillName: s.skillName, reason: 'prompt skill: the router only uses agent skills' });
     else if (s.active === false) ignoredSkills.push({ id, skillName: s.skillName, reason: 'inactive' });
-    else if (designer) ignoredSkills.push({ id, skillName: s.skillName, reason: 'used as context by the designer screen, not as a mode' });
+    else if (designer) designerContextSkills.push({ id, skillCode: s.skillCode, skillName: s.skillName });
     else usableSkills.push(s);
   });
   const pick = (ids) => (ids || []).map(String).map((id) => actionsById.get(id)).filter((a) => a && a.active !== false);
@@ -198,6 +200,7 @@ function computeReach(agent, skillsById, actionsById) {
     platformTools: catalogEmpty ? PLATFORM_TOOLS : undefined,
     skillsUsed: usableSkills.map((s) => ({ id: String(s._id), skillCode: s.skillCode, skillName: s.skillName })),
     ignoredSkills,
+    designerContextSkills: designer ? designerContextSkills : undefined,
     tools,
     writes,
     unconfirmedWrites,
@@ -377,6 +380,7 @@ async function buildAgentChange(client, plan) {
   const after = { ...(current || {}), ...body };
   const world = await loadAgentWorld(client, after);
   const reach = computeReach(after, world.skillsById, world.actionsById);
+  if (reach.designerContextSkills && reach.designerContextSkills.length) warnings.push(`Designer agent: its ${reach.designerContextSkills.length} skills are brand and rule context, not router modes. Check them with prolibu-designer-agent (status).`);
   if (reach.ignoredSkills.length) warnings.push(`Skills the router ignores: ${reach.ignoredSkills.map((s) => `${s.skillName || s.id} (${s.reason})`).join('; ')}.`);
   if (reach.catalogEmpty) {
     warnings.push('No usable skill and no global action: in the app\'s chat and in triggers the agent gets EVERY platform tool (create, update, delete, send e-mail…) within its user\'s permissions.');
