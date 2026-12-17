@@ -3010,7 +3010,7 @@
         if (a === 'file-reload' && c) { const rec = recOf(c, act.dataset.file || (c.it && c.it.file)); if (rec) { rec.err = null; loadRec(rec); } return; }
         if (a === 'boot') { wb.bootErr = ''; const rec = c && c.it && c.it.file ? recOf(c, c.it.file) : null; bootEditor().then(() => { if (rec) loadRec(rec); }); return; }
         if (a === 'new-design') { const acc = current(); if (acc) loadDesignBrands(acc.domain); setInput('dTitle', ''); showHelper('dError', ''); openModal('designModal'); setTimeout(() => $('dTitle') && $('dTitle').setFocus && $('dTitle').setFocus(), 150); return; }
-        if (a === 'ai') { setAiOpen(true); return; }
+        if (a === 'ai') { if (c && c.kind === 'design') designWithAi(c); else setAiOpen(true); return; }
         if (a === 'pv-reload') { wb.pending.clear(); reloadPreview(); return; }
         if (a === 'pv-open' && c && c.it) {
           const it = wbItem(c.domain, c.kind, c.name);
@@ -5057,6 +5057,24 @@
     if (!opts.noRoute) writeRoute();
   }
   $('aiBtn').addEventListener('click', () => setAiOpen(!ai.open));
+
+  // "Design with AI": the draft's own topic (found by its resource, made the first time), open and
+  // ready to type in, so the person never lands on an empty topic list.
+  async function designWithAi(c) {
+    setAiOpen(true);
+    const resource = `design/${c.name}`;
+    try {
+      await loadTopics(c.domain);
+      let t = (ai.topics || []).find((x) => (x.resources || []).includes(resource));
+      if (!t) {
+        const meta = (wbListOf(c.domain, 'design').data || []).find((d) => d.name === c.name);
+        t = await api(`/api/accounts/${enc(c.domain)}/ai/topics`, { method: 'POST', body: { title: `Design: ${meta ? meta.title : c.name}`, resources: [resource] } });
+        await loadTopics(c.domain);
+      }
+      if (ai.topic !== t.slug) await openTopic(t.slug);
+      setTimeout(() => { const el = draftArea(); if (el) el.focus(); }, 150);
+    } catch (err) { toast('Could not open the design\'s AI topic', 'error', err.message); }
+  }
 
   async function loadTopics(domain) {
     const r = await api(`/api/accounts/${enc(domain)}/ai/topics`);
