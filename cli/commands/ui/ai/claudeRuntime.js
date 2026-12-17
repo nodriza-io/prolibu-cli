@@ -139,6 +139,7 @@ function createSession(opts) {
     const streamed = new Set();
     const thought = new Set(); // replies whose thinking streamed
     let streaming = null;
+    let liveCall = null; // the insert_pages call being written: { index of its block, its arguments so far }
     try {
       for await (const msg of q) {
         if (msg.type === 'system' && msg.subtype === 'init') {
@@ -155,6 +156,14 @@ function createSession(opts) {
           emit({ type: 'rate_limit', info: msg.rate_limit_info || msg });
         } else if (msg.type === 'stream_event') {
           const ev = msg.event || {};
+          // The editor's live preview: the pages of an insert_pages call appear while the model writes them.
+          if (opts.designer && !msg.parent_tool_use_id) {
+            if (ev.type === 'content_block_start') liveCall = ev.content_block && ev.content_block.type === 'tool_use' && ev.content_block.name === 'mcp__designer__insert_pages' ? { index: ev.index, text: '' } : null;
+            else if (liveCall && ev.type === 'content_block_delta' && ev.index === liveCall.index && ev.delta && ev.delta.type === 'input_json_delta') {
+              liveCall.text += ev.delta.partial_json || '';
+              opts.designer.partial(liveCall.text, () => emit({ type: 'design.live' }));
+            }
+          }
           if (ev.type === 'message_start' && ev.message) streaming = ev.message.id || null;
           if (ev.type === 'content_block_delta' && ev.delta && ev.delta.type === 'text_delta' && !msg.parent_tool_use_id) { if (streaming) streamed.add(streaming); emit({ type: 'assistant.delta', text: ev.delta.text }); }
           // The model's reasoning, when the runtime shares it: a step of the page's timeline.
@@ -175,6 +184,9 @@ function createSession(opts) {
           }
         } else if (msg.type === 'result') {
           running = false;
+          // A call that was written but never ran (denied, stopped) leaves no live pages behind.
+          liveCall = null;
+          if (opts.designer) opts.designer.clearLive();
           emit({
             type: 'turn.done', subtype: msg.subtype, numTurns: msg.num_turns, durationMs: msg.duration_ms, costUsd: msg.total_cost_usd,
             usage: msg.usage ? { input: msg.usage.input_tokens, output: msg.usage.output_tokens, cacheRead: msg.usage.cache_read_input_tokens, cacheWrite: msg.usage.cache_creation_input_tokens } : null,
@@ -189,6 +201,7 @@ function createSession(opts) {
       emit({ type: 'session.closed' });
     } finally {
       closed = true;
+      if (opts.designer) opts.designer.clearLive();
       for (const [, p] of pending) p.resolve({ behavior: 'deny', message: 'Session ended.' });
       pending.clear();
     }

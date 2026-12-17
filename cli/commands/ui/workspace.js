@@ -237,7 +237,8 @@ function designMeta(dir, name) {
   // An editor document (document.json): its pages are shown as page-1.html, page-2.html…
   if (design.hasDocument(dir)) {
     const doc = design.readDocument(dir);
-    const pages = doc ? design.documentPages(doc) : [];
+    // The pages the designer is still writing come after the document's own.
+    const pages = doc ? [...design.documentPages(doc), ...design.liveSheets(dir)] : [];
     const st = statOrNull(path.join(dir, design.DOC_FILE));
     return {
       name, title, type, document: true,
@@ -246,6 +247,8 @@ function designMeta(dir, name) {
       brand: designBrand(json.brand),
       pages: pages.map((p) => p.file),
       pageNames: pages.map((p) => p.name),
+      pageSigs: pages.map((p) => p.sig),
+      live: pages.filter((p) => p.file.startsWith('live-')).length,
       mtime: st ? st.mtimeMs : 0,
     };
   }
@@ -491,7 +494,15 @@ function servePreview(res, pathname, { rootDir, secret }) {
   if (!rel || rel.endsWith('/')) rel += 'index.html';
   // An editor document's pages are drawn on request by the editor's renderer.
   if (kind === 'design' && design.hasDocument(root)) {
-    if (design.pageIndex(rel) < 0) return plain(404, 'Not found.');
+    if (rel === design.DOC_RENDER_FILE) {
+      const asset = design.docRenderAsset();
+      if (!asset) return plain(404, 'Not found.');
+      const data = fs.readFileSync(asset);
+      // Versioned by the engine build in its URL, so every page of every draft reuses one download.
+      res.writeHead(200, { ...PREVIEW_HEAD, 'Cache-Control': 'public, max-age=31536000, immutable', 'Content-Type': 'text/javascript; charset=utf-8', 'Content-Encoding': 'gzip', 'Content-Length': data.length });
+      return res.end(data);
+    }
+    if (design.pageIndex(rel) < 0 && design.liveIndex(rel) < 0) return plain(404, 'Not found.');
     if (!design.available()) return plain(503, design.NOT_INSTALLED);
     return design.renderPage(root, rel).then((html) => {
       if (html === null) return plain(404, 'Not found.');

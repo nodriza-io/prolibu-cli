@@ -416,6 +416,16 @@ describe('a brand for a local design draft', () => {
     expect(writes()).toEqual([]);
   });
 
+  test('designerInstructions reads the served agent\'s own instructions, and none without an active agent', async () => {
+    const { createClient } = require('../.claude/skills/_shared/prolibu-api');
+    const client = createClient({ domain: D, rootDir, fetchImpl: fakeFetch, stderr: { write() {} } });
+    state.aiagentprofile[AGENT].instructions = '# Proposal designer\nAccount rules.';
+    expect(await designer.designerInstructions(client)).toBe('# Proposal designer\nAccount rules.');
+    state.aiagentprofile[AGENT].active = false;
+    expect(await designer.designerInstructions(client)).toBeNull();
+    expect(writes()).toEqual([]);
+  });
+
   test('context writes what the designer loads, as the menu gives it: tokens, skill texts, assets', async () => {
     expect(await run(['context', '--workspace', WS, '--out', OUT])).toBe(0);
     const brand = JSON.parse(fs.readFileSync(path.join(outDir(), 'brand.json'), 'utf8'));

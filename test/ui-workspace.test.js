@@ -300,7 +300,16 @@ describe('ui workspace: files, design drafts and previews', () => {
     expect(shown.status).toBe(200);
     expect(shown.text).toContain('<script data-prolibu-preview>');
     expect(shown.text).toContain('Propuesta para Acme');
-    expect(shown.text).toContain('data-page-name="Portada"');
+    // doc-render draws the page in the browser, from its template and the editor's sample deal.
+    const json = (id) => JSON.parse(new RegExp(`<script type="application/json" id="${id}">(.*?)</script>`).exec(shown.text)[1]);
+    expect(design.docRenderAsset() ? json('template') : shown.text).toContain('data-page-name="Portada"');
+    if (design.docRenderAsset()) {
+      expect(json('sample').doc).toMatchObject({ contact: { firstName: 'John', fullName: 'John Smith' }, my: { companyName: 'Acme Corporation' } });
+      const bundle = await call(`${tree.data.preview}${design.DOC_RENDER_FILE}`, { token: false });
+      expect(bundle.status).toBe(200);
+      expect(bundle.headers.get('content-type')).toContain('javascript');
+      expect(bundle.text).toContain('DocRender');
+    }
     // Only the pages are served: no other file of the draft, no page that does not exist.
     for (const rel of ['page-2.html', 'document.json', 'brand/brand.json']) expect((await call(`${tree.data.preview}${rel}`, { token: false })).status).toBe(404);
 
@@ -313,6 +322,44 @@ describe('ui workspace: files, design drafts and previews', () => {
     const before = fs.readFileSync(path.join(dir, 'document.json'), 'utf8');
     expect((await designer.call('use_deal', { dealId: 'a'.repeat(24) })).ok).toBe(false);
     expect(fs.readFileSync(path.join(dir, 'document.json'), 'utf8')).toBe(before);
+  });
+
+  withEngine('shows the pages of an insert_pages call while it is written, outside the document, until the call runs', async () => {
+    const dir = acc('design', 'acme-cover');
+    const designer = design.createDesigner({ dir, listBrands: async () => [], selectBrand: async () => ({ name: 'Acme' }) });
+    await designer.newTurn();
+    for (const section of ['base', 'base-2']) expect((await designer.call('get_design_guide', { section })).ok).toBe(true);
+    const page = { name: 'Cierre', root: { type: 'column', options: { padding: 'page', gap: 'lg' }, children: [{ type: 'text', text: 'Gracias' }, { type: 'text', text: 'Nos vemos' }] } };
+    const args = JSON.stringify({ pages: [page] });
+    const before = fs.readFileSync(path.join(dir, 'document.json'), 'utf8');
+    const sigs = (await call(work('design', 'acme-cover', 'tree'))).data.design.pageSigs;
+    let notified = 0;
+    // The model writes the call in pieces; nothing can be composed before the first page's root is there.
+    designer.partial(args.slice(0, 12), () => { notified += 1; });
+    await new Promise((r) => setTimeout(r, 400));
+    expect(design.liveSheets(dir)).toEqual([]);
+    designer.partial(args.slice(0, args.indexOf('Nos vemos')), () => { notified += 1; });
+    await new Promise((r) => setTimeout(r, 400));
+    expect(notified).toBe(1);
+    const tree = await call(work('design', 'acme-cover', 'tree'));
+    expect(tree.data.design).toMatchObject({ pages: ['page-1.html', 'live-1.html'], pageNames: ['Portada', 'Cierre'], live: 1 });
+    expect(tree.data.design.pageSigs[0]).toBe(sigs[0]); // the document's page did not change: its sheet stays
+    const shown = await call(`${tree.data.preview}live-1.html`, { token: false });
+    expect(shown.status).toBe(200);
+    expect(shown.text).toContain('Gracias');
+    expect(fs.readFileSync(path.join(dir, 'document.json'), 'utf8')).toBe(before);
+    // The real call replaces them.
+    expect((await designer.call('insert_pages', { pages: [page] })).ok).toBe(true);
+    expect(design.liveSheets(dir)).toEqual([]);
+    const after = (await call(work('design', 'acme-cover', 'tree'))).data.design;
+    expect(after).toMatchObject({ pages: ['page-1.html', 'page-2.html'], pageNames: ['Portada', 'Cierre'], live: 0 });
+    expect((await call(`${tree.data.preview}live-1.html`, { token: false })).status).toBe(404);
+    // A call that never runs leaves nothing behind once the turn ends.
+    designer.partial(args, () => {});
+    await new Promise((r) => setTimeout(r, 400));
+    expect(design.liveSheets(dir)).toHaveLength(1);
+    designer.clearLive();
+    expect(design.liveSheets(dir)).toEqual([]);
   });
 
   it('serves a site preview without the page token, with the bridge in every page', async () => {

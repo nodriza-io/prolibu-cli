@@ -1914,6 +1914,14 @@
       before.delete(f.path);
     }
     for (const p of before.keys()) out.add(p);
+    // An editor document: its sheets are drawn from document.json, so the ones whose page changed reload,
+    // not all of them (a sheet that is new loads by itself).
+    const d = tree.design;
+    if (d && d.document && d.pageSigs && prev.design && prev.design.pageSigs) {
+      out.delete('document.json');
+      const was = new Map(prev.design.pages.map((p, i) => [p, prev.design.pageSigs[i]]));
+      d.pages.forEach((p, i) => { if (was.has(p) && was.get(p) !== d.pageSigs[i]) out.add(p); });
+    }
     return out;
   }
   async function loadTree(domain, kind, name, quiet) {
@@ -1950,7 +1958,12 @@
     if (kind === 'design' && tree.design && !tree.design.pages.includes(it.page)) it.page = tree.design.pages[0] || null;
     checkOpen(c, it);
     wbRenderIf(domain, kind, name);
-    if (prev && wbShows(domain, kind, name)) { for (const p of changedPaths(prev, tree)) wb.pending.add(p); clearTimeout(wb.reloadTimer); wb.reloadTimer = setTimeout(reloadPreview, 150); }
+    const changed = prev ? changedPaths(prev, tree) : new Set();
+    if (changed.size && wbShows(domain, kind, name)) { for (const p of changed) wb.pending.add(p); clearTimeout(wb.reloadTimer); wb.reloadTimer = setTimeout(reloadPreview, 150); }
+    // The designer started writing pages: show where they are being built.
+    if (kind === 'design' && tree.design && tree.design.live && !(prev && prev.design && prev.design.live) && wbShows(domain, kind, name)) {
+      requestAnimationFrame(() => { const el = wb.root && wb.root.querySelector('.sheet[data-page^="live-"]'); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); });
+    }
   }
   function wbOpenFile(c, path, opts = {}) {
     const it = wbItem(c.domain, c.kind, c.name);
@@ -2407,6 +2420,8 @@
     const container = wb.el.pvStage;
     if (!container) return;
     const cw = container.clientWidth - 32;
+    // Fit shows each whole page in view: the stage's padding and the page's caption do not count.
+    const ch = container.clientHeight - 56;
     const sheets = container.querySelectorAll('.sheet');
     for (const sheet of sheets) {
       const page = sheet.getAttribute('data-page');
@@ -2417,7 +2432,7 @@
       let h = meta.height;
       if (!h && it.heights && it.heights[page]) h = it.heights[page];
       if (!h) h = meta.type === 'snippet' ? 400 : 1056;
-      const s = zoom === 'fit' ? Math.min(1, cw / w) : 1;
+      const s = zoom === 'fit' ? Math.max(0.1, Math.min(1, cw / w, ch / h)) : 1;
       paper.style.width = `${Math.round(w * s)}px`;
       paper.style.height = `${Math.round(h * s)}px`;
       paper.style.overflow = 'hidden';
@@ -2714,7 +2729,9 @@
   }
 
   async function wbPoll() {
-    if (document.hidden || wb.polling || conn.state !== 'ok') return;
+    // A poll asked for while one runs (a live page changed) runs right after it.
+    if (wb.polling) { wb.again = true; return; }
+    if (document.hidden || conn.state !== 'ok') return;
     const c = wbNow();
     if (!c || !c.name) return;
     const it = wbItem(c.domain, c.kind, c.name);
@@ -2736,6 +2753,7 @@
       }
     } catch { /* quiet polling failure */ }
     wb.polling = false;
+    if (wb.again) { wb.again = false; wbPoll(); }
   }
 
   function fileTree(files, startDepth = 1) {
@@ -2897,7 +2915,7 @@
     if (kind === 'design' && it.tree && it.tree.design) {
       const d = it.tree.design;
       const dt = DESIGN_TYPES.find((t) => t.value === d.type) || DESIGN_TYPES[0];
-      crumb += `<span class="nm">${esc(d.title || name)}</span><span class="sub">${esc(dt.label)} · ${d.width} × ${d.height}${d.pages ? ` · ${plural(d.pages.length, 'page')}` : ''}${d.brand ? ` · ${esc(d.brand.name)}` : ''}</span>`;
+      crumb += `<span class="nm">${esc(d.title || name)}</span><span class="sub">${esc(dt.label)} · ${d.width} × ${d.height}${d.pages ? ` · ${plural(d.pages.length, 'page')}` : ''}${d.brand ? ` · ${esc(d.brand.name)}` : ''}${d.document ? '' : ' · old HTML draft, without the ✦ designer'}</span>`;
     } else {
       crumb += `<span class="nm">${esc(name)}</span>`;
       if (it.file) {
@@ -3068,7 +3086,7 @@
         for (const pg of pages) {
           const src = wb.origin ? `${wb.origin}${tree.preview}${enc(pg)}` : `${tree.preview}${enc(pg)}`;
           const sb = wb.origin ? 'allow-scripts allow-same-origin allow-forms allow-popups allow-modals allow-downloads' : 'allow-scripts allow-forms allow-popups allow-modals allow-downloads';
-          const cap = (design.pageNames && design.pageNames[pages.indexOf(pg)]) || pg;
+          const cap = ((design.pageNames && design.pageNames[pages.indexOf(pg)]) || pg) + (pg.startsWith('live-') ? ' · being designed…' : '');
           sheetsHtml += `<div class="sheet${pg === page ? ' on' : ''}" data-k="p:${esc(pg)}" data-page="${esc(pg)}"><div class="cap">${esc(cap)}</div><div class="paper"><iframe data-pv="page" data-page="${esc(pg)}" src="${esc(src)}" sandbox="${sb}" referrerpolicy="no-referrer"></iframe></div></div>`;
         }
         stageHtml = `<div class="sheets" data-k="design:${esc(domain)}/${esc(name)}">${sheetsHtml}</div>`;
@@ -5493,6 +5511,7 @@
     else if (e.type === 'assistant.delta' && L) { L.text += e.text; const last = L.steps[L.steps.length - 1]; if (last && last.k === 'text') last.text += e.text; else L.steps.push({ k: 'text', text: e.text }); }
     else if (e.type === 'assistant.thinking' && L) { const last = L.steps[L.steps.length - 1]; if (last && last.k === 'think') last.text += e.text; else L.steps.push({ k: 'think', text: e.text }); }
     else if (e.type === 'tool.use' && L) { const tool = { id: e.id, name: e.name, input: e.input, sub: Boolean(e.parent), startedAt: e.at || Date.now() }; L.tools.push(tool); L.steps.push({ k: 'tool', tool }); if (e.input && e.input.file_path) wb.touched.push({ path: e.input.file_path, at: Date.now() }); }
+    else if (e.type === 'design.live') wbPoll();
     else if (e.type === 'tool.result' && L) { const t = L.tools.find((x) => x.id === e.id); if (t) { t.result = e.text; t.isError = e.isError; t.endedAt = e.at || Date.now(); } wbPoll(); if (state.tab === 'design') loadList(ai.domain, 'design', true); }
     else if (e.type === 'agent.error' && L) L.error = { kind: e.kind, message: e.message };
     else if ((e.type === 'permission.request' || e.type === 'question.request') && L) L.requests.push({ id: e.id, kind: e.type === 'question.request' ? 'question' : 'permission', tool: e.tool, input: e.input, reason: e.reason, answered: false, fresh: true });

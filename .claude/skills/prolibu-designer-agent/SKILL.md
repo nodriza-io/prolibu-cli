@@ -94,7 +94,11 @@ The CLI page's Design tab (`npm run ui`) designs the way the editor's ✦ does. 
 `accounts/<domain>/design/<name>/` is a design editor document (`document.json`, pages and
 nodes); its topic in the AI panel has the ✦'s own tools (`mcp__designer__insert_pages`,
 `read_page`, `replace_node`…), its production instructions and, with each message, the editor's
-context (page in view, pages, brand). The page draws each page with the editor's renderer.
+context (page in view, pages, brand). The page draws each page with the editor's renderer, and
+the proposal viewer's (doc-render) fills its variables and components (quote, approval, agent
+card…) with the editor's sample deal. While the designer writes an `insert_pages` call, its
+pages appear after the document's as «being designed…», compiled as the editor's live preview
+does, until the real insert replaces them.
 
 The tools, the knowledge and the renderer come from the private design-studio repo, so this
 public repo never holds them: `npm run design:sync` downloads them into

@@ -100,6 +100,14 @@ async function designerAgents(client) {
   return body.data || [];
 }
 
+// The instructions of the ✦ the server serves (the first active one), or null when there is none.
+async function designerInstructions(client) {
+  const served = (await designerAgents(client)).find((a) => a.active !== false);
+  if (!served) return null;
+  const body = await call(client, 'GET', `/v2/aiagentprofile/${encodeURIComponent(String(served._id))}?${qs({ select: 'instructions' })}`);
+  return typeof body.instructions === 'string' && body.instructions.trim() ? body.instructions : null;
+}
+
 async function findSkill(client, ref) {
   const s = String(ref || '').trim();
   if (ID_RE.test(s)) {
@@ -900,4 +908,5 @@ if (require.main === module) {
 
 module.exports = {
   main, readPlan, classifySkill, classifyResource, userGates, catalogFor, BRAND_PREFIX, designerBrands, brandContext,
+  designerInstructions,
 };

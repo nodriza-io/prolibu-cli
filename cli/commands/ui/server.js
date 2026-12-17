@@ -227,6 +227,7 @@ function makeRoutes(rootDir, baseUrlFor, ai, previewSecret, dataModelOpts = {}) 
     return designDoc.createDesigner({
       dir,
       listBrands: () => designerBrands(designerClient(domain)),
+      agentInstructions: () => designer.designerInstructions(designerClient(domain)),
       selectBrand: async (id) => {
         const client = designerClient(domain);
         const brand = (await designerBrands(client)).find((b) => b.workspace === String(id));
@@ -428,7 +429,11 @@ function makeRoutes(rootDir, baseUrlFor, ai, previewSecret, dataModelOpts = {}) 
     ['GET', /^\/api\/accounts\/([^/]+)\/work\/(scripts|sites|design)\/([^/]+)\/tree$/, async (m) => {
       account(m[1]);
       const out = { ...workspace.tree(rootDir, m[1], m[2], m[3]), preview: workspace.previewPath(previewSecret, rootDir, m[1], m[2], m[3]) };
-      if (m[2] === 'design') out.design = workspace.designMeta(workspace.itemDir(rootDir, m[1], m[2], m[3]), m[3]);
+      if (m[2] === 'design') {
+        out.design = workspace.designMeta(workspace.itemDir(rootDir, m[1], m[2], m[3]), m[3]);
+        // The live pages are not files: their changes count too.
+        if (out.design.pageSigs) out.sig = crypto.createHash('sha1').update(`${out.sig}:${out.design.pageSigs.join()}`).digest('hex').slice(0, 16);
+      }
       return out;
     }],
     ['GET', /^\/api\/accounts\/([^/]+)\/work\/(scripts|sites|design)\/([^/]+)\/file$/, async (m, body, url) => { account(m[1]); return workspace.readFile(rootDir, m[1], m[2], m[3], url.searchParams.get('path')); }],
