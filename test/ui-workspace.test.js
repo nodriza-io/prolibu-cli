@@ -300,7 +300,16 @@ describe('ui workspace: files, design drafts and previews', () => {
     expect(shown.status).toBe(200);
     expect(shown.text).toContain('<script data-prolibu-preview>');
     expect(shown.text).toContain('Propuesta para Acme');
-    expect(shown.text).toContain('data-page-name="Portada"');
+    // doc-render draws the page in the browser, from its template and the editor's sample deal.
+    const json = (id) => JSON.parse(new RegExp(`<script type="application/json" id="${id}">(.*?)</script>`).exec(shown.text)[1]);
+    expect(design.docRenderAsset() ? json('template') : shown.text).toContain('data-page-name="Portada"');
+    if (design.docRenderAsset()) {
+      expect(json('sample').doc).toMatchObject({ contact: { firstName: 'John', fullName: 'John Smith' }, my: { companyName: 'Acme Corporation' } });
+      const bundle = await call(`${tree.data.preview}${design.DOC_RENDER_FILE}`, { token: false });
+      expect(bundle.status).toBe(200);
+      expect(bundle.headers.get('content-type')).toContain('javascript');
+      expect(bundle.text).toContain('DocRender');
+    }
     // Only the pages are served: no other file of the draft, no page that does not exist.
     for (const rel of ['page-2.html', 'document.json', 'brand/brand.json']) expect((await call(`${tree.data.preview}${rel}`, { token: false })).status).toBe(404);
 
@@ -313,6 +322,75 @@ describe('ui workspace: files, design drafts and previews', () => {
     const before = fs.readFileSync(path.join(dir, 'document.json'), 'utf8');
     expect((await designer.call('use_deal', { dealId: 'a'.repeat(24) })).ok).toBe(false);
     expect(fs.readFileSync(path.join(dir, 'document.json'), 'utf8')).toBe(before);
+  });
+
+  withEngine('pins comments on pieces of a page, numbered in reading order, without touching the document', async () => {
+    const dir = acc('design', 'acme-cover');
+    const doc = design.readDocument(dir);
+    const before = fs.readFileSync(path.join(dir, 'document.json'), 'utf8');
+    // The piece is named as the sheet names it: data-node-id is the node's type and the start of its id.
+    const html = await design.renderPage(dir, 'page-1.html');
+    const rendered = [...html.matchAll(/data-node-id=\\?"(node-text-[^"\\]+)/g)].map((m) => m[1]);
+    expect(rendered.length).toBeGreaterThan(0);
+    const url = `${work('design', 'acme-cover', 'comments')}`;
+    const low = await call(url, { method: 'POST', body: { page: 'page-1.html', node: rendered[0], x: 100, y: 400, text: '  Más grande  ' } });
+    expect(low.status).toBe(201);
+    const high = await call(url, { method: 'POST', body: { page: 'page-1.html', node: rendered[0], x: 100, y: 80, text: 'Otro tono' } });
+    const list = high.data.comments;
+    expect(list.map((m) => [m.n, m.text, m.status, m.file, m.pageName])).toEqual([[1, 'Otro tono', 'open', 'page-1.html', 'Portada'], [2, 'Más grande', 'open', 'page-1.html', 'Portada']]);
+    expect(doc.nodes[list[0].node]).toBeTruthy();
+    expect(list[0].label).toMatch(/^text «/);
+    // Refused: no text, a page or piece that is not there, an unknown comment.
+    for (const body of [{ page: 'page-1.html', node: rendered[0], text: ' ' }, { page: 'page-9.html', node: rendered[0], text: 'x' }, { page: 'page-1.html', node: 'node-text-00000000', text: 'x' }, { page: 'page-1.html', node: '<img>', text: 'x' }]) {
+      expect((await call(url, { method: 'POST', body })).status).toBe(400);
+    }
+    expect((await call(`${url}/${'0'.repeat(12)}`, { method: 'POST', body: { text: 'x' } })).status).toBe(400);
+    // Changed, sent, deleted.
+    const sent = await call(`${url}/${list[1].id}`, { method: 'POST', body: { text: 'Mucho más grande', status: 'sent' } });
+    expect(sent.data.comments[1]).toMatchObject({ text: 'Mucho más grande', status: 'sent' });
+    expect((await call(`${url}/${list[1].id}`, { method: 'POST', body: { status: 'done' } })).status).toBe(400);
+    const gone = await call(`${url}/${list[0].id}`, { method: 'POST', body: { delete: true } });
+    expect(gone.data.comments.map((m) => [m.n, m.text])).toEqual([[1, 'Mucho más grande']]);
+    expect(fs.readFileSync(path.join(dir, 'document.json'), 'utf8')).toBe(before);
+    await call(`${url}/${list[1].id}`, { method: 'POST', body: { delete: true } });
+  });
+
+  withEngine('shows the pages of an insert_pages call while it is written, outside the document, until the call runs', async () => {
+    const dir = acc('design', 'acme-cover');
+    const designer = design.createDesigner({ dir, listBrands: async () => [], selectBrand: async () => ({ name: 'Acme' }) });
+    await designer.newTurn();
+    for (const section of ['base', 'base-2']) expect((await designer.call('get_design_guide', { section })).ok).toBe(true);
+    const page = { name: 'Cierre', root: { type: 'column', options: { padding: 'page', gap: 'lg' }, children: [{ type: 'text', text: 'Gracias' }, { type: 'text', text: 'Nos vemos' }] } };
+    const args = JSON.stringify({ pages: [page] });
+    const before = fs.readFileSync(path.join(dir, 'document.json'), 'utf8');
+    const sigs = (await call(work('design', 'acme-cover', 'tree'))).data.design.pageSigs;
+    let notified = 0;
+    // The model writes the call in pieces; nothing can be composed before the first page's root is there.
+    designer.partial(args.slice(0, 12), () => { notified += 1; });
+    await new Promise((r) => setTimeout(r, 400));
+    expect(design.liveSheets(dir)).toEqual([]);
+    designer.partial(args.slice(0, args.indexOf('Nos vemos')), () => { notified += 1; });
+    await new Promise((r) => setTimeout(r, 400));
+    expect(notified).toBe(1);
+    const tree = await call(work('design', 'acme-cover', 'tree'));
+    expect(tree.data.design).toMatchObject({ pages: ['page-1.html', 'live-1.html'], pageNames: ['Portada', 'Cierre'], live: 1 });
+    expect(tree.data.design.pageSigs[0]).toBe(sigs[0]); // the document's page did not change: its sheet stays
+    const shown = await call(`${tree.data.preview}live-1.html`, { token: false });
+    expect(shown.status).toBe(200);
+    expect(shown.text).toContain('Gracias');
+    expect(fs.readFileSync(path.join(dir, 'document.json'), 'utf8')).toBe(before);
+    // The real call replaces them.
+    expect((await designer.call('insert_pages', { pages: [page] })).ok).toBe(true);
+    expect(design.liveSheets(dir)).toEqual([]);
+    const after = (await call(work('design', 'acme-cover', 'tree'))).data.design;
+    expect(after).toMatchObject({ pages: ['page-1.html', 'page-2.html'], pageNames: ['Portada', 'Cierre'], live: 0 });
+    expect((await call(`${tree.data.preview}live-1.html`, { token: false })).status).toBe(404);
+    // A call that never runs leaves nothing behind once the turn ends.
+    designer.partial(args, () => {});
+    await new Promise((r) => setTimeout(r, 400));
+    expect(design.liveSheets(dir)).toHaveLength(1);
+    designer.clearLive();
+    expect(design.liveSheets(dir)).toEqual([]);
   });
 
   it('serves a site preview without the page token, with the bridge in every page', async () => {

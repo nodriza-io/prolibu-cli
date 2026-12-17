@@ -237,7 +237,8 @@ function designMeta(dir, name) {
   // An editor document (document.json): its pages are shown as page-1.html, page-2.html…
   if (design.hasDocument(dir)) {
     const doc = design.readDocument(dir);
-    const pages = doc ? design.documentPages(doc) : [];
+    // The pages the designer is still writing come after the document's own.
+    const pages = doc ? [...design.documentPages(doc), ...design.liveSheets(dir)] : [];
     const st = statOrNull(path.join(dir, design.DOC_FILE));
     return {
       name, title, type, document: true,
@@ -246,6 +247,9 @@ function designMeta(dir, name) {
       brand: designBrand(json.brand),
       pages: pages.map((p) => p.file),
       pageNames: pages.map((p) => p.name),
+      pageSigs: pages.map((p) => p.sig),
+      live: pages.filter((p) => p.file.startsWith('live-')).length,
+      comments: doc ? design.listComments(dir, doc) : [],
       mtime: st ? st.mtimeMs : 0,
     };
   }
@@ -359,6 +363,16 @@ function addPage(rootDir, domain, name) {
   return { path: file, design: designMeta(dir, name) };
 }
 
+// Comments pinned on a document draft's pages: each call answers with the draft as the page lists it.
+function commentDraft(rootDir, domain, name, fn) {
+  const dir = itemDir(rootDir, domain, 'design', name);
+  if (!design.hasDocument(dir)) throw fail('Comments are for drafts the designer makes.');
+  try { fn(dir); } catch (err) { throw fail(err.message); }
+  return designMeta(dir, name);
+}
+const addComment = (rootDir, domain, name, body, who) => commentDraft(rootDir, domain, name, (dir) => design.addComment(dir, body || {}, who));
+const changeComment = (rootDir, domain, name, id, changes) => commentDraft(rootDir, domain, name, (dir) => design.changeComment(dir, id, changes || {}));
+
 // ─── What the person has open, for the agent ─────────────────────────────────
 // The Data model tab sends { kind: 'objects', name: <Object>, field, view }: the object may not
 // have a file yet (not pulled), and the agent is told so.
@@ -441,7 +455,7 @@ const PREVIEW_HEAD = { 'Access-Control-Allow-Origin': '*', 'Cache-Control': 'no-
 // Tells the page around the iframe where the preview is, its title, its height (`content` is
 // where the body ends, so a snippet's frame can also shrink) and its script errors. It reads
 // nothing else from the page it runs in.
-const BRIDGE = "<script data-prolibu-preview>(function(){if(parent===window)return;var n=0;var post=function(m){m.source='prolibu-preview';try{parent.postMessage(m,'*');}catch(e){}};var state=function(){var d=document.documentElement,b=document.body;post({type:'state',path:location.pathname+location.search+location.hash,title:document.title||'',errors:n,height:Math.max(d?d.scrollHeight:0,b?b.scrollHeight:0),content:b?Math.ceil(b.getBoundingClientRect().bottom+(window.pageYOffset||0)):0});};addEventListener('error',function(e){n+=1;post({type:'error',message:String(e.message||'Script error'),line:e.lineno||0,file:String(e.filename||'').split('/').pop()});state();});addEventListener('unhandledrejection',function(e){n+=1;var r=e.reason;post({type:'error',message:String((r&&r.message)||r||'Unhandled rejection')});state();});['DOMContentLoaded','load','hashchange','popstate'].forEach(function(k){addEventListener(k,state);});addEventListener('DOMContentLoaded',function(){if(window.ResizeObserver&&document.body)new ResizeObserver(state).observe(document.body);});addEventListener('message',function(e){if(e.source===parent&&e.data&&e.data.source==='prolibu-ui'&&e.data.type==='reload')location.reload();});})();</script>";
+const BRIDGE = "<script data-prolibu-preview>(function(){if(parent===window)return;var n=0;var post=function(m){m.source='prolibu-preview';try{parent.postMessage(m,'*');}catch(e){}};var state=function(){var d=document.documentElement,b=document.body;post({type:'state',path:location.pathname+location.search+location.hash,title:document.title||'',errors:n,height:Math.max(d?d.scrollHeight:0,b?b.scrollHeight:0),content:b?Math.ceil(b.getBoundingClientRect().bottom+(window.pageYOffset||0)):0});};addEventListener('error',function(e){n+=1;post({type:'error',message:String(e.message||'Script error'),line:e.lineno||0,file:String(e.filename||'').split('/').pop()});state();});addEventListener('unhandledrejection',function(e){n+=1;var r=e.reason;post({type:'error',message:String((r&&r.message)||r||'Unhandled rejection')});state();});['DOMContentLoaded','load','hashchange','popstate'].forEach(function(k){addEventListener(k,state);});addEventListener('DOMContentLoaded',function(){if(window.ResizeObserver&&document.body)new ResizeObserver(state).observe(document.body);});addEventListener('message',function(e){if(e.source===parent&&e.data&&e.data.source==='prolibu-ui'&&e.data.type==='reload'){if(window.__prolibuRefresh)window.__prolibuRefresh().then(state,function(){location.reload();});else location.reload();}});})();</script>";
 
 function withBridge(html) {
   const head = /<head[^>]*>/i.exec(html);
@@ -491,7 +505,15 @@ function servePreview(res, pathname, { rootDir, secret }) {
   if (!rel || rel.endsWith('/')) rel += 'index.html';
   // An editor document's pages are drawn on request by the editor's renderer.
   if (kind === 'design' && design.hasDocument(root)) {
-    if (design.pageIndex(rel) < 0) return plain(404, 'Not found.');
+    if (rel === design.DOC_RENDER_FILE) {
+      const asset = design.docRenderAsset();
+      if (!asset) return plain(404, 'Not found.');
+      const data = fs.readFileSync(asset);
+      // Versioned by the engine build in its URL, so every page of every draft reuses one download.
+      res.writeHead(200, { ...PREVIEW_HEAD, 'Cache-Control': 'public, max-age=31536000, immutable', 'Content-Type': 'text/javascript; charset=utf-8', 'Content-Encoding': 'gzip', 'Content-Length': data.length });
+      return res.end(data);
+    }
+    if (design.pageIndex(rel) < 0 && design.liveIndex(rel) < 0) return plain(404, 'Not found.');
     if (!design.available()) return plain(503, design.NOT_INSTALLED);
     return design.renderPage(root, rel).then((html) => {
       if (html === null) return plain(404, 'Not found.');
@@ -526,7 +548,7 @@ function servePreview(res, pathname, { rootDir, secret }) {
 module.exports = {
   KINDS, DESIGN_TYPES, MAX_FILE,
   tree, readFile, writeFile, deleteItem,
-  listItems, listDesigns, createDesign, setDesignBrand, addPage, designMeta, itemDir,
+  listItems, listDesigns, createDesign, setDesignBrand, addPage, addComment, changeComment, designMeta, itemDir,
   itemCode, createItem,
   describeContext, contextNote,
   previewKey, previewPath, servePreview, withBridge,

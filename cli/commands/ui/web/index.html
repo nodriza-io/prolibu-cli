@@ -238,6 +238,19 @@
   .sheet .paper { position: relative; overflow: hidden; background: #ffffff; box-shadow: var(--co-shadow-sm); outline: 1px solid var(--co-semantic-border-hairline); }
   .sheet.on .paper { outline: 2px solid var(--co-semantic-accent); }
   .sheet iframe { position: absolute; top: 0; left: 0; display: block; border: 0; transform-origin: 0 0; background: #ffffff; }
+  /* Comments pinned on a design's pages: the pin's corner sits on the point that was clicked. */
+  .pv-cm { display: flex; align-items: center; gap: var(--co-spacing-xs); margin-left: auto; flex: none; }
+  .cm-pin { position: absolute; z-index: 1; display: grid; place-items: center; min-width: 26px; height: 26px; padding: 0 7px; transform: translateY(-100%); border: 2px solid #ffffff; border-radius: 13px 13px 13px 3px; background: var(--co-semantic-accent); color: #ffffff; font: inherit; font-size: var(--co-font-size-12); font-weight: var(--co-font-weight-medium); font-variant-numeric: tabular-nums; line-height: 1; box-shadow: 0 2px 6px rgb(0 0 0 / 0.28); cursor: pointer; transition: transform 140ms cubic-bezier(0.16, 1, 0.3, 1); }
+  .cm-pin:hover { transform: translateY(-100%) scale(1.08); }
+  .cm-pin:focus-visible, .cm-pin.on { outline: 2px solid var(--co-semantic-accent); outline-offset: 2px; }
+  .cm-pin.sent { background: var(--co-semantic-surface-secondary); color: var(--co-semantic-text-muted); border-color: var(--co-semantic-border-subtle); }
+  .cm-pin.draft { pointer-events: none; }
+  .cm-pop { position: fixed; z-index: 30; display: flex; flex-direction: column; gap: var(--co-spacing-sm); width: 300px; padding: var(--co-spacing-md); background: var(--co-semantic-surface-secondary); border: 1px solid var(--co-semantic-border-subtle); border-radius: var(--co-border-radius-sm); box-shadow: var(--co-shadow-lg); }
+  .cm-pop[hidden] { display: none; }
+  .cm-pop .what { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--co-semantic-text-muted); font-size: var(--co-font-size-12); }
+  .cm-pop .st { display: flex; align-items: center; gap: var(--co-spacing-xs); color: var(--co-semantic-text-muted); font-size: var(--co-font-size-12); }
+  .cm-pop .acts { display: flex; align-items: center; justify-content: flex-end; gap: var(--co-spacing-xs); }
+  .cm-pop .acts .l { margin-right: auto; }
   .pv-foot { display: flex; align-items: center; gap: var(--co-spacing-md); flex: none; min-height: 26px; min-width: 0; padding: 0 var(--co-spacing-md); border-top: 1px solid var(--co-semantic-border-hairline); color: var(--co-semantic-text-muted); font-size: var(--co-font-size-12); white-space: nowrap; }
   .pv-foot .t { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
   .pv-foot .err { display: flex; align-items: center; gap: var(--co-spacing-xs); flex: 1 1 auto; min-width: 0; color: var(--co-semantic-text-error); }
@@ -1901,7 +1914,7 @@
   // ─── One item: its files, and the file that opens first ───
   function defaultFile(kind, tree) {
     const paths = tree.files.map((f) => f.path);
-    const prefer = kind === 'scripts' ? ['index.js'] : (kind === 'sites' ? ['public/index.html', 'index.html', 'src/index.html'] : (tree.design ? tree.design.pages.slice(0, 1) : []));
+    const prefer = kind === 'scripts' ? ['index.js'] : (kind === 'sites' ? ['public/index.html', 'index.html', 'src/index.html'] : (tree.design ? [...tree.design.pages.slice(0, 1), 'design.json'] : []));
     return prefer.find((p) => paths.includes(p)) || paths.find((p) => !p.includes('/') && !IMG_EXT.includes(extOf(p))) || paths[0] || null;
   }
   function changedPaths(prev, tree) {
@@ -1914,6 +1927,15 @@
       before.delete(f.path);
     }
     for (const p of before.keys()) out.add(p);
+    // An editor document: its sheets are drawn from document.json, so the ones whose page changed reload,
+    // not all of them (a sheet that is new loads by itself).
+    const d = tree.design;
+    if (d && d.document && d.pageSigs && prev.design && prev.design.pageSigs) {
+      out.delete('document.json');
+      out.delete('comments.json'); // the pins are drawn by this page, not by the sheets
+      const was = new Map(prev.design.pages.map((p, i) => [p, prev.design.pageSigs[i]]));
+      d.pages.forEach((p, i) => { if (was.has(p) && was.get(p) !== d.pageSigs[i]) out.add(p); });
+    }
     return out;
   }
   async function loadTree(domain, kind, name, quiet) {
@@ -1950,7 +1972,12 @@
     if (kind === 'design' && tree.design && !tree.design.pages.includes(it.page)) it.page = tree.design.pages[0] || null;
     checkOpen(c, it);
     wbRenderIf(domain, kind, name);
-    if (prev && wbShows(domain, kind, name)) { for (const p of changedPaths(prev, tree)) wb.pending.add(p); clearTimeout(wb.reloadTimer); wb.reloadTimer = setTimeout(reloadPreview, 150); }
+    const changed = prev ? changedPaths(prev, tree) : new Set();
+    if (changed.size && wbShows(domain, kind, name)) { for (const p of changed) wb.pending.add(p); clearTimeout(wb.reloadTimer); wb.reloadTimer = setTimeout(reloadPreview, 150); }
+    // The designer started writing pages: show where they are being built.
+    if (kind === 'design' && tree.design && tree.design.live && !(prev && prev.design && prev.design.live) && wbShows(domain, kind, name)) {
+      requestAnimationFrame(() => { const el = wb.root && wb.root.querySelector('.sheet[data-page^="live-"]'); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); });
+    }
   }
   function wbOpenFile(c, path, opts = {}) {
     const it = wbItem(c.domain, c.kind, c.name);
@@ -2326,7 +2353,13 @@
     const c = wbNow();
     if (!c) return;
     const it = wbItem(c.domain, c.kind, c.name);
+    if (d.type === 'pick') {
+      const page = frame.getAttribute('data-page');
+      if (c.kind === 'design' && it.commenting && page && !page.startsWith('live-')) cmOpen(c, { id: null, file: page, node: String(d.node || '').slice(0, 80), x: Number(d.x) || 0, y: Number(d.y) || 0 });
+      return;
+    }
     if (d.type === 'state') {
+      if (c.kind === 'design' && it.commenting) cmPost(frame, true);
       it.pv = { path: String(d.path || '').slice(0, 500), title: String(d.title || '').slice(0, 200), errors: Number(d.errors) || 0, w: Number(d.content || d.height) || 0 };
       frame.lastState = Date.now();
       if (c.kind === 'design' && it.pv.w) {
@@ -2342,6 +2375,145 @@
     }
     wbRenderIf(c.domain, c.kind, c.name);
   });
+
+  // ─── Comments pinned on a design's pages ───────────────────────────────────
+  // Comment mode: the sheets outline the piece under the pointer and report a click on it; the comment
+  // is saved on that piece (comments.json), shown as a numbered pin, and sent to the designer on request.
+  const cmList = (c) => { const it = wbItem(c.domain, 'design', c.name); return (it.tree && it.tree.design && it.tree.design.comments) || []; };
+  const cmBase = (c) => `${workUrl(c.domain, 'design', c.name)}/comments`;
+  function cmPost(frame, on) {
+    if (!frame || (frame.getAttribute('data-page') || '').startsWith('live-')) return;
+    const color = getComputedStyle(document.documentElement).getPropertyValue('--co-semantic-accent').trim();
+    try { frame.contentWindow.postMessage({ source: 'prolibu-ui', type: 'comment-mode', on, color }, '*'); } catch { /* not loaded yet: its state message posts it */ }
+  }
+  function cmMode(c, on) {
+    wbItem(c.domain, c.kind, c.name).commenting = on;
+    if (!on) cmClose();
+    if (wb.root) wb.root.querySelectorAll('iframe[data-pv="page"]').forEach((f) => cmPost(f, on));
+    wbRenderIf(c.domain, c.kind, c.name);
+  }
+  function cmPins(domain, name, design, pg) {
+    const w = design.width || 792;
+    const h = design.height || 612;
+    const pos = (m) => `left:${(m.x / w * 100).toFixed(3)}%;top:${(m.y / h * 100).toFixed(3)}%`;
+    let out = (design.comments || []).filter((m) => m.file === pg).map((m) => {
+      const on = wb.cm && wb.cm.id === m.id;
+      return `<span class="cm-pin${m.status === 'sent' ? ' sent' : ''}${on ? ' on' : ''}" role="button" tabindex="0" data-act="cm-open" data-id="${esc(m.id)}" style="${pos(m)}" aria-label="Comment ${m.n}${m.status === 'sent' ? ', sent to the designer' : ''}: ${esc(m.text)}">${m.n}</span>`;
+    }).join('');
+    const cm = wb.cm;
+    if (cm && !cm.id && cm.file === pg && cm.c.domain === domain && cm.c.name === name) out += `<span class="cm-pin draft" style="${pos(cm)}" aria-hidden="true"><co-icon name="plus" size="12"></co-icon></span>`;
+    return out;
+  }
+  function cmPop() {
+    if (wb.cmPop) return wb.cmPop;
+    const el = document.createElement('div');
+    el.className = 'cm-pop';
+    el.hidden = true;
+    el.setAttribute('role', 'dialog');
+    el.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-cm]');
+      if (!b) return;
+      if (b.dataset.cm === 'save') cmSave();
+      else if (b.dataset.cm === 'delete') cmDelete();
+      else cmClose();
+    });
+    el.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') { e.stopPropagation(); cmClose(); }
+      else if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); cmSave(); }
+    });
+    document.body.appendChild(el);
+    wb.cmPop = el;
+    return el;
+  }
+  // cm: { id (null for a new one), file, x, y, node (new) }: the popover to write or change one comment.
+  function cmOpen(c, cm) {
+    const it = wbItem(c.domain, 'design', c.name);
+    const design = it.tree && it.tree.design;
+    if (!design) return;
+    const m = cm.id ? cmList(c).find((x) => x.id === cm.id) : null;
+    wb.cm = { ...cm, c: { domain: c.domain, kind: 'design', name: c.name } };
+    const pageName = (design.pageNames || [])[(design.pages || []).indexOf(cm.file)] || cm.file;
+    const title = m ? `Comment ${m.n} · ${m.pageName}` : `New comment · ${pageName}`;
+    const el = cmPop();
+    el.setAttribute('aria-label', title);
+    el.innerHTML = `<co-textarea size="sm" rows="3" placeholder="What should change here?" label="${esc(title)}" value="${esc(m ? m.text : '')}"></co-textarea>
+      ${m ? `<div class="what" title="${esc(m.label)}">On the ${esc(m.label)}</div>` : ''}
+      ${m && m.status === 'sent' ? '<div class="st"><co-icon name="check" size="12"></co-icon> Sent to the designer</div>' : ''}
+      <div class="acts">${m ? '<co-button class="l" data-cm="delete" variant="ghost" size="xs" icon-left="trash" label="Delete"></co-button>' : ''}<co-button data-cm="cancel" variant="ghost" size="xs" label="Cancel"></co-button><co-button data-cm="save" variant="primary" size="xs" label="${m ? 'Save' : 'Comment'}"></co-button></div>`;
+    el.hidden = false;
+    wbRenderIf(c.domain, 'design', c.name);
+    cmPlace();
+    // The field inside the component, as the chat's own box is focused (draftArea).
+    setTimeout(() => { const ta = el.querySelector('co-textarea'); const field = ta && ta.shadowRoot && ta.shadowRoot.querySelector('textarea'); if (field) field.focus(); }, 30);
+  }
+  function cmClose() {
+    if (!wb.cm) return;
+    const c = wb.cm.c;
+    wb.cm = null;
+    if (wb.cmPop) wb.cmPop.hidden = true;
+    wbRenderIf(c.domain, c.kind, c.name);
+  }
+  // Next to the comment's point on its sheet, inside the window; closed when its sheet is not shown.
+  function cmPlace() {
+    const cm = wb.cm;
+    if (!cm || !wb.cmPop || wb.cmPop.hidden) return;
+    const paper = wb.root && wb.root.querySelector(`.sheet[data-page="${CSS.escape(cm.file)}"] .paper`);
+    const design = wbItem(cm.c.domain, 'design', cm.c.name).tree?.design;
+    if (!paper || !design || !wbShows(cm.c.domain, 'design', cm.c.name)) { cmClose(); return; }
+    const r = paper.getBoundingClientRect();
+    const px = r.left + (cm.x / (design.width || 792)) * r.width;
+    const py = r.top + (cm.y / (design.height || 612)) * r.height;
+    const w = wb.cmPop.offsetWidth;
+    const h = wb.cmPop.offsetHeight;
+    const left = px + 16 + w > innerWidth - 8 ? px - 16 - w : px + 16;
+    wb.cmPop.style.left = `${Math.max(8, left)}px`;
+    wb.cmPop.style.top = `${Math.max(8, Math.min(innerHeight - h - 8, py - 24))}px`;
+  }
+  document.addEventListener('scroll', () => cmPlace(), true);
+  window.addEventListener('resize', () => cmPlace());
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape' || wb.cm) return;
+    const c = wbNow();
+    if (c && c.kind === 'design' && wbItem(c.domain, c.kind, c.name).commenting) cmMode(c, false);
+  });
+  async function cmSave() {
+    const cm = wb.cm;
+    if (!cm || cm.saving) return;
+    const ta = wb.cmPop.querySelector('co-textarea');
+    const text = String((ta && ta.value) || '').trim();
+    if (!text) { toast('Write the comment first', 'warning'); return; }
+    cm.saving = true;
+    try {
+      if (cm.id) await api(`${cmBase(cm.c)}/${cm.id}`, { method: 'POST', body: { text } });
+      else await api(cmBase(cm.c), { method: 'POST', body: { page: cm.file, node: cm.node, x: cm.x, y: cm.y, text } });
+      cmClose();
+      await loadTree(cm.c.domain, 'design', cm.c.name, true);
+    } catch (err) { cm.saving = false; toast('The comment was not saved', 'error', err.message); }
+  }
+  async function cmDelete() {
+    const cm = wb.cm;
+    if (!cm || !cm.id) return;
+    try {
+      await api(`${cmBase(cm.c)}/${cm.id}`, { method: 'POST', body: { delete: true } });
+      cmClose();
+      await loadTree(cm.c.domain, 'design', cm.c.name, true);
+    } catch (err) { toast('The comment was not deleted', 'error', err.message); }
+  }
+  // The open comments go to the draft's designer as one message, then show as sent.
+  async function cmSend(c) {
+    const list = cmList(c).filter((m) => m.status === 'open');
+    if (!list.length) return;
+    const text = ['Comments on the design, each pinned to one piece of a page. Change that piece (its node id is given), then answer by number:',
+      ...list.map((m) => `${m.n}. Page «${m.pageName}», ${m.label} (node ${m.node}): ${m.text}`)].join('\n');
+    cmMode(c, false);
+    await designWithAi(c);
+    if (ai.busy) { toast('Wait until the designer finishes, then send them again', 'warning'); return; }
+    setDraftText(ai.draft && ai.draft.trim() ? `${ai.draft.trim()}\n\n${text}` : text);
+    await sendAi();
+    if (ai.draft) return; // not sent: the message stays in the box, the comments stay open
+    await Promise.all(list.map((m) => api(`${cmBase(c)}/${m.id}`, { method: 'POST', body: { status: 'sent' } }).catch(() => {})));
+    await loadTree(c.domain, 'design', c.name, true);
+  }
 
   function reloadPreview() {
     const paths = new Set(wb.pending);
@@ -2407,6 +2579,8 @@
     const container = wb.el.pvStage;
     if (!container) return;
     const cw = container.clientWidth - 32;
+    // Fit shows each whole page in view: the stage's padding and the page's caption do not count.
+    const ch = container.clientHeight - 56;
     const sheets = container.querySelectorAll('.sheet');
     for (const sheet of sheets) {
       const page = sheet.getAttribute('data-page');
@@ -2417,7 +2591,7 @@
       let h = meta.height;
       if (!h && it.heights && it.heights[page]) h = it.heights[page];
       if (!h) h = meta.type === 'snippet' ? 400 : 1056;
-      const s = zoom === 'fit' ? Math.min(1, cw / w) : 1;
+      const s = zoom === 'fit' ? Math.max(0.1, Math.min(1, cw / w, ch / h)) : 1;
       paper.style.width = `${Math.round(w * s)}px`;
       paper.style.height = `${Math.round(h * s)}px`;
       paper.style.overflow = 'hidden';
@@ -2714,7 +2888,9 @@
   }
 
   async function wbPoll() {
-    if (document.hidden || wb.polling || conn.state !== 'ok') return;
+    // A poll asked for while one runs (a live page changed) runs right after it.
+    if (wb.polling) { wb.again = true; return; }
+    if (document.hidden || conn.state !== 'ok') return;
     const c = wbNow();
     if (!c || !c.name) return;
     const it = wbItem(c.domain, c.kind, c.name);
@@ -2736,6 +2912,7 @@
       }
     } catch { /* quiet polling failure */ }
     wb.polling = false;
+    if (wb.again) { wb.again = false; wbPoll(); }
   }
 
   function fileTree(files, startDepth = 1) {
@@ -2897,7 +3074,7 @@
     if (kind === 'design' && it.tree && it.tree.design) {
       const d = it.tree.design;
       const dt = DESIGN_TYPES.find((t) => t.value === d.type) || DESIGN_TYPES[0];
-      crumb += `<span class="nm">${esc(d.title || name)}</span><span class="sub">${esc(dt.label)} · ${d.width} × ${d.height}${d.pages ? ` · ${plural(d.pages.length, 'page')}` : ''}${d.brand ? ` · ${esc(d.brand.name)}` : ''}</span>`;
+      crumb += `<span class="nm">${esc(d.title || name)}</span><span class="sub">${esc(dt.label)} · ${d.width} × ${d.height}${d.pages ? ` · ${plural(d.pages.length, 'page')}` : ''}${d.brand ? ` · ${esc(d.brand.name)}` : ''}${d.document ? '' : ' · old HTML draft, without the ✦ designer'}</span>`;
     } else {
       crumb += `<span class="nm">${esc(name)}</span>`;
       if (it.file) {
@@ -3054,6 +3231,11 @@
         if (!design.document) barHtml += `<span class="pg" data-act="page-add"><co-icon name="plus" size="12"></co-icon></span>`;
         barHtml += '</div>';
       }
+      if (design && design.document && pages.length) {
+        const open = (design.comments || []).filter((m) => m.status === 'open').length;
+        barHtml += `<div class="pv-cm"><co-button data-act="cm-mode" size="xs" variant="${it.commenting ? 'primary' : 'ghost'}" icon-left="chat-circle-text" label="${it.commenting ? 'Done commenting' : 'Comment'}" aria-pressed="${Boolean(it.commenting)}"></co-button>`
+          + (open ? `<co-button data-act="cm-send" size="xs" variant="stroke" icon-left="sparkle" label="Send ${open} to the designer"></co-button>` : '') + '</div>';
+      }
       morph(wb.el.pvBar, barHtml);
 
       let stageHtml = '';
@@ -3068,8 +3250,8 @@
         for (const pg of pages) {
           const src = wb.origin ? `${wb.origin}${tree.preview}${enc(pg)}` : `${tree.preview}${enc(pg)}`;
           const sb = wb.origin ? 'allow-scripts allow-same-origin allow-forms allow-popups allow-modals allow-downloads' : 'allow-scripts allow-forms allow-popups allow-modals allow-downloads';
-          const cap = (design.pageNames && design.pageNames[pages.indexOf(pg)]) || pg;
-          sheetsHtml += `<div class="sheet${pg === page ? ' on' : ''}" data-k="p:${esc(pg)}" data-page="${esc(pg)}"><div class="cap">${esc(cap)}</div><div class="paper"><iframe data-pv="page" data-page="${esc(pg)}" src="${esc(src)}" sandbox="${sb}" referrerpolicy="no-referrer"></iframe></div></div>`;
+          const cap = ((design.pageNames && design.pageNames[pages.indexOf(pg)]) || pg) + (pg.startsWith('live-') ? ' · being designed…' : '');
+          sheetsHtml += `<div class="sheet${pg === page ? ' on' : ''}" data-k="p:${esc(pg)}" data-page="${esc(pg)}"><div class="cap">${esc(cap)}</div><div class="paper"><iframe data-pv="page" data-page="${esc(pg)}" src="${esc(src)}" sandbox="${sb}" referrerpolicy="no-referrer"></iframe>${cmPins(domain, name, design, pg)}</div></div>`;
         }
         stageHtml = `<div class="sheets" data-k="design:${esc(domain)}/${esc(name)}">${sheetsHtml}</div>`;
       }
@@ -3077,7 +3259,8 @@
       // New sheets get their size now: the stage's ResizeObserver only fires when the stage resizes.
       layoutSheets();
 
-      paint(wb.el.pvFoot, '<span class="r">Draft on this computer only</span>');
+      cmPlace();
+      paint(wb.el.pvFoot, (it.commenting ? '<span class="t">Click a piece of a page to comment on it · Esc to stop</span>' : '') + '<span class="r">Draft on this computer only</span>');
       return;
     }
   }
@@ -3282,6 +3465,10 @@
   }
 
   function bindWb() {
+    // A comment pin is a span with role="button": Enter and Space open it, as a click does.
+    wb.root.addEventListener('keydown', (e) => {
+      if ((e.key === 'Enter' || e.key === ' ') && e.target.classList && e.target.classList.contains('cm-pin')) { e.preventDefault(); e.target.click(); }
+    });
     wb.root.addEventListener('click', async (e) => {
       const act = e.target.closest('[data-act]');
       if (act && !act.hasAttribute('disabled')) {
@@ -3342,6 +3529,13 @@
           const sy = syncState(c.domain, c.kind);
           const row = sy.data && sy.data.rows.find((r) => r.name === c.name);
           if (row && row.remote && row.remote.published) window.open(`https://${enc(c.domain)}/site/${enc(c.name)}`, '_blank');
+          return;
+        }
+        if (a === 'cm-mode' && c) { cmMode(c, !wbItem(c.domain, c.kind, c.name).commenting); return; }
+        if (a === 'cm-send' && c) { cmSend(c); return; }
+        if (a === 'cm-open' && c) {
+          const m = cmList(c).find((x) => x.id === act.dataset.id);
+          if (m) cmOpen(c, { id: m.id, file: m.file, x: m.x, y: m.y });
           return;
         }
         if (a === 'page' && act.dataset.page) {
@@ -5493,6 +5687,7 @@
     else if (e.type === 'assistant.delta' && L) { L.text += e.text; const last = L.steps[L.steps.length - 1]; if (last && last.k === 'text') last.text += e.text; else L.steps.push({ k: 'text', text: e.text }); }
     else if (e.type === 'assistant.thinking' && L) { const last = L.steps[L.steps.length - 1]; if (last && last.k === 'think') last.text += e.text; else L.steps.push({ k: 'think', text: e.text }); }
     else if (e.type === 'tool.use' && L) { const tool = { id: e.id, name: e.name, input: e.input, sub: Boolean(e.parent), startedAt: e.at || Date.now() }; L.tools.push(tool); L.steps.push({ k: 'tool', tool }); if (e.input && e.input.file_path) wb.touched.push({ path: e.input.file_path, at: Date.now() }); }
+    else if (e.type === 'design.live') wbPoll();
     else if (e.type === 'tool.result' && L) { const t = L.tools.find((x) => x.id === e.id); if (t) { t.result = e.text; t.isError = e.isError; t.endedAt = e.at || Date.now(); } wbPoll(); if (state.tab === 'design') loadList(ai.domain, 'design', true); }
     else if (e.type === 'agent.error' && L) L.error = { kind: e.kind, message: e.message };
     else if ((e.type === 'permission.request' || e.type === 'question.request') && L) L.requests.push({ id: e.id, kind: e.type === 'question.request' ? 'question' : 'permission', tool: e.tool, input: e.input, reason: e.reason, answered: false, fresh: true });

@@ -15,3 +15,8 @@ export { bundledVariants } from '@/lib/designChat/bundledCatalog';
 export { renderDocumentToFullHTML } from '@/lib/htmlRenderer';
 export { parseDesignTokens } from '@/compose';
 export { createDocument } from '@design-studio/schema';
+// The live preview: pages composed from the designer's reply while it is still arriving.
+export { compilePartialReply } from '@/lib/designChat/compilePartialReply';
+export { partialArgsToReplyText } from '@/components/devtools/designAssistant/partialArgs';
+// The sample deal the editor previews components with.
+export { mockProposalData, mockPreferenceData, mockAgentData, mockQuoteData, mockPaymentPlanData } from '@/stores/mockData';

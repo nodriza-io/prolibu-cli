@@ -122,6 +122,7 @@ async function main() {
     const thumbs = path.join(tmp, SKILL, 'catalog/thumbs');
     for (const f of fs.readdirSync(thumbs)) fs.copyFileSync(path.join(thumbs, f), path.join(OUT, 'thumbs', f));
     fs.copyFileSync(path.join(tmp, INSTRUCTIONS), path.join(OUT, 'instructions.md'));
+    buildDocRender(o.docRender, docRender);
     const source = {
       designStudio: { repository: RELEASE.repo, ref: o.ref, commit },
       docRender: { commit: docRender, pinnedByDesignStudio: pinned },
@@ -133,6 +134,25 @@ async function main() {
     if (o.publish) publish(tmp, commit);
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });
+  }
+}
+
+// doc-render's self-contained bundle (window.DocRender), the one the proposal viewer runs: the preview
+// draws the components with it.
+function buildDocRender(clone, commit) {
+  // Next to the clone, not inside node_modules (Vite skips tsconfig there), with the clone's
+  // node_modules linked: its dependencies and the monorepo's above it resolve as in the clone.
+  const dir = path.join(path.dirname(clone), '.doc-render-engine-build');
+  fs.rmSync(dir, { recursive: true, force: true });
+  fs.mkdirSync(dir, { recursive: true });
+  try {
+    execFileSync('tar', ['-x', '-C', dir], { input: execFileSync('git', ['-C', clone, 'archive', commit], { maxBuffer: 1 << 30 }) });
+    fs.symlinkSync(path.join(clone, 'node_modules'), path.join(dir, 'node_modules'));
+    execFileSync(process.execPath, ['scripts/vite-cli.mjs', 'build', '--mode', 'single'], { cwd: dir, stdio: ['ignore', 'ignore', 'pipe'] });
+    // Only the gzipped copy: the preview serves it as is.
+    fs.copyFileSync(path.join(dir, 'dist', 'docRender.single.js.gz'), path.join(OUT, 'doc-render.js.gz'));
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
   }
 }
 
